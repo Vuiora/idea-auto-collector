@@ -332,7 +332,10 @@ class Radar:
         items = []
         with self.connect() as db:
             for name in names:
-                _validate_name(name)
+                try:
+                    _validate_name(name)
+                except RuntimeError as exc:
+                    raise ValueError("无效的公开项目名称") from exc
                 row = db.execute(
                     """SELECT language FROM projects p WHERE full_name=? COLLATE BINARY
                        AND archived=0 AND EXISTS (SELECT 1 FROM matches m
