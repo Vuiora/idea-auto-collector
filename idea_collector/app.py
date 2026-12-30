@@ -329,6 +329,8 @@ def make_server(store, port=0, *, fallback=False, instance=None):
                                 )
                                 raise RuntimeError("未能启动部署线程") from None
                         return self.send(202, result)
+                    except ValueError as exc:
+                        return self.send(400, {"error": str(exc)})
                     except RuntimeError as exc:
                         return self.send(503, {"error": str(exc)})
                     finally:
