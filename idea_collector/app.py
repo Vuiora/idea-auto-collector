@@ -104,21 +104,28 @@ def run_deployment_batch(store, batch_id, cancel=None):
             return
         store.save_deployment_item(item["id"], "running", "正在下载并验证固定版本")
         try:
-            status,detail = sandbox.deploy(item,cancel)
+            status, detail = sandbox.deploy(item, cancel)
         except RuntimeError as exc:
-            status,detail = "failed",str(exc)
+            status, detail = "failed", str(exc)
         except Exception as exc:
-            status,detail = "failed",f"部署失败（{type(exc).__name__}）"
-        store.save_deployment_item(item["id"],status,detail)
+            status, detail = "failed", f"部署失败（{type(exc).__name__}）"
+        store.save_deployment_item(item["id"], status, detail)
 
     try:
         batch = store.deployment(batch_id)
-        held = set(batch["plan"].get("held",[]))
-        pending = {f"deploy-{i}":dict(item,task_id=f"deploy-{i}") for i,item in enumerate(batch["items"],1)}
+        held = set(batch["plan"].get("held", []))
+        pending = {
+            f"deploy-{i}": dict(item, task_id=f"deploy-{i}")
+            for i, item in enumerate(batch["items"], 1)
+        }
+
         def skip_held(keys):
             for key in keys:
                 if key in pending:
-                    store.save_deployment_item(pending.pop(key)["id"],"skipped","swarm-it 暂缓该任务")
+                    store.save_deployment_item(
+                        pending.pop(key)["id"], "skipped", "swarm-it 暂缓该任务"
+                    )
+
         skip_held(held)
         # Retain IDs across replans so predecessor and hold decisions cannot
         # accidentally migrate to a different repository.
@@ -126,35 +133,42 @@ def run_deployment_batch(store, batch_id, cancel=None):
             reason = sandbox.check_engine()
             if reason:
                 raise RuntimeError(reason)
-            current = deployment.make_swarm_plan(list(pending.values()),preview=False)
+            current = deployment.make_swarm_plan(list(pending.values()), preview=False)
             skip_held(current["held"])
             if not pending:
                 break
             tasks = current["execution_plan"]
             if not tasks:
                 raise RuntimeError("swarm-it 暂缓剩余任务，请检查内存、CPU 和磁盘余量")
-            first = min((t["wave"],t["subwave"]) for t in tasks)
-            ready = [pending[t["id"]] for t in tasks
-                     if (t["wave"],t["subwave"])==first and not t["after"]][:4]
+            first = min((t["wave"], t["subwave"]) for t in tasks)
+            ready = [
+                pending[t["id"]]
+                for t in tasks
+                if (t["wave"], t["subwave"]) == first and not t["after"]
+            ][:4]
             if not ready:
                 raise RuntimeError("swarm-it 依赖尚未满足，未继续部署")
             with ThreadPoolExecutor(max_workers=len(ready)) as pool:
-                list(pool.map(run_one,ready))
+                list(pool.map(run_one, ready))
             for item in ready:
                 pending.pop(item["task_id"])
         if cancel.is_set():
-            store.finish_deployment(batch_id,"已取消",error="已停止后续部署")
+            store.finish_deployment(batch_id, "已取消", error="已停止后续部署")
             return
         items = store.deployment(batch_id)["items"]
-        passed = sum(r["status"]=="passed" for r in items)
-        failed = sum(r["status"]=="failed" for r in items)
-        skipped = len(items)-passed-failed
+        passed = sum(r["status"] == "passed" for r in items)
+        failed = sum(r["status"] == "failed" for r in items)
+        skipped = len(items) - passed - failed
         status = "有失败" if failed else "有跳过" if skipped else "已完成"
-        store.finish_deployment(batch_id,status,f"通过 {passed} 个，失败 {failed} 个，跳过 {skipped} 个")
+        store.finish_deployment(
+            batch_id, status, f"通过 {passed} 个，失败 {failed} 个，跳过 {skipped} 个"
+        )
     except RuntimeError as exc:
-        store.finish_deployment(batch_id,"已暂停",error=str(exc))
+        store.finish_deployment(batch_id, "已暂停", error=str(exc))
     except Exception as exc:
-        store.finish_deployment(batch_id,"失败",error=f"批量验证中断（{type(exc).__name__}）")
+        store.finish_deployment(
+            batch_id, "失败", error=f"批量验证中断（{type(exc).__name__}）"
+        )
 
 
 def make_server(store, port=0, *, fallback=False, instance=None):
@@ -209,10 +223,18 @@ def make_server(store, port=0, *, fallback=False, instance=None):
                 if self.path == "/api/health":
                     return self.send(200, self.server.identity)
             elif self.path in (
-                "/api/ideas", "/api/sync", "/api/stage", "/api/modules",
-                "/api/deploy/plan", "/api/deploy/approve", "/api/deploy/cancel",
+                "/api/ideas",
+                "/api/sync",
+                "/api/stage",
+                "/api/modules",
+                "/api/module-comparisons",
+                "/api/deploy/plan",
+                "/api/deploy/approve",
+                "/api/deploy/cancel",
             ):
-                limit = 32768 if self.path in ("/api/modules", "/api/deploy/plan") else 8192
+                limit = (
+                    32768 if self.path in ("/api/modules", "/api/module-comparisons", "/api/deploy/plan") else 8192
+                )
                 sizes = self.headers.get_all("Content-Length", [])
                 if (
                     self.headers.get_content_type() != "application/json"
@@ -221,11 +243,13 @@ def make_server(store, port=0, *, fallback=False, instance=None):
                     or not sizes[0].isdigit()
                     or not 0 < int(sizes[0]) <= limit
                 ):
-                    return self.send(400, {"error": f"需要不超过 {limit//1024} KB 的 JSON 数据"})
+                    return self.send(
+                        400, {"error": f"需要不超过 {limit // 1024} KB 的 JSON 数据"}
+                    )
                 data = json.loads(self.rfile.read(int(sizes[0])).decode())
                 if not isinstance(data, dict):
                     raise ValueError("缺少表单数据")
-                if self.path == "/api/modules":
+                if self.path in ("/api/modules", "/api/module-comparisons"):
                     from .model import analyze_modules
 
                     if self.headers.get("Origin") != "http://" + host:
@@ -241,49 +265,72 @@ def make_server(store, port=0, *, fallback=False, instance=None):
                     return self.send(200, result)
                 if self.path.startswith("/api/deploy/"):
                     if self.headers.get("Origin") != "http://" + host:
-                        return self.send(403, {"error":"请从本机看板操作部署"})
+                        return self.send(403, {"error": "请从本机看板操作部署"})
                     if not deploy_lock.acquire(blocking=False):
-                        return self.send(409, {"error":"正在处理其他部署操作，请稍后重试"})
+                        return self.send(
+                            409, {"error": "正在处理其他部署操作，请稍后重试"}
+                        )
                     try:
                         if self.path == "/api/deploy/plan":
-                            if set(data)!={"projects"}:
+                            if set(data) != {"projects"}:
                                 raise ValueError("部署预览只接受已收录的项目名")
                             items = store.deployment_candidates(data["projects"])
                             plan = deployment.make_swarm_plan(items)
                             plan["engine_error"] = sandbox.check_engine()
-                            plan["images"] = {i["profile"]:sandbox.IMAGES[i["profile"]] for i in items}
-                            result = store.deployment_plan(data["projects"],plan,candidates=items)
+                            plan["images"] = {
+                                i["profile"]: sandbox.IMAGES[i["profile"]]
+                                for i in items
+                            }
+                            result = store.deployment_plan(
+                                data["projects"], plan, candidates=items
+                            )
                         else:
                             batch_id = data.get("id")
                             if type(batch_id) is not int or not 1 <= batch_id < 2**63:
                                 raise ValueError("部署编号无效")
                             if self.path == "/api/deploy/cancel":
-                                if set(data)!={"id"} or batch_id not in stops:
+                                if set(data) != {"id"} or batch_id not in stops:
                                     raise ValueError("没有正在执行的批次")
                                 stops[batch_id].set()
-                                return self.send(202, {"id":batch_id})
-                            if set(data)!={"id","confirmation"} or data["confirmation"]!="批准部署":
+                                return self.send(202, {"id": batch_id})
+                            if (
+                                set(data) != {"id", "confirmation"}
+                                or data["confirmation"] != "批准部署"
+                            ):
                                 raise ValueError("请输入“批准部署”以确认")
                             batch = store.deployment(batch_id)
-                            if not batch or batch["status"]!="待批准" or stops:
+                            if not batch or batch["status"] != "待批准" or stops:
                                 raise ValueError("计划已处理或有批次正在运行")
-                            expected = store.deployment_candidates([i["full_name"] for i in batch["items"]])
-                            if any(any(row[k]!=v for k,v in pin.items())
-                                   for row,pin in zip(batch["items"],expected)):
+                            expected = store.deployment_candidates(
+                                [i["full_name"] for i in batch["items"]]
+                            )
+                            if any(
+                                any(row[k] != v for k, v in pin.items())
+                                for row, pin in zip(batch["items"], expected)
+                            ):
                                 raise ValueError("项目版本已变化，请重新生成排程")
-                            if batch["plan"].get("engine_error") or not batch["plan"]["execution_plan"]:
+                            if (
+                                batch["plan"].get("engine_error")
+                                or not batch["plan"]["execution_plan"]
+                            ):
                                 raise ValueError("环境检查未通过，请重新生成排程")
-                            result = store.approve_deployment(batch_id,data["confirmation"])
+                            result = store.approve_deployment(
+                                batch_id, data["confirmation"]
+                            )
                             cancel = stops[batch_id] = threading.Event()
                             try:
-                                threading.Thread(target=execute,args=(batch_id,cancel),daemon=True).start()
+                                threading.Thread(
+                                    target=execute, args=(batch_id, cancel), daemon=True
+                                ).start()
                             except RuntimeError:
                                 stops.pop(batch_id)
-                                store.finish_deployment(batch_id,"失败",error="未能启动部署线程")
+                                store.finish_deployment(
+                                    batch_id, "失败", error="未能启动部署线程"
+                                )
                                 raise RuntimeError("未能启动部署线程") from None
-                        return self.send(202,result)
+                        return self.send(202, result)
                     except RuntimeError as exc:
-                        return self.send(503, {"error":str(exc)})
+                        return self.send(503, {"error": str(exc)})
                     finally:
                         deploy_lock.release()
                 if self.path == "/api/stage":

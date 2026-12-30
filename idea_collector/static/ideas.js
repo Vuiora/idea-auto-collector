@@ -187,7 +187,22 @@ function moduleMatches(p,ideas,rules) {
     return {name,hits,level:direct>=2?3:direct?2:hits.length?1:0};
   }).filter(m=>m.level).sort((a,b)=>b.level-a.level);
 }
+const comparisonKey="ideaCollector.comparison.v2";
+let comparisons={};
+try {
+  comparisons=JSON.parse(localStorage.getItem(comparisonKey)||"{}")||{};
+  $("projectBrief").value=localStorage.getItem(moduleKey+".brief")||"";
+} catch {}
+const snapshot=p=>JSON.stringify([p.description,p.events.slice(0,5).map(e=>e.text)]);
 function updateModules(p){
+  const saved=comparisons[p.full_name];
+  p.comparison=null;
+  if(saved && saved.snapshot===snapshot(p) && saved.rules===moduleText && saved.brief===$("projectBrief").value.trim()){
+    p.comparison=saved;
+    p.relevance=saved.level;
+    p.modules=saved.matches;
+    return;
+  }
   p.modules=moduleMatches(p,p.ideas.map(idea).filter(Boolean),moduleRules);
   p.relevance=p.modules[0]?.level||0;
 }
@@ -195,7 +210,19 @@ function moduleBadge(m,extra=0){
   const label=m?m.name+" · "+["","弱关联","中关联","强关联"][m.level]:"模块待判断";
   return `<span class="matchBadge level${m?.level||0}" title="${esc(label)}"><span class="ell">${esc(label)}</span>${extra?" +"+extra:""}</span>`;
 }
+function projectBadge(p){
+  if(!p.comparison) return p.modules.length?"初筛 · "+moduleBadge(p.modules[0],p.modules.length-1):"待功能分析";
+  const level=p.relevance;
+  return `<span class="matchBadge level${Math.max(0,level)}">AI · ${["资料不足","无关联","弱关联","中关联","强关联"][level+1]}${p.modules.length?" · "+esc(p.modules[0].name):""}</span>`;
+}
 function moduleDetails(p){
+  const c=p.comparison;
+  if(c) return `<h4>主要功能对比 · ${projectBadge(p)}</h4>
+    <p>${esc(c.reason)}</p><h4>本项目</h4><p>${esc(c.local)}</p>
+    <h4>${esc(p.full_name)}</h4><p>${esc(c.external)}</p>
+    <h4>可关联模块</h4>${p.modules.map(m=>`<div class="matchRow">${moduleBadge(m)}<p>${esc(m.reason)}</p></div>`).join("")||"暂无明确关联模块"}
+    <p class="hint">${esc(c.provider)} · ${esc(c.model)}${c.effort==="low"?" · 轻度推理":""}</p><button data-configure>模块设置</button>`;
+
   return '<h4>本项目模块关联度</h4>'+p.modules.map(m=>
     `<div class="matchRow">${moduleBadge(m)}<p>${m.hits.map(h=>esc(h.source+"命中「"+h.found.join("、")+"」")).join(" · ")}</p></div>`
   ).join("")+(p.modules.length?"":"暂无关键词命中，请在模块设置中补充关键词。")+
@@ -210,20 +237,36 @@ $("moduleDefaults").onclick=()=>$("moduleText").value=moduleDefaults;
 $("moduleAnalyze").onclick=async()=>{
   let rules;
   try {rules=parseModules($("moduleText").value.trim());} catch(error){$("moduleError").textContent=error.message;return;}
-  const status=$("moduleStatus"); status.textContent="正在使用 "+$("moduleProvider").value+" 分析公开项目…";
-  $("moduleAnalyze").disabled=true;
+  const status=$("moduleStatus"), provider=$("moduleProvider").value;
+  const brief=$("projectBrief").value.trim(), value=$("moduleText").value.trim();
+  const projects=db.projects.slice();
+  if(!projects.length){status.textContent="暂无可分析的项目";return;}
+  const controls=[...$("moduleForm").elements].filter(x=>!x.hasAttribute("data-close"));
+  controls.forEach(x=>x.disabled=true);
+  $("moduleError").textContent="";
+  let done=0;
   try {
-    const result=await api("modules",{provider:$("moduleProvider").value,projects:db.projects.map(p=>p.full_name),modules:rules});
-    for(const p of db.projects){
-      const rows=result.results[p.full_name]||[];
-      p.modules=rows.map(m=>({name:m.name,level:m.level,hits:[{source:"大模型判断",found:[m.reason]}]}));
-      p.relevance=p.modules[0]?.level||0;
+    for(let i=0;i<projects.length;i+=10){
+      const batch=projects.slice(i,i+10);
+      status.textContent=provider+" 正在总结并比较主要功能 · "+done+"/"+projects.length;
+      const result=await api("module-comparisons",{provider,brief,projects:batch.map(p=>p.full_name),modules:rules});
+      if(!result.comparisons) throw Error("请重启看板服务以启用两步分析");
+      for(const p of batch){
+        comparisons[p.full_name]={...result.comparisons[p.full_name],matches:result.results[p.full_name],
+          provider,model:result.model,effort:result.effort,snapshot:snapshot(p),rules:value,brief};
+      }
+      moduleRules=rules; moduleText=value;
+      localStorage.setItem(moduleKey,value);
+      localStorage.setItem(moduleKey+".brief",brief);
+      localStorage.setItem(comparisonKey,JSON.stringify(comparisons));
+      db.projects.forEach(updateModules);
+      results();
+      done+=batch.length;
+      status.textContent="已比较 "+done+" 个项目 · "+result.model+(result.effort==="low"?" · 轻度推理":"");
     }
-    moduleRules=rules; moduleText=$("moduleText").value.trim();
-    status.textContent="分析完成 · "+result.provider+" · "+result.model+(result.effort==="low"?" · 轻度推理":"");
-    results(); toast("已完成 "+db.projects.length+" 个项目的模块关联分析");
-  } catch(error) {status.textContent="分析失败："+error.message;}
-  finally {$("moduleAnalyze").disabled=false;}
+    toast("功能对比完成，点击项目查看两份总结");
+  } catch(error) {status.textContent="已完成 "+done+" 个项目。"+(error.message==="无此入口"?"请重启看板服务以启用两步分析":error.message);}
+  finally {controls.forEach(x=>x.disabled=false);}
 };
 $("moduleForm").onsubmit=e=>{
   e.preventDefault();
@@ -231,7 +274,7 @@ $("moduleForm").onsubmit=e=>{
   let rules;
   try {rules=parseModules(value);}
   catch(error){$("moduleError").textContent=error.message;return;}
-  try {localStorage.setItem(moduleKey,value);}
+  try {localStorage.setItem(moduleKey,value);localStorage.setItem(moduleKey+".brief",$("projectBrief").value.trim());localStorage.removeItem(comparisonKey);comparisons={};}
   catch {$("moduleError").textContent="浏览器无法保存设置，请允许本站使用本地存储。";return;}
   moduleText=value;
   moduleRules=rules;
@@ -248,7 +291,7 @@ function navigate(page=location.hash.slice(1)) {
   $("status").innerHTML=(isIdea ? ["全部来源","AI","手动","精选"] :
     ["全部状态","近 7 天活跃","近 30 天活跃","近期未更新","已归档"]).map(option).join("");
   $("order").innerHTML=(isIdea ? ["最新录入","最早录入","关联项目最多"] :
-    ["最近更新","星标最多","最早更新","名称排序","模块关联度最高"]).map(option).join("");
+    ["最近更新","星标最多","最早更新","名称排序","功能关联度最高"]).map(option).join("");
   selected=null; metric=""; offset=0;
   if (db) render();
 }
@@ -529,7 +572,7 @@ function repoCard(p,idx) {
     <span class="cardName"><b class="ell">${esc(name)}</b><small class="ell">${esc(owner)}</small></span>
     <span class="starCount">${icon("star",13)} ${stars(p.stars)}</span></button>
     <div class="cardMeta">${tag(category)}${p.archived?tag("已归档"):""}<time>${esc(latest?.at||"暂无活动")}</time></div>
-    <button class="plain matchLink" data-project="${idx}" aria-label="查看模块关联依据">${moduleBadge(p.modules[0],Math.max(0,p.modules.length-1))}${icon("right",13)}</button>
+    <button class="plain matchLink" data-project="${idx}" aria-label="查看模块关联依据">${projectBadge(p)}${icon("right",13)}</button>
     ${latest?`<a class="update" draggable="false" href="${esc(safeUrl(latest.url))}" target="_blank" rel="noopener noreferrer" title="${esc(latest.text)}">
       ${icon(latest.kind==="release"?"tag":"branch",13)} ${esc(latest.text)}</a>`:'<p class="update">暂无公开进展</p>'}
     <div class="cardFoot"><button class="plain" data-project="${idx}">${icon("bulb",14)}${p.ideas.length} 条灵感</button>${stageMenu(p)}</div>`;
@@ -625,7 +668,7 @@ function identity(p,idx) {
   const owner=esc(p.full_name.split("/")[0]);
   return `<button class="plain identity" data-project="${idx}" title="${esc(p.full_name)}">
     <span class="avatar">${esc(short(p)[0].toUpperCase())}<img loading="lazy" alt="" src="https://avatars.githubusercontent.com/${owner}?s=72"></span>
-    <span class="copy"><b>${esc(short(p))}</b><span class="subline"><i class="dot"></i>${esc(p.group)} ${icon("star",12)}${stars(p.stars)}</span>${moduleBadge(p.modules[0])}</span>
+    <span class="copy"><b>${esc(short(p))}</b><span class="subline"><i class="dot"></i>${esc(p.group)} ${icon("star",12)}${stars(p.stars)}</span>${projectBadge(p)}</span>
   </button>`;
 }
 function table(){

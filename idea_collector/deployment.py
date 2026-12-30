@@ -34,27 +34,63 @@ def make_swarm_plan(items, *, preview=True):
     """Send anonymous local task IDs only. Respect deferral even within a wave."""
     script = _swarm_script()
     if not script:
-        raise RuntimeError("未找到 swarm-it，请安装 B1lli/swarm-it 或设置 SWARM_IT_SCRIPT")
+        raise RuntimeError(
+            "未找到 swarm-it，请安装 B1lli/swarm-it 或设置 SWARM_IT_SCRIPT"
+        )
     tasks = [
-        dict(id=item.get("task_id", f"deploy-{i}"), tier="T3", category="micro_qa",
-             workload_class="heavy_build", ev=5, goal_alignment=1,
-             p50_min=0.5, p90_min=2.5, gates_mounted=True,
-             write_scope=[f"container-{i}/"])
-        for i,item in enumerate(items,1)
+        dict(
+            id=item.get("task_id", f"deploy-{i}"),
+            tier="T3",
+            category="micro_qa",
+            workload_class="heavy_build",
+            ev=5,
+            goal_alignment=1,
+            p50_min=0.5,
+            p90_min=2.5,
+            gates_mounted=True,
+            write_scope=[f"container-{i}/"],
+        )
+        for i, item in enumerate(items, 1)
     ]
     try:
         with tempfile.TemporaryDirectory(prefix="collector-plan-") as work:
-            with open(os.path.join(work,"tasks.json"),"w",encoding="utf-8") as fp:
-                json.dump({"tasks":tasks},fp)
+            with open(os.path.join(work, "tasks.json"), "w", encoding="utf-8") as fp:
+                json.dump({"tasks": tasks}, fp)
             result = subprocess.run(
-                [sys.executable,"-X","utf8","-B",os.path.abspath(script),"plan",
-                 "--tasks","tasks.json","--mode","speed","--endless-quota",
-                 "--auto-capacity","--format","json",*(["--dry-run"] if preview else [])],
-                cwd=work, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                stderr=subprocess.DEVNULL, timeout=20, check=True,
-                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                [
+                    sys.executable,
+                    "-X",
+                    "utf8",
+                    "-B",
+                    os.path.abspath(script),
+                    "plan",
+                    "--tasks",
+                    "tasks.json",
+                    "--mode",
+                    "speed",
+                    "--endless-quota",
+                    "--auto-capacity",
+                    "--format",
+                    "json",
+                    *(["--dry-run"] if preview else []),
+                ],
+                cwd=work,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                timeout=20,
+                check=True,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
             return _schedule(json.loads(result.stdout), {t["id"] for t in tasks})
-    except (OSError, subprocess.SubprocessError, KeyError, TypeError, AttributeError, ValueError):
+    except (
+        OSError,
+        subprocess.SubprocessError,
+        KeyError,
+        TypeError,
+        AttributeError,
+        ValueError,
+    ):
         raise RuntimeError("swarm-it 排程失败，请检查本机安装与版本") from None
 
 
@@ -62,8 +98,11 @@ def _schedule(plan, ids):
     if plan["schema_version"] != "swarm-it.plan.v1":
         raise ValueError
     held = {t["id"] for t in plan["hold_list"]}
-    deferred = {t["task"] for t in plan.get("missed_parallelism",{}).get("items",[])
-                if t.get("kind") == "host_capacity_deferred"}
+    deferred = {
+        t["task"]
+        for t in plan.get("missed_parallelism", {}).get("items", [])
+        if t.get("kind") == "host_capacity_deferred"
+    }
     pressure = plan["host_capacity"]["pressure_level"]
     booked = set()
     entries = []
@@ -72,20 +111,34 @@ def _schedule(plan, ids):
         if key not in ids or key in booked:
             raise ValueError
         booked.add(key)
-        if (key in held or key in deferred
-                or task["bucket"] not in ("P0-BURST","P1-WAVE","P2-FILLER")
-                or task.get("window_fit") != "FIT"
-                or any("deferred_by_host_capacity" in v for v in task["conflict_notes"])):
+        if (
+            key in held
+            or key in deferred
+            or task["bucket"] not in ("P0-BURST", "P1-WAVE", "P2-FILLER")
+            or task.get("window_fit") != "FIT"
+            or any("deferred_by_host_capacity" in v for v in task["conflict_notes"])
+        ):
             continue
         wave, sub = task["wave"], task["subwave"]
-        if type(wave) is not int or type(sub) is not int or min(wave,sub)<0:
+        if type(wave) is not int or type(sub) is not int or min(wave, sub) < 0:
             raise ValueError
-        entries.append(dict(id=key, wave=wave, subwave=sub,
-                            after=task.get("serialized_after",[]) + task.get("depends_on",[])))
+        entries.append(
+            dict(
+                id=key,
+                wave=wave,
+                subwave=sub,
+                after=task.get("serialized_after", []) + task.get("depends_on", []),
+            )
+        )
     if pressure == "critical":
         entries = []
-    return dict(execution_plan=entries, pressure=pressure, held=sorted(held),
-                total=len(ids), deferred=len(ids)-len(entries))
+    return dict(
+        execution_plan=entries,
+        pressure=pressure,
+        held=sorted(held),
+        total=len(ids),
+        deferred=len(ids) - len(entries),
+    )
 
 
 def _get(port, path, timeout=3):

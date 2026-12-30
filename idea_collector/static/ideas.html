@@ -114,10 +114,11 @@
 <dialog id="deployDialog" aria-labelledby="deployTitle">
   <form id="deployForm">
     <div class="dialog-head"><h2 id="deployTitle">批量部署比较</h2><button type="button" class="plain" data-close aria-label="关闭"><i data-i="x"></i></button></div>
-    <p>选择相似项目后，先生成 swarm-it 排程预览。只有输入“批准部署”才会启动隔离容器验证。</p>
+    <p>选择最多 30 个公开项目。<a href="https://github.com/B1lli/swarm-it" rel="noopener noreferrer" target="_blank">swarm-it</a> 会先检查资源并安排批次。预览时不会下载仓库或启动容器。</p>
+    <p>批准后会下载表中提交及缺失的基础镜像，并在断网的临时 Docker 容器内运行第三方代码或测试。每个容器限 1 核、768 MiB、90 秒，最多同时运行 4 个。仅批准你信任的版本。</p>
     <div id="deployProjects" class="deployProjects"></div>
     <div id="deployPlan" class="deployPlan"></div>
-    <label id="deployConfirmation" hidden>确认文字<input id="deployConfirm" autocomplete="off" placeholder="请输入：批准部署"></label>
+    <label id="deployConfirmation" hidden>输入「批准部署」确认本批次<input id="deployConfirm" autocomplete="off" placeholder="请输入：批准部署"></label>
     <div id="deployError" role="alert"></div>
     <div class="actions"><button type="button" id="makeDeployPlan" class="primary">生成排程预览</button><button type="button" id="approveDeploy" disabled>批准并开始</button></div>
   </form>
