@@ -1,4 +1,4 @@
-/* adapted from Tianshu for Idea Auto Collector */
+/* Idea Auto Collector dashboard */
 *{box-sizing:border-box}
 :root{
   color-scheme:dark;--bg:#0a0e14;--panel:#111720;--hover:#1a2331;--line:#26303e;--soft:#202936;
@@ -157,6 +157,8 @@ kbd{border:1px solid #303845;border-radius:4px;padding:1px 5px;white-space:nowra
 #problem,.empty{padding:36px;text-align:center}
 .empty{color:var(--sub)}
 .empty button{margin:16px auto 0}
+.empty.firstUse{padding:22px 16px 8px;color:var(--mid)}
+#hero:has(+ #ticker[hidden]){border-radius:13px}
 footer{justify-content:space-between;font-size:12px;color:#758397;padding:18px 0 32px}
 dialog{color:var(--fg);background:var(--panel);border:1px solid #323e50;border-radius:14px;padding:24px;width:min(510px,93vw);max-height:92dvh}
 dialog::backdrop{background:#03060bbb;backdrop-filter:blur(3px)}

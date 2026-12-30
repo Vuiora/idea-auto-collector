@@ -1,7 +1,4 @@
-"""Exercise daily discovery against simulated Responses API results, offline.
-
-Adapted from Tianshu for Idea Auto Collector.
-"""
+"""Exercise daily discovery against simulated Responses API results, offline."""
 
 import io
 import json
@@ -10,14 +7,15 @@ import unittest
 from unittest.mock import patch
 from urllib.error import HTTPError
 
+from idea_collector.config import CATEGORIES, TOPICS
 from idea_collector.model import discover
 
-CONTEXT = {"today": "2026-01-05", "topics": ["仿真验证"], "titles": ["PX4 离线巡检"]}
+CONTEXT = {"today": "2026-01-05", "topics": ["技术研究"], "titles": ["自动化流程"]}
 IDEA = {
-    "title": "多机巡检航线回放",
-    "detail": "在仿真环境中回放航线，比较重复覆盖面积的变化。",
-    "query": "drone mission simulation",
-    "category": "仿真验证",
+    "title": "流程回放",
+    "detail": "在离线环境回放流程，比较重复步骤的变化。",
+    "query": "workflow automation",
+    "category": "技术研究",
     "source_url": "https://example.org/release/1",
     "source_date": "2025-12-23",
 }
@@ -44,7 +42,10 @@ def response(ideas, urls=(), citations=()):
 class DiscoveryTests(unittest.TestCase):
     def setUp(self):
         env = patch.dict(
-            os.environ, OPENAI_API_KEY="test-key", IDEA_COLLECTOR_MODEL="test"
+            os.environ,
+            OPENAI_API_KEY="test-key",
+            OPENAI_BASE_URL="",
+            IDEA_COLLECTOR_MODEL="test",
         )
         env.start()
         self.addCleanup(env.stop)
@@ -66,6 +67,8 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(self.run_response(data), [new, IDEA])
         req = self.open.call_args.args[0]
         payload = json.loads(req.data)
+        self.assertEqual(req.full_url, "https://api.openai.com/v1/responses")
+        self.assertNotIn("Authorization", req.headers)
         self.assertEqual(req.get_header("Authorization"), "Bearer test-key")
         self.assertEqual(payload["model"], "test")
         self.assertEqual(payload["tool_choice"], "required")
@@ -89,13 +92,13 @@ class DiscoveryTests(unittest.TestCase):
             {"source_url": "http://example.org"},
             {"source_url": "https://trusted.org@example.org"},
             {"source_url": "javascript:alert(1)"},
-            {"title": "PX4离线 巡检！"},
+            {"title": "自动化 流程！"},
             {"title": "___"},
             {"title": "长" * 61},
             {"detail": "长" * 501},
-            {"query": "drone"},
+            {"query": "workflow"},
             {"query": "12 34"},
-            {"query": "drone mission NOT fork"},
+            {"query": "workflow automation NOT fork"},
             {"category": "未分类"},
         ):
             with self.subTest(change=change):
@@ -149,21 +152,122 @@ class DiscoveryTests(unittest.TestCase):
                 discover(CONTEXT)
         self.open.assert_not_called()
 
+    def test_defaults_and_private_titles(self):
+        duplicate = dict(IDEA, title="未发布的标题")
+        data = response([duplicate], [IDEA["source_url"]])
+        for key in ("test-key", "sk-or-test"):
+            with patch.dict(os.environ, OPENAI_API_KEY=key, IDEA_COLLECTOR_MODEL=""):
+                self.assertEqual(
+                    self.run_response(
+                        data, topics=[], titles=["未发布的标题"], public_titles=["公开"]
+                    ),
+                    [],
+                )
+                payload = json.loads(self.open.call_args.args[0].data)
+                self.assertEqual(json.loads(payload["input"])["titles"], ["公开"])
+                self.assertNotIn("未发布的标题", str(payload))
+                for term in (*TOPICS, *CATEGORIES):
+                    self.assertIn(term, payload["instructions"])
+                prefix = "openai/" if key.startswith("sk-or-") else ""
+                self.assertEqual(payload["model"], prefix + "gpt-5.4-mini")
+
+    def test_endpoint_must_match_credential_before_network_access(self):
+        for key, endpoint in (
+            ("test-key", "https://openrouter.ai/api/v1"),
+            ("test-key", "https://api.openai.com.example.org/v1"),
+            ("sk-or-test", "https://api.openai.com/v1"),
+            ("sk-or-test", "http://openrouter.ai/api/v1"),
+            ("sk-or-test", "https://openrouter.ai@example.org/api/v1"),
+            ("sk-or-test", "https://openrouter.ai/api/v1?redirect=1"),
+        ):
+            with (
+                self.subTest(endpoint=endpoint),
+                patch.dict(os.environ, OPENAI_API_KEY=key, OPENAI_BASE_URL=endpoint),
+                self.assertRaisesRegex(RuntimeError, "OPENAI_BASE_URL"),
+            ):
+                discover(CONTEXT)
+        self.open.assert_not_called()
+
+    @patch.dict(os.environ, OPENAI_API_KEY="sk-or-test")
+    def test_router_search_and_usage_require_citations(self):
+        link = IDEA["source_url"]
+        unrelated = dict(IDEA, title="缺少证据", source_url=link + "2")
+        data = response([unrelated, IDEA], citations=[link])
+        data["output"][0] = {"type": "openrouter:web_search", "status": "completed"}
+        self.assertEqual(self.run_response(data), [IDEA])
+        req = self.open.call_args.args[0]
+        self.assertEqual(req.full_url, "https://openrouter.ai/api/v1/responses")
+        self.assertNotIn("Authorization", req.headers)
+        self.assertNotIn(b"sk-or-", req.data)
+        payload = json.loads(req.data)
+        self.assertEqual(payload["tools"][0]["type"], "openrouter:web_search")
+        self.assertNotIn("include", payload)
+        self.assertNotIn("tool_choice", payload)
+        self.assertEqual(payload["model"], "openai/test")
+        data["output"].pop(0)
+        with self.assertRaisesRegex(RuntimeError, "联网搜索"):
+            self.run_response(data)
+        data["usage"] = {"server_tool_use_details": {"web_search_requests": 1}}
+        with patch.dict(
+            os.environ,
+            OPENAI_BASE_URL="https://openrouter.ai/api/v1/",
+            IDEA_COLLECTOR_MODEL="vendor/model",
+        ):
+            self.assertEqual(self.run_response(data), [IDEA])
+            payload = json.loads(self.open.call_args.args[0].data)
+            self.assertEqual(payload["model"], "vendor/model")
+
+    @patch.dict(os.environ, OPENAI_API_KEY="sk-or-test")
+    def test_router_references_require_a_recent_dated_permalink_and_live_search(self):
+        link = "https://github.com/example/tool/commit/" + "b" * 40
+        homepage = "https://github.com/example/tool/releases"
+        event = dict(at=IDEA["source_date"], kind="commit", url=link)
+        recent = [
+            dict(event, url=homepage),
+            dict(event, at="2021-01-01", url=link[:-1] + "d"),
+            event,
+        ]
+        data = response(
+            [
+                dict(IDEA, source_url=homepage),
+                dict(IDEA, source_url="G0", source_date=CONTEXT["today"]),
+                dict(IDEA, source_url="G0"),
+            ],
+            citations=[homepage],
+        )
+        self.assertEqual(
+            self.run_response(data, recent=recent), [dict(IDEA, source_url=link)]
+        )
+        payload = json.loads(self.open.call_args.args[0].data)
+        self.assertEqual(
+            json.loads(payload["input"])["recent"], [dict(event, ref="G0")]
+        )
+        data["output"][0]["status"] = "failed"
+        with self.assertRaisesRegex(RuntimeError, "联网搜索"):
+            self.run_response(data, recent=recent)
+
+    @patch.dict(os.environ, OPENAI_API_KEY="sk-or-test")
+    def test_router_quota_failure_is_sanitized(self):
+        self.open.side_effect = HTTPError("", 402, "sk-or-test", {}, None)
+        with self.assertRaisesRegex(RuntimeError, "OpenRouter.*额度") as caught:
+            discover(CONTEXT)
+        self.assertNotIn("sk-or-test", str(caught.exception))
+
     def test_custom_topics_and_categories_are_forwarded_and_validated(self):
-        item = dict(IDEA, category="硬件研究")
+        item = dict(IDEA, category="产品研究")
         data = response([item], [item["source_url"]])
         context = dict(
             CONTEXT,
-            topics=["水下机器人", "边缘视觉"],
-            categories=["硬件研究", "部署运维"],
+            topics=["边缘计算", "数据分析"],
+            categories=["产品研究", "部署运维"],
         )
         self.open.return_value = io.BytesIO(json.dumps(data).encode())
         self.assertEqual(discover(context), [item])
         payload = json.loads(self.open.call_args.args[0].data)
-        self.assertIn("水下机器人", payload["instructions"])
-        self.assertIn("硬件研究", payload["instructions"])
+        self.assertIn("边缘计算", payload["instructions"])
+        self.assertIn("产品研究", payload["instructions"])
         self.assertEqual(json.loads(payload["input"]), context)
 
-        invalid = dict(context, categories=["硬件研究", "硬件研究"])
+        invalid = dict(context, categories=["产品研究", "产品研究"])
         with self.assertRaisesRegex(RuntimeError, "研究类别"):
             discover(invalid)

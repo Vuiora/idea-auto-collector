@@ -10,17 +10,10 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from .config import CATEGORIES
+from .config import CATEGORIES, TOPICS, title_key
 from .paths import DATABASE, PACKAGE
 
 STAGES = ("待评估", "调研中", "验证中", "已采纳")
-TOPICS = [
-    "无人机定点呼叫与派单",
-    "室内巡检",
-    "多机协同吊载",
-    "MuJoCo 飞行仿真",
-    "地面站与飞控",
-]
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS ideas(
     id INTEGER PRIMARY KEY, title TEXT NOT NULL, title_key TEXT UNIQUE NOT NULL,
@@ -67,7 +60,7 @@ def checked_idea(item, origin):
     if not isinstance(item, dict):
         raise ValueError("需要灵感对象")
     title = _field(item, "title", 60)
-    key = re.sub(r"[\W_]+", "", title.casefold())
+    key = title_key(title)
     if not key:
         raise ValueError("请填写灵感名称")
     category = _field(item, "category", 20) or "其他"
@@ -189,6 +182,8 @@ class Radar:
                 items = json.loads(
                     (PACKAGE / "examples.json").read_text(encoding="utf-8")
                 )
+                if not items:
+                    return
                 for item in items:
                     idea_id = _add(db, item, "精选")
                     if idea_id:
@@ -353,15 +348,20 @@ class Radar:
 
     def brief(self):
         state = self.state()
+        used = {i["source_url"] for i in state["ideas"]}
         events = [
-            dict(project=p["full_name"], **p["events"][0])
+            dict(project=p["full_name"], **event)
             for p in state["projects"]
-            if p["events"]
+            for event in p["events"][:5]
+            if event["url"] not in used and event["kind"] in ("commit", "release")
         ]
         return {
             "today": state["today"],
-            "topics": TOPICS,
+            "topics": list(TOPICS),
             "categories": list(CATEGORIES),
             "titles": [i["title"] for i in state["ideas"][:100]],
+            "public_titles": [
+                i["title"] for i in state["ideas"] if i["origin"] != "手动"
+            ][:100],
             "recent": sorted(events, key=lambda e: e["at"], reverse=True)[:25],
         }

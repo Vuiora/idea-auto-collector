@@ -1,4 +1,4 @@
-// adapted from Tianshu for Idea Auto Collector
+// Idea Auto Collector dashboard
 "use strict";
 const $ = id => document.getElementById(id);
 const paths = {
@@ -36,7 +36,7 @@ const safeUrl = value => {
   } catch { return "#"; }
 };
 const link = (url,text,cls="") => `<a class="${cls}" href="${esc(safeUrl(url))}" target="_blank" rel="noopener noreferrer">${esc(text)} ${arrow}</a>`;
-const colors = {"仿真验证":"#58b4ff","巡检作业":"#45d5b1","多机协同":"#b497ff","飞行控制":"#ffac61","地面控制":"#f28db8","其他":"#aabed8"};
+const colors = {"产品设计":"#58b4ff","技术研究":"#45d5b1","市场研究":"#b497ff","用户体验":"#ffac61","运营增长":"#f28db8","其他":"#aabed8"};
 const fallbackColor = "#a4b4c7";
 const colorFor = value => colors[value] || fallbackColor;
 const defaultCategories = ["产品设计","技术研究","市场研究","用户体验","运营增长","其他"];
@@ -248,8 +248,16 @@ function results() {
   }
   $("count").textContent=count;
   const scrollLeft=$("results").querySelector(".board")?.scrollLeft||0;
-  $("results").innerHTML=html||`<div class="empty">${selected?"没有匹配的项目，可以换一组关键词再试。":db.ideas.length||db.projects.length?"没有符合当前条件的记录。":"还没有灵感或项目记录，可以直接录入第一条灵感。"}
-    <button data-${selected?"reset":"add"}>${selected?"清除筛选":"录入第一条灵感"}</button></div>`;
+  if(!html && section==="runs") {
+    html='<div class="empty">还没有采集记录。</div>';
+  } else if(!html && !db.ideas.length && !db.projects.length) {
+    html='<div class="empty firstUse">录入一条灵感，自动查找相关公开项目并跟踪进展。<button class="primary" data-add>录入第一条灵感</button></div>';
+  } else if(!html && section==="projects" && !db.projects.length && !selected) {
+    const hint=db.runs.some(r=>!r.finished)?"正在匹配公开项目…":"尚未匹配到公开项目，可在灵感库中调整检索关键词。";
+    html=`<div class="empty firstUse">${hint}<button data-metric="ideas">查看灵感库</button></div>`;
+  }
+  if(board && !count && html) html+=kanban([],section==="projects"?"project":"idea");
+  $("results").innerHTML=html||'<div class="empty">没有符合当前条件的记录。<button data-reset>清除筛选</button></div>';
   if(scrollLeft && $("results").querySelector(".board")) $("results").querySelector(".board").scrollLeft=scrollLeft;
 }
 // Activity columns are calculated from evidence. Follow-up stages are user decisions.
@@ -493,7 +501,7 @@ $("form").onsubmit=async event=>{
     $("form").reset();
     await load(true);
     go("projects",result.idea);
-    toast("灵感已保存，正在检索相关项目");
+    if(pending===result.run) toast("灵感已保存，正在检索相关项目");
   } catch(e){$("formError").textContent=e.message;}
   finally {submit.disabled=false;}
 };
@@ -575,7 +583,7 @@ document.addEventListener("click",e=>{
   if(d.idea)ideaDetail(idea(Number(d.idea)));
   if(d.related)go("projects",Number(d.related));
   if(d.rescan)sync(Number(d.rescan));
-  if(d.add){$("formError").textContent="";$("editor").showModal();$("form").elements.title.focus();}
+  if("add" in d)$("add").click();
   if(d.node)window.open(safeUrl(pointOf(btn).url),"_blank","noopener,noreferrer");
 });
 document.querySelectorAll("dialog").forEach(dialog=>dialog.addEventListener("click",e=>{

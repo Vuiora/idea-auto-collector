@@ -17,11 +17,17 @@ from .github import refresh_project, search_projects
 from .paths import STATIC
 from .store import DATABASE, Radar
 
+
+class DashboardServer(ThreadingHTTPServer):
+    # Windows otherwise lets two processes listen on the same dashboard port.
+    allow_reuse_address = sys.platform != "win32"
+
+
 ASSETS = {
     "/": ("ideas.html", "text/html"),
     "/ideas.css": ("ideas.css", "text/css"),
     "/ideas.js": ("ideas.js", "text/javascript"),
-    "/quad.svg": ("quad.svg", "image/svg+xml"),
+    "/radar.svg": ("radar.svg", "image/svg+xml"),
 }
 
 
@@ -167,7 +173,7 @@ def make_server(store, port=0):
 
         do_HEAD = do_POST = do_GET
 
-    return ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    return DashboardServer(("127.0.0.1", port), Handler)
 
 
 def main():
@@ -182,7 +188,9 @@ def main():
         "--import-report", type=Path, help="导入大模型每日 JSON 并更新项目"
     )
     opt.add_argument(
-        "--daily", action="store_true", help="通过 OpenAI API 联网搜集并更新一次"
+        "--daily",
+        action="store_true",
+        help="通过 OpenAI 或 OpenRouter 联网搜集并更新一次",
     )
     opt.add_argument("--schedule-note", help="记录已在外部配置的任务时间，供页面展示")
     args = parser.parse_args()

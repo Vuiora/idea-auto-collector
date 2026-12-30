@@ -1,7 +1,4 @@
-"""Optional, one-shot idea discovery through OpenAI Responses with live search.
-
-Adapted from Tianshu for Idea Auto Collector.
-"""
+"""Source-linked discovery using the OpenAI or OpenRouter Responses API."""
 
 from __future__ import annotations
 
@@ -14,7 +11,13 @@ from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
-from .config import CATEGORIES, title_key
+from .config import CATEGORIES, TOPICS, title_key
+
+OPENAI = "https://api.openai.com/v1"
+OPENROUTER = "https://openrouter.ai/api/v1"
+_PERMALINK = re.compile(
+    r"https://github\.com/[\w.-]+/[\w.-]+/(?:commit/[a-f0-9]{40}|releases/tag/[^?#\s]+)"
+)
 
 _LIMITS = dict(
     title=60, detail=500, query=100, category=20, source_url=2000, source_date=10
@@ -24,10 +27,25 @@ _QUERY = re.compile(
 )
 
 
-def _request(context, today, topics, categories):
+def _settings():
+    """Keep each credential on its own provider's official endpoint."""
     key = os.environ.get("OPENAI_API_KEY", "").strip()
     if not key:
         raise RuntimeError("请先设置 OPENAI_API_KEY 再运行每日联网搜集")
+    base = OPENROUTER if key.startswith("sk-or-") else OPENAI
+    override = os.environ.get("OPENAI_BASE_URL", "").strip()
+    if override and override not in (base, base + "/"):
+        raise RuntimeError("OPENAI_BASE_URL 与密钥所属服务不匹配，已停止发送请求")
+    model = os.environ.get("IDEA_COLLECTOR_MODEL", "").strip() or "gpt-5.4-mini"
+    if base == OPENROUTER and "/" not in model:
+        model = "openai/" + model
+    return base, key, model
+
+
+def _request(context, today, topics, categories, settings):
+    base, key, model = settings
+    router = base == OPENROUTER
+    service = "OpenRouter" if router else "OpenAI"
     topic_text = json.dumps(topics, ensure_ascii=False)
     category_text = json.dumps(categories, ensure_ascii=False)
     instructions = f"""你为一个项目灵感库搜集公开研发动态。项目方向是 {topic_text}，
@@ -42,25 +60,45 @@ title 是不超过 60 字的中文标题。detail 在 500 字内说明具体项�
 明确区分事实与建议。query 为适合 GitHub 搜索的两到三个英文关键词，用空格分隔，限 100 字符。
 category 仅可取给定分类中的一个，限 20 字符。source_url 必须原样复制本次搜索到的具体
 HTTPS 来源链接。source_date 为该项动态的发布日期，格式为 YYYY-MM-DD。"""
-    payload = {
-        "model": os.getenv("IDEA_COLLECTOR_MODEL", "").strip() or "gpt-5.4-mini",
-        "store": False,
-        "tools": [{"type": "web_search", "external_web_access": True}],
-        "tool_choice": "required",
-        "include": ["web_search_call.action.sources"],
-        "max_tool_calls": 6,
-        "instructions": instructions,
-        "input": json.dumps(
-            {
-                k: context[k]
-                for k in ("today", "topics", "categories", "titles", "recent")
-                if k in context
-            },
-            ensure_ascii=False,
-        ),
+    public = {
+        k: context[k]
+        for k in ("today", "topics", "categories", "titles", "recent")
+        if k in context
     }
+    if "public_titles" in context:
+        public["titles"] = context["public_titles"]
+    payload = {
+        "model": model,
+        "store": False,
+        "instructions": instructions,
+        "input": json.dumps(public, ensure_ascii=False),
+    }
+    if router:
+        payload.update(
+            tools=[
+                {
+                    "type": "openrouter:web_search",
+                    "parameters": {"engine": "exa", "max_uses": 2, "max_results": 4},
+                }
+            ],
+            max_tool_calls=2,
+            max_output_tokens=3000,
+            text={"format": {"type": "json_object"}},
+        )
+        payload["instructions"] += (
+            "\n务必调用联网搜索工具。GitHub 项目只可使用 recent 中已核实的提交或版本。"
+            "对这些项目，source_url 改填对应的 ref 编号（如 G0），source_date 填 at，"
+            "事实限于该条 text。对其他来源，仍须使用本次搜索返回的原文 HTTPS 链接。"
+        )
+    else:
+        payload.update(
+            tools=[{"type": "web_search", "external_web_access": True}],
+            tool_choice="required",
+            include=["web_search_call.action.sources"],
+            max_tool_calls=6,
+        )
     request = Request(
-        "https://api.openai.com/v1/responses",
+        base + "/responses",
         data=json.dumps(payload).encode(),
         headers={"Content-Type": "application/json"},
     )
@@ -72,27 +110,34 @@ HTTPS 来源链接。source_date 为该项动态的发布日期，格式为 YYYY
         exc.close()
         if exc.code in (401, 403):
             raise RuntimeError(
-                "OpenAI 授权失败，请检查 OPENAI_API_KEY 和模型权限"
+                f"{service} 授权失败，请检查 OPENAI_API_KEY 和模型权限"
             ) from None
-        if exc.code == 429:
-            raise RuntimeError("OpenAI 限流或额度不足，请检查用量后重试") from None
+        if exc.code in (402, 429):
+            raise RuntimeError(f"{service} 限流或额度不足，请检查用量后重试") from None
         raise RuntimeError(
-            f"OpenAI 请求失败（HTTP {exc.code}），请检查模型配置"
+            f"{service} 请求失败（HTTP {exc.code}），请检查模型配置"
         ) from None
     except (OSError, HTTPException):
-        raise RuntimeError("无法连接 OpenAI，请检查网络后重试") from None
+        raise RuntimeError(f"无法连接 {service}，请检查网络后重试") from None
     except ValueError:
-        raise RuntimeError("无法读取 OpenAI 响应，请检查服务和密钥格式") from None
+        raise RuntimeError(f"无法读取 {service} 响应，请检查服务和密钥格式") from None
 
 
-def _read_results(response):
+def _read_results(response, router):
     if response.get("status") != "completed":
         raise RuntimeError("模型未完成本次搜集，请稍后重试")
-    sources, searched, text = set(), False, ""
+    # OpenRouter can report hosted searches only through the usage counter.
+    usage = response.get("usage") or {}
+    requests = (usage.get("server_tool_use_details") or {}).get("web_search_requests")
+    searched = router and type(requests) is int and requests > 0
+    sources, text = set(), ""
     for item in response["output"]:
-        if item.get("type") == "web_search_call" and item.get("status") == "completed":
+        if item.get("status") == "completed" and (
+            item.get("type") == "web_search_call"
+            or (router and item.get("type") == "openrouter:web_search")
+        ):
             searched = True
-            for source in item["action"].get("sources") or []:
+            for source in (item.get("action") or {}).get("sources") or []:
                 if source.get("type") == "url":
                     sources.add(source["url"])
         elif item.get("type") == "message":
@@ -145,7 +190,7 @@ def discover(context: dict) -> list[dict]:
     """Return up to three recent, source-linked ideas. Never fetch generated URLs."""
     try:
         today = date.fromisoformat(context["today"])
-        raw_topics = context.get("topics") or ["无人机"]
+        raw_topics = context.get("topics") or TOPICS
         raw_categories = context.get("categories", CATEGORIES)
         if isinstance(raw_topics, str):
             raw_topics = [raw_topics]
@@ -172,18 +217,53 @@ def discover(context: dict) -> list[dict]:
             event["url"]: event["at"][:10]
             for event in context.get("recent", [])
             if isinstance(event, dict)
-            and event.get("url")
+            and isinstance(event.get("url"), str)
             and event.get("kind") in ("commit", "release")
-            and event.get("at")
+            and isinstance(event.get("at"), str)
         }
     except (ValueError, TypeError, KeyError):
         raise RuntimeError("请提供有效的搜集日期和已有想法标题") from None
+    settings = _settings()
+    router = settings[0] == OPENROUTER
+    references = {}
+    if router:
+        # Send only eligible records. Resolve short references from exactly this
+        # list, never from a model-supplied URL or a mutable repository homepage.
+        recent = []
+        for event in context.get("recent", []):
+            if not isinstance(event, dict):
+                continue
+            url = event.get("url")
+            if not isinstance(url, str) or not _PERMALINK.fullmatch(url):
+                continue
+            day = known_dates.get(url)
+            if not day or not str(event.get("at", "")).startswith(day):
+                continue
+            if not (today - timedelta(days=13)).isoformat() <= day <= today.isoformat():
+                continue
+            ref = f"G{len(recent)}"
+            references[ref] = url
+            recent.append(dict(event, ref=ref))
+        context = dict(context, recent=recent)
     try:
-        ideas, sources = _read_results(_request(context, today, topics, categories))
+        response = _request(context, today, topics, categories, settings)
+        ideas, sources = _read_results(response, router)
     except (ValueError, KeyError, TypeError, AttributeError):
         raise RuntimeError("无法解析联网搜索结果，请稍后重试") from None
+    if router:
+        sources = {
+            s
+            for s in sources
+            if isinstance(s, str)
+            and not re.match(r"https://(?:www\.)?github\.com/", s, re.I)
+        }
+        sources.update(references.values())
     results = []
     for idea in ideas:
+        if isinstance(idea, dict) and isinstance(idea.get("source_url"), str):
+            ref = idea["source_url"]
+            if ref in references:
+                idea = dict(idea, source_url=references[ref])
         if not _valid(idea, sources, today, categories):
             continue
         link = idea["source_url"]

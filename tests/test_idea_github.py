@@ -12,7 +12,7 @@ from urllib.parse import parse_qs, urlsplit
 from idea_collector import github
 
 REPO = {
-    "full_name": "example/flight",
+    "full_name": "example/collector",
     "visibility": "public",
     "private": False,
     "archived": False,
@@ -24,13 +24,31 @@ COMMITS = [
         "sha": "a" * 40,
         "commit": {
             "committer": {"date": "2026-01-01T00:00:00Z"},
-            "message": "Add inspection support\n\nDetailed explanation.",
+            "message": "Add workflow support\n\nDetailed explanation.",
         },
     }
 ]
 
 
 class ProjectTests(unittest.TestCase):
+    def test_generic_phrases_keep_specific_search_terms(self):
+        for source, expected in (
+            ("工作流自动化", "workflow automation"),
+            ("产品设计", "product design"),
+            ("项目管理", "project management"),
+            ("用户反馈", "user feedback"),
+            ("项目管理，团队协作", "project management team collaboration"),
+            ("如何减少部署时的重复工作？", "deployment"),
+            (
+                "工作流自动化 Workflow language:Python stars:>50",
+                "workflow automation language:Python stars:>50",
+            ),
+            ('"project management" org:example', '"project management" org:example'),
+            ("未收录的专有名词", "未收录的专有名词"),
+        ):
+            with self.subTest(source=source):
+                self.assertEqual(github._keywords(source), expected)
+
     @patch.object(github, "_get")
     def test_chinese_search_private_filter_and_evidence(self, get):
         get.side_effect = [
@@ -52,29 +70,29 @@ class ProjectTests(unittest.TestCase):
             },
             COMMITS,
         ]
-        (project,) = github.search_projects("多机无人机巡检，MuJoCo 仿真", 1)
+        (project,) = github.search_projects("产品设计，用户体验，技术研究", 1)
         query = parse_qs(urlsplit(get.call_args_list[0].args[0]).query)["q"][0]
         self.assertCountEqual(
             query.split(),
             [
-                "mujoco",
-                "drone",
-                "inspection",
-                "swarm",
-                "simulation",
+                "product",
+                "design",
+                "user",
+                "experience",
+                "software",
                 "is:public",
                 "archived:false",
             ],
         )
         self.assertEqual(get.call_count, 2)
-        self.assertEqual(project["full_name"], "example/flight")
+        self.assertEqual(project["full_name"], "example/collector")
         self.assertEqual(project["stars"], 12)
-        self.assertEqual(project["activity"], "Add inspection support")
+        self.assertEqual(project["activity"], "Add workflow support")
         self.assertEqual(project["activity_at"], "2026-01-01T00:00:00Z")
         self.assertEqual(project["events"], [])
         self.assertEqual(
             project["activity_url"],
-            "https://github.com/example/flight/commit/" + "a" * 40,
+            "https://github.com/example/collector/commit/" + "a" * 40,
         )
 
     @patch.object(github, "_get")
@@ -91,9 +109,9 @@ class ProjectTests(unittest.TestCase):
         ]
         commits.insert(2, {"sha": "invalid"})
         get.side_effect = [{"items": [REPO]}, commits]
-        (project,) = github.search_projects("inspection", 1)
+        (project,) = github.search_projects("automation", 1)
         self.assertEqual(get.call_count, 2)
-        get.assert_called_with("repos/example/flight/commits?per_page=30")
+        get.assert_called_with("repos/example/collector/commits?per_page=30")
         self.assertEqual(project["activity"], "Day 31")
         events = project["events"]
         dates = [event["at"] for event in events]
@@ -106,14 +124,14 @@ class ProjectTests(unittest.TestCase):
             {
                 "at": "2026-01-01",
                 "text": "Day 1",
-                "url": f"https://github.com/example/flight/commit/{1:040x}",
+                "url": f"https://github.com/example/collector/commit/{1:040x}",
             },
         )
 
     @patch.object(github, "_get")
     def test_history_is_empty_on_quota_exhaustion(self, get):
         get.side_effect = [{"items": [REPO]}, RuntimeError("quota")]
-        (project,) = github.search_projects("inspection", 1)
+        (project,) = github.search_projects("automation", 1)
         self.assertEqual(project["events"], [])
         self.assertEqual(project["activity_url"], project["url"])
 
@@ -121,7 +139,7 @@ class ProjectTests(unittest.TestCase):
     def test_fallbacks_never_invent_commits_or_release(self, get):
         for empty in ([], RuntimeError("rate limit")):
             get.side_effect = [dict(REPO, archived=True), empty, RuntimeError("404")]
-            project = github.refresh_project("example/flight")
+            project = github.refresh_project("example/collector")
             self.assertTrue(project["archived"])
             self.assertEqual(project["activity"], "最近推送于 2026-01-03")
             self.assertEqual(project["activity_at"], project["pushed_at"])
@@ -137,18 +155,18 @@ class ProjectTests(unittest.TestCase):
         }
         get.side_effect = [REPO, COMMITS, release]
         self.assertEqual(
-            github.refresh_project("example/flight")["release"],
+            github.refresh_project("example/collector")["release"],
             {
                 "text": "v1.2 Stable",
                 "at": "2026-01-02",
-                "url": "https://github.com/example/flight/releases/tag/v1.2",
+                "url": "https://github.com/example/collector/releases/tag/v1.2",
             },
         )
         self.assertEqual(
-            get.call_args_list[1].args, ("repos/example/flight/commits?per_page=1",)
+            get.call_args_list[1].args, ("repos/example/collector/commits?per_page=1",)
         )
         get.side_effect = [REPO, COMMITS, dict(release, prerelease=True)]
-        self.assertIsNone(github.refresh_project("example/flight")["release"])
+        self.assertIsNone(github.refresh_project("example/collector")["release"])
 
     @patch.object(github, "_get")
     def test_reject_invalid_input_and_private_repository(self, get):
@@ -161,13 +179,19 @@ class ProjectTests(unittest.TestCase):
         ):
             with self.assertRaises(RuntimeError):
                 github.refresh_project(name)
-        for query in (" ", "is:private", "x" * 221):
+        for query in (
+            " ",
+            "is:private",
+            "x" * 221,
+            "项目管理 -is:public",
+            "工作流 visibility:internal",
+        ):
             with self.assertRaises(RuntimeError):
                 github.search_projects(query)
         get.assert_not_called()
         get.return_value = dict(REPO, private=True)
         with self.assertRaisesRegex(RuntimeError, "公开"):
-            github.refresh_project("example/flight")
+            github.refresh_project("example/collector")
         get.assert_called_once()
 
     @patch.dict(os.environ, GITHUB_TOKEN="placeholder")
@@ -175,7 +199,7 @@ class ProjectTests(unittest.TestCase):
     @patch.object(github, "urlopen")
     def test_explicit_token_is_not_forwarded_to_redirects(self, urlopen, cli):
         urlopen.return_value = io.BytesIO(b'{"items":[]}')
-        self.assertEqual(github.search_projects("drone"), [])
+        self.assertEqual(github.search_projects("automation"), [])
         cli.assert_not_called()
         request = urlopen.call_args.args[0]
         self.assertEqual(request.host, "api.github.com")
@@ -189,12 +213,12 @@ class ProjectTests(unittest.TestCase):
     @patch.object(github.subprocess, "run")
     def test_gh_path_and_host_are_fixed(self, run, _cli):
         run.return_value = CompletedProcess([], 0, b'{"items":[]}')
-        self.assertEqual(github.search_projects("fpv&x=1 --hostname example.org"), [])
+        self.assertEqual(github.search_projects("app&x=1 --hostname example.org"), [])
         args = run.call_args.args[0]
         self.assertEqual(
             args[:-1], ["gh", "api", "--hostname", "github.com", "--method", "GET"]
         )
-        self.assertTrue(args[-1].startswith("search/repositories?q=fpv%26x%3D1"))
+        self.assertTrue(args[-1].startswith("search/repositories?q=app%26x%3D1"))
 
     @patch.dict(os.environ, GITHUB_TOKEN="")
     @patch.object(github, "_logged_in_cli", return_value=None)
@@ -202,9 +226,9 @@ class ProjectTests(unittest.TestCase):
     def test_anonymous_errors_are_safe(self, urlopen, _cli):
         urlopen.side_effect = HTTPError("url", 429, "private details", {}, None)
         with self.assertRaisesRegex(RuntimeError, "访问受限") as error:
-            github.search_projects("drone inspection")
+            github.search_projects("workflow automation")
         self.assertNotIn("private details", str(error.exception))
         self.assertFalse(urlopen.call_args.args[0].has_header("Authorization"))
         urlopen.side_effect = TimeoutError()
         with self.assertRaisesRegex(RuntimeError, "网络"):
-            github.refresh_project("example/flight")
+            github.refresh_project("example/collector")

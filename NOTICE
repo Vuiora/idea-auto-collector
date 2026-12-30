@@ -1,6 +1,6 @@
 Idea Auto Collector
 Copyright 2026 Idea Auto Collector contributors
 
-This project contains original application code, documentation, a local dashboard,
-and a small seed dataset of links and summaries of public project activity.
+This project contains application code, documentation and a local dashboard.
+Users supply their own project records.
 

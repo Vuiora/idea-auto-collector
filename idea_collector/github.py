@@ -18,42 +18,59 @@ from urllib.request import Request, urlopen
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 _REPOSITORY = re.compile(r"[A-Za-z0-9-]+/[A-Za-z0-9_.-]+")
 _KEYWORDS = {
-    "无人机|四旋翼|多旋翼|飞行器": "drone",
-    "穿越机|第一人称视角": "fpv",
-    "巡检|巡查": "inspection",
-    "调度|派单|呼叫": "scheduling",
-    "多机|多架|集群|编队|蜂群|六机": "drone swarm",
-    "吊运|吊载|载荷|搬运": "payload",
-    "仿真|模拟器": "simulation",
-    "定位": "localization",
-    "导航": "navigation",
-    "避障": "obstacle avoidance",
-    "路径规划": "path planning",
-    "机械臂": "robot arm",
-    "飞控": "flight controller",
-    "降落|着陆": "landing",
-    "机巢|停机坪": "drone dock",
-    "图传": "video transmission",
-    "气囊|飞艇": "blimp",
+    "产品设计": "product design",
+    "产品": "product",
+    "技术研究": "software",
+    "研发": "development",
+    "开发": "development",
+    "市场研究": "market research",
+    "竞品分析": "competitive analysis",
+    "用户体验": "user experience",
+    "用户反馈": "user feedback",
+    "用户研究": "user research",
+    "运营增长": "growth",
+    "营销": "marketing",
+    "工作流": "workflow",
+    "流程": "workflow",
+    "自动化": "automation",
+    "开源": "open source",
+    "项目管理": "project management",
+    "任务管理": "task management",
+    "数据分析": "data analytics",
+    "数据": "data",
+    "团队协作": "team collaboration",
+    "协作": "collaboration",
+    "知识库": "knowledge base",
+    "文档": "documentation",
+    "搜索": "search",
+    "检索": "search",
+    "测试": "testing",
+    "部署": "deployment",
+    "发布": "release",
+    "安全": "security",
+    "权限": "permissions",
 }
+# Match whole phrases first so a compound contributes its terms only once.
+_PHRASES = re.compile("|".join(sorted(_KEYWORDS, key=len, reverse=True)))
 
 
 def _keywords(query):
     if not isinstance(query, str) or not query.strip():
         raise RuntimeError("请填写项目检索关键词")
     query = " ".join(re.sub(r"[,，、；;]+", " ", query).split())
-    # GitHub combines unquoted terms with AND. Avoid adding the same term twice.
-    translated = [
-        term for pattern, term in _KEYWORDS.items() if re.search(pattern, query)
-    ]
-    if translated:
-        english = re.findall(r"[a-zA-Z][a-zA-Z0-9_+.#:-]*", query)
-        words = " ".join(english + translated).lower().split()
-        query = " ".join(dict.fromkeys(words))
-    if not query or len(query) > 220:
-        raise RuntimeError("请填写 1 到 220 个字符的项目检索关键词")
     if re.search(r"(?:is|visibility):(?:private|internal)|-is:public", query, re.I):
         raise RuntimeError("只支持公开 GitHub 项目")
+    # GitHub combines unquoted terms with AND. Avoid adding the same term twice.
+    if _PHRASES.search(query):
+        translated = _PHRASES.sub(lambda m: f" {_KEYWORDS[m[0]]} ", query)
+        words = re.sub(r"[\u3400-\u9fff。！？：、“”‘’（）]+", " ", translated).split()
+        unique = {}
+        for word in words:
+            if re.search(r"[a-zA-Z0-9]", word):
+                unique.setdefault(word.casefold(), word)
+        query = " ".join(unique.values())
+    if not query or len(query) > 220:
+        raise RuntimeError("请填写 1 到 220 个字符的项目检索关键词")
     return query
 
 
