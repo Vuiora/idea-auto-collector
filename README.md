@@ -83,6 +83,10 @@ python -m unittest discover -s tests -v
 ruff check .
 ```
 
+## Community
+
+- [LINUX DO](https://linux.do/) — 真诚、友善、团结、专业的技术社区。
+
 ## License and provenance
 
 Idea Auto Collector is licensed under [Apache-2.0](LICENSE). Public project links and activity summaries are collected locally at runtime. Upstream repositories retain their own licenses.
