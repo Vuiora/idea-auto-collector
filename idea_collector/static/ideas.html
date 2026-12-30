@@ -4,7 +4,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>项目看板 · 灵感收集器</title>
+<title>项目灵感看板 · Idea Auto Collector</title>
 <link rel="stylesheet" href="/ideas.css">
 <link rel="icon" href="/quad.svg">
 <script defer src="/ideas.js"></script>
@@ -28,8 +28,8 @@
 </div></header>
 <main class="frame">
   <section id="hero">
-    <img class="drone" src="/quad.svg" alt="">
-    <div class="eyebrow"><b></b> IDEA AUTO COLLECTOR &nbsp;/&nbsp; 灵感收集器</div>
+    <div class="heroMark" aria-hidden="true"><span></span><span></span><span></span></div>
+    <div class="eyebrow"><b></b> IDEA AUTO COLLECTOR &nbsp;/&nbsp; PROJECT RADAR</div>
     <h1>项目看板</h1>
     <div id="meta">正在读取本地记录…</div>
     <div id="metrics"></div>
@@ -79,15 +79,15 @@
     </div>
   </section>
   <div id="problem" role="alert" hidden></div>
-  <footer>灵感收集器 &nbsp; / &nbsp; 本机数据库<span>项目索引来自 GitHub 公开仓库</span></footer>
+  <footer>灵感收集器 &nbsp; / &nbsp; 本机数据<span>项目索引来自公开项目源</span></footer>
 </main>
 <dialog id="editor">
   <form id="form">
     <div class="dialog-head"><h2>录入灵感</h2><button type="button" class="plain" data-close aria-label="关闭"><i data-i="x"></i></button></div>
-    <label>灵感名称 <em>*</em><input name="title" placeholder="例如，多机协同搬运时如何分配载荷" maxlength="60" required></label>
-    <label>研究方向<select name="category" id="category"></select></label>
-    <label>想法描述 <small>选填</small><textarea name="detail" rows="3" maxlength="500" placeholder="想解决的问题，或打算怎样验证…"></textarea></label>
-    <label>检索关键词 <small>选填</small><input name="query" placeholder="例如 drone swarm payload" maxlength="100"></label>
+    <label>灵感名称 <em>*</em><input name="title" placeholder="例如，如何减少部署时的重复工作" maxlength="60" required></label>
+    <label>项目方向<select name="category" id="category"></select></label>
+    <label>想法描述 <small>选填</small><textarea name="detail" rows="3" maxlength="500" placeholder="希望解决的问题和验证方式…"></textarea></label>
+    <label>检索关键词 <small>选填</small><input name="query" placeholder="例如 product research automation" maxlength="100"></label>
     <p>提交后自动匹配公开项目。仅将检索关键词发给 GitHub，留空时使用灵感名称。描述保留在本机。</p>
     <div id="formError" role="alert"></div>
     <div class="actions"><button type="button" data-close>取消</button><button class="primary" type="submit"><i data-i="search"></i>保存并检索</button></div>

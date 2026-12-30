@@ -53,7 +53,13 @@ nav a.active:after{content:"";position:absolute;inset:auto 0 -22px;height:2px;ba
   padding:24px clamp(22px,2.3vw,40px) 25px
 }
 #hero:before{content:"";position:absolute;inset:0;z-index:-2;background-image:linear-gradient(90deg,#52779c22 1px,transparent 1px),linear-gradient(#52779c22 1px,transparent 1px);background-size:32px 32px;mask-image:linear-gradient(90deg,transparent 20%,#000 80%,#0009)}
-.drone{height:98%;width:49%;position:absolute;right:1.5%;top:1%;z-index:-1;object-fit:contain;pointer-events:none}
+.heroMark{position:absolute;right:6%;top:7%;width:300px;height:190px;z-index:-1;opacity:.8}
+.heroMark:before,.heroMark:after,.heroMark span{content:"";position:absolute;display:block;border:1px solid #7799b733;border-radius:50%}
+.heroMark:before{inset:18px 12px 20px 20px;transform:rotate(-18deg)}
+.heroMark:after{inset:0 38px 8px 0;transform:rotate(32deg)}
+.heroMark span:nth-child(1){width:10px;height:10px;right:54px;top:24px;background:#ff9048;border:0;box-shadow:0 0 0 8px #ff904822}
+.heroMark span:nth-child(2){width:7px;height:7px;left:42px;bottom:31px;background:#4dd5a8;border:0;box-shadow:0 0 0 7px #4dd5a822}
+.heroMark span:nth-child(3){width:4px;height:4px;right:126px;bottom:4px;background:#70b4ff;border:0;box-shadow:0 0 0 8px #70b4ff18}
 .eyebrow{font:600 11px var(--mono);letter-spacing:.18em;color:var(--accent)}
 .eyebrow b{width:23px;height:2px;background:var(--accent)}
 h1{font-size:clamp(26px,2.35vw,36px);letter-spacing:.015em;margin:7px 0 6px;line-height:1.4}
@@ -198,7 +204,7 @@ form p{margin:12px 0;line-height:1.75}
   .search{max-width:100%;min-width:200px}
   .range{margin-left:0}
   #filters{gap:10px}
-  .drone{width:43%;right:0}
+  .heroMark{width:36%;right:1%;opacity:.7}
   .legend span:last-child{display:none}
   .subline{font-size:11px}
   .top{gap:12px}
@@ -212,7 +218,7 @@ form p{margin:12px 0;line-height:1.75}
   nav a.active:after{bottom:0}
   button.primary{height:34px;padding:0 12px}
   #hero{margin-top:14px;padding:18px 15px}
-  .drone{height:110px;top:1px;right:-4%;width:42%;opacity:.77;object-fit:cover;mask-image:linear-gradient(90deg,transparent,#000 30%)}
+  .heroMark{height:110px;top:1px;right:-4%;width:42%;opacity:.6;transform:scale(.8);transform-origin:right top}
   .eyebrow{font-size:9px;letter-spacing:.1em}
   h1{font-size:clamp(18px,5vw,25px)}
   #meta{font-size:11px;gap:5px}#meta .wide{display:none}

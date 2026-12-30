@@ -39,7 +39,7 @@ const link = (url,text,cls="") => `<a class="${cls}" href="${esc(safeUrl(url))}"
 const colors = {"仿真验证":"#58b4ff","巡检作业":"#45d5b1","多机协同":"#b497ff","飞行控制":"#ffac61","地面控制":"#f28db8","其他":"#aabed8"};
 const fallbackColor = "#a4b4c7";
 const colorFor = value => colors[value] || fallbackColor;
-const defaultCategories = ["仿真验证","多机协同","巡检作业","地面控制","飞行控制","其他"];
+const defaultCategories = ["产品设计","技术研究","市场研究","用户体验","运营增长","其他"];
 const kinds = {commit:"代码提交",release:"版本发布",push:"仓库推送"};
 const DAY = 86400000;
 const stamp = s => s ? s.slice(5,16).replace("T"," ") : "";
@@ -153,7 +153,7 @@ function render() {
   const latestSeedDate=db.projects.flatMap(p=>p.events||[]).map(e=>e.at||"").filter(Boolean).sort().at(-1);
   const metaText=last?"最近采集 "+stamp(last.finished):latestSeedDate?"已有记录至 "+latestSeedDate:"尚无记录 · 点击录入灵感即可开始";
   $("meta").innerHTML=icon("clock",14)+esc(metaText)+
-    `<span class="wide"> &nbsp;·&nbsp; </span><span class="wide">${icon("github",15)} &nbsp; GitHub 公开项目</span>`;
+    `<span class="wide"> &nbsp;·&nbsp; </span><span class="wide">${icon("github",15)} &nbsp; 公开项目源</span>`;
   $("metrics").innerHTML=[
     ["bulb","全部灵感",db.ideas.length,"ideas","#ffa660"],
     ["box","跟踪项目",db.projects.length,"projects","#71b5ff"],
@@ -203,7 +203,7 @@ function results() {
   const title=section==="projects" ? ({board:"项目看板",timeline:"项目活动时间轴",table:"项目表格"})[view] :
     section==="ideas"&&board?"灵感看板":labels[section];
   document.querySelector("h1").textContent=title;
-  document.title=title+" · 灵感收集器";
+  document.title=title+" · Idea Auto Collector";
   document.querySelector(".legend").hidden=!timeline;
   document.querySelector(".range").hidden=!timeline;
   document.querySelectorAll("[data-view],[data-group]").forEach(b=>{
