@@ -2,6 +2,12 @@
 
 Idea Auto Collector tracks ideas alongside the public GitHub projects that can help you evaluate them. Describe a problem in your own words, find related repositories, and follow their commits and releases on a local Kanban board.
 
+[Get started with GPT](#get-started-with-gpt) · [Manual setup](#manual-setup) · [Screenshots](#screenshots) · [Deployment checks](docs/deployment-reliability.md)
+
+![Project board grouping eight repositories by their last update, with relevance and follow-up stages on each card](docs/screenshots/project-board.png)
+
+*The screenshots use fictional repositories, sample activity and simulated model responses. A new installation starts with an empty board.*
+
 ## Get started with GPT
 
 Open the project you want to track in a GPT coding assistant with access to your local files and terminal. Paste either prompt as written. The assistant asks questions in chat and uses the collector's local API to carry out your request.
@@ -34,7 +40,7 @@ or three public English search terms from my description.
 Keep any answers I've already given. Check for duplicates, save the idea
 once and wait for matching to finish. Show me the saved fields, repository
 links and latest activity. Report any errors.
-What would you like to build, improve, or investigate? I have said that you should finish it yourself.
+Start by asking me what I would like to build, improve, or investigate.
 ```
 
 For example, you might say “I want to group similar support tickets so we can spot recurring bugs. I'm not sure about the category or keywords.” The assistant could title it **Group support tickets by recurring bug**, choose **Technical research**, and search GitHub for `support ticket clustering`.
@@ -63,6 +69,28 @@ The default database in a source checkout is `data/ideas.sqlite3`. Upgrading pre
 
 GPT deployment uses `python -X utf8 -m idea_collector --ensure --port 8766`. It prints a verified JSON record and chooses another loopback port if needed. Read `database`, `url`, `pid`, `instance` and `restart` from that record.
 
+## Screenshots
+
+### From an idea to a project comparison
+
+Suppose you want a weekly digest of new releases. Select **录入灵感**, describe what you need and search for `github release digest`. Select **关联分析** to compare the tracked repositories with your project. Open a card to see which features overlap and what you would still need to build.
+
+| Capture the idea | Review the comparison |
+| --- | --- |
+| ![Form with a weekly release digest idea and public search terms](docs/screenshots/idea-form.png) | ![Project details comparing two feature summaries and explaining the progress tracking match](docs/screenshots/feature-comparison.png) |
+
+### Track your decisions
+
+In **灵感库**, choose **按跟进阶段**. Drag an idea from evaluation to research, validation or adoption. Updating a repository leaves your decision in place.
+
+![Ideas grouped into four follow-up stages with a stage selector on each card](docs/screenshots/idea-stages.png)
+
+### Compare activity over time
+
+In **项目全景**, choose **时间轴** to see when each project shipped a release. Select a commit or release marker to open its source on GitHub.
+
+![Twelve months of project history with commit markers and labeled release versions](docs/screenshots/project-timeline.png)
+
 ## Collection commands
 
 ```powershell
@@ -89,6 +117,12 @@ Set `OPENAI_API_KEY` in the environment of the process running `--daily`. Keep c
 Leave `OPENAI_BASE_URL` unset or set it to the matching official URL. Use `IDEA_COLLECTOR_MODEL` to choose a compatible model with web search. Model and search charges may apply.
 
 The model receives topics, categories, public activity and titles from imported or seeded ideas. Manual titles and descriptions stay out of the model request. GitHub receives the search terms, which default to the title if you leave the query blank. Enter explicit public keywords for private ideas.
+
+### Feature comparison
+
+**关联分析** runs separately from daily research. Set `OPENROUTER_API_KEY` for OpenRouter or `OPENAI_API_KEY` for OpenAI before starting the dashboard. You can override the comparison model with `IDEA_COLLECTOR_MODULE_MODEL`.
+
+Review your project description, module names and keywords before starting. The dashboard sends these fields and public repository information to the selected provider. Each batch of up to ten repositories uses two model requests. The first summarizes each project's main function in one sentence of up to 1,000 characters. The second compares the summaries and identifies relevant modules. Results stay in this browser's local storage. Keyword screening works locally without an API key.
 
 ## Daily automation
 
@@ -127,6 +161,7 @@ The local server serves the dashboard and JSON endpoints.
 | GET | `/api/health` | Read the local process PID and instance identity |
 | GET | `/prompts.md` | Read the English prompt library as plain text |
 | POST | `/api/ideas` | Add one manual idea and start GitHub matching |
+| POST | `/api/module-comparisons` | Compare up to ten tracked repositories with the supplied project brief and module list |
 | POST | `/api/sync` | Refresh projects, or send `{ "id": 1, "query": "workflow automation" }` to re-search one idea |
 | POST | `/api/stage` | Save a stage, e.g. `{ "kind": "idea", "id": 1, "stage": "调研中" }`. Project cards use `"kind": "project"` and an `owner/repo` ID. |
 

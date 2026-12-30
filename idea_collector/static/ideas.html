@@ -43,14 +43,17 @@
     <div id="toolbar">
       <div class="heading">
         <h2 id="heading"></h2><span id="count"></span>
-        <div id="view" class="switch" role="group" aria-label="切换视图">
-          <button data-view="board"><i data-i="board"></i>看板</button>
-          <button data-view="timeline"><i data-i="gantt"></i>时间轴</button>
-          <button data-view="table"><i data-i="list"></i>表格</button>
+        <div class="toolbarActions" role="group" aria-label="视图与操作">
+          <button id="preAnalyze" class="primary" aria-haspopup="dialog" aria-controls="moduleDialog"><i data-i="spark"></i>关联分析</button>
+          <div id="view" class="switch" role="group" aria-label="切换视图">
+            <button data-view="board"><i data-i="board"></i>看板</button>
+            <button data-view="timeline"><i data-i="gantt"></i>时间轴</button>
+            <button data-view="table"><i data-i="list"></i>表格</button>
+          </div>
+          <button id="sync"><i data-i="sync"></i>更新项目</button>
+          <button id="modules" aria-label="模块设置" title="模块设置"><i data-i="box"></i>模块设置</button>
+          <button id="deploy" aria-label="批量部署比较" title="批量部署比较"><i data-i="branch"></i>批量部署</button>
         </div>
-        <button id="sync"><i data-i="sync"></i>更新项目</button>
-        <button id="modules" aria-label="模块设置" title="模块设置"><i data-i="box"></i>模块设置</button>
-        <button id="deploy" aria-label="批量部署比较" title="批量部署比较"><i data-i="branch"></i>批量部署</button>
       </div>
       <div id="filters">
         <label class="search"><i data-i="search"></i>
@@ -106,7 +109,7 @@
     <label>本项目主要功能<textarea id="projectBrief" rows="3" maxlength="1500" placeholder="填写用途、输入、处理流程和输出，留空时按模块说明总结"></textarea></label>
     <p>先将本项目和每个公开项目分别总结为一句话（各最多 1000 字），再比较主要功能。功能说明、模块设置和仓库公开信息会发送给所选服务商，请勿填写敏感内容。每 10 个项目最多一批，每批调用两次。</p>
     <div id="moduleError" role="alert"></div>
-    <div class="actions"><button type="button" id="moduleDefaults">填入默认值</button><button type="submit" class="primary">保存并重新匹配</button></div>
+    <div class="actions" id="moduleSettingsActions"><button type="button" id="moduleDefaults">填入默认值</button><button type="submit" class="primary">保存并重新匹配</button></div>
     <div class="actions module-ai"><select id="moduleProvider" aria-label="模块关联分析服务"><option>OpenRouter</option><option>OpenAI</option></select><button type="button" id="moduleAnalyze">使用大模型分析关联</button></div>
     <p id="moduleStatus" role="status"></p>
   </form>

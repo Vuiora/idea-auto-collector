@@ -228,10 +228,24 @@ function moduleDetails(p){
   ).join("")+(p.modules.length?"":"暂无关键词命中，请在模块设置中补充关键词。")+
     '<p class="hint">关键词匹配是本地初筛。大模型分析会依据公开简介和进展补充语义关联，并显示判断理由。</p><button data-configure>模块设置</button>';
 }
-$("modules").onclick=()=>{
-  $("moduleText").value=moduleText;
-  $("moduleError").textContent="";
+function openModuleDialog(analysis){
+  const busy=$("moduleAnalyze").disabled;
+  if(!busy){
+    $("moduleText").value=moduleText;
+    $("moduleError").textContent="";
+    $("moduleStatus").textContent="";
+  }
+  $("moduleTitle").textContent=analysis?"关联分析 · 全部 "+db.projects.length+" 个项目":"本项目的模块";
+  $("moduleSettingsActions").hidden=analysis;
+  $("moduleAnalyze").classList.toggle("primary",analysis);
+  $("moduleAnalyze").textContent=analysis?"开始关联分析":"使用大模型分析关联";
   $("moduleDialog").showModal();
+  if(analysis && !busy) $("moduleProvider").focus();
+}
+$("modules").onclick=()=>openModuleDialog(false);
+$("preAnalyze").onclick=()=>openModuleDialog(true);
+$("moduleDialog").onclose=()=>{
+  $("moduleSettingsActions").hidden=false;
 };
 $("moduleDefaults").onclick=()=>$("moduleText").value=moduleDefaults;
 $("moduleAnalyze").onclick=async()=>{
@@ -243,6 +257,7 @@ $("moduleAnalyze").onclick=async()=>{
   if(!projects.length){status.textContent="暂无可分析的项目";return;}
   const controls=[...$("moduleForm").elements].filter(x=>!x.hasAttribute("data-close"));
   controls.forEach(x=>x.disabled=true);
+  $("preAnalyze").textContent="分析中…";
   $("moduleError").textContent="";
   let done=0;
   try {
@@ -266,7 +281,11 @@ $("moduleAnalyze").onclick=async()=>{
     }
     toast("功能对比完成，点击项目查看两份总结");
   } catch(error) {status.textContent="已完成 "+done+" 个项目。"+(error.message==="无此入口"?"请重启看板服务以启用两步分析":error.message);}
-  finally {controls.forEach(x=>x.disabled=false);}
+  finally {
+    controls.forEach(x=>x.disabled=false);
+    $("preAnalyze").innerHTML=icon("spark")+"关联分析";
+    if(!$("moduleDialog").open) toast(status.textContent);
+  }
 };
 $("moduleForm").onsubmit=e=>{
   e.preventDefault();
@@ -329,6 +348,9 @@ function render() {
   drawNews();
   $("heading").innerHTML=icon({projects:"branch",ideas:"bulb",runs:"history",deployments:"box"}[section])+labels[section];
   $("modules").hidden=section!=="projects";
+  $("preAnalyze").hidden=section!=="projects";
+  $("preAnalyze").disabled=!db.projects.length;
+  $("preAnalyze").title=db.projects.length?"比较全部项目与本项目的模块":"暂无可分析的项目";
   $("deploy").hidden=!["projects","deployments"].includes(section);
   $("sync").hidden=section==="deployments";
   $("view").hidden=!["projects","ideas"].includes(section);

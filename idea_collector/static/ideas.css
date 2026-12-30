@@ -101,7 +101,8 @@ h1{font-size:clamp(26px,2.35vw,36px);letter-spacing:.015em;margin:7px 0 6px;line
 .switch{padding:3px;background:#0c1119;border-radius:8px;gap:0;border:1px solid var(--line)}
 .switch button{border:none;min-height:28px;padding:0 11px;font-size:12px;background:transparent;color:var(--sub);border-radius:5px}
 .switch button.active{background:#303a49;color:#fff}
-#view,#view[hidden]+#sync,.range{margin-left:auto}
+.toolbarActions,.range{margin-left:auto}
+.toolbarActions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:inherit;max-width:100%}
 #filters{margin-top:15px;flex-wrap:wrap;gap:10px}
 .search{max-width:320px;flex:1;min-width:210px;padding:0 9px 0 12px;color:var(--sub);background:#0e141d}
 .search input{background:none;border:0;min-height:32px;height:33px;outline:0;min-width:0;width:100%;padding:0;color:var(--fg)}
@@ -369,6 +370,10 @@ button.cardTitle{width:100%;justify-content:flex-start;gap:10px;text-align:left}
 
 /* Module relevance */
 #modules{height:34px;margin-left:6px}
+#preAnalyze{height:35px;padding-inline:13px}
+#moduleSettingsActions[hidden]{display:none}
+#moduleForm .module-ai select{width:auto;margin:0;min-height:34px}
+#moduleForm .module-ai{flex-wrap:wrap}
 #moduleError{color:#ff9e91}
 .module-ai{justify-content:flex-start;margin-top:10px;padding-top:14px;border-top:1px solid var(--line)}
 #moduleStatus{min-height:18px;color:var(--mid);font-size:12px}
