@@ -32,7 +32,7 @@ def bundle() -> str:
         ),
         ("./logo.svg", "data:image/svg+xml;base64," + b64encode(svg.encode()).decode()),
         ('<link rel="stylesheet" href="./demo.css">', f"<style>{css}</style>"),
-        ('<script defer src="./demo.js"></script>', ""),
+        ('  <script defer src="./demo.js"></script>\n', ""),
         ("</body>", f"<script>{js}</script>\n</body>"),
     ]
     for original, embedded in replacements:
