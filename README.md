@@ -1,8 +1,8 @@
 # Idea Auto Collector
 
-Idea Auto Collector tracks ideas alongside the public GitHub projects that can help you evaluate them. Describe a problem in your own words, find related repositories, and follow their commits and releases on a local Kanban board.
+Idea Auto Collector finds public GitHub repositories and research papers related to your ideas. Use a local Kanban board to follow commits, releases and changes to Crossref records alongside your own research decisions.
 
-[Get started with GPT](#get-started-with-gpt) · [Manual setup](#manual-setup) · [Screenshots](#screenshots) · [Deployment checks](docs/deployment-reliability.md)
+[Watch the 45-second video](https://vuiora.github.io/idea-auto-collector/) · [Try the Kanban demo](https://vuiora.github.io/idea-auto-collector/demo/) · [Get started with GPT](#get-started-with-gpt) · [Manual setup](#manual-setup) · [Follow related papers](#follow-related-papers) · [Screenshots](#screenshots) · [Deployment checks](docs/deployment-reliability.md)
 
 ![Project board grouping eight repositories by their last update, with relevance and follow-up stages on each card](docs/screenshots/project-board.png)
 
@@ -21,15 +21,15 @@ If the collector is missing, clone it into that sibling folder. If an older chec
 From the collector checkout, use Python 3.10 or newer to run
 python -X utf8 -m idea_collector --ensure --port 8766
 For an existing database, append --db with its quoted absolute path. Use the returned port even if it differs from 8766.
-Check the database path and dashboard URL. Match the PID and instance to /api/health and verify /api/state and /prompts.md. If a check fails, report the failure. Otherwise give me the URL, database, PID, working directory and exact restart command.
+Check the database path and dashboard URL. Match the PID and instance to /api/health. Verify HTTP 200 using HEAD /api/state and HEAD /prompts.md without reading saved ideas. If a check fails, report the failure. Otherwise give me the URL, database, PID, working directory and exact restart command.
 Ask whether I want to capture an idea, review the board or schedule research. Wait for my answer before collecting or scheduling.
 ```
 
-### Add an idea and search GitHub
+### Add an idea and find projects and papers
 
 ```text
 Add an idea to this project's Idea Auto Collector and automatically
-search for related public GitHub repositories. Guide me in English.
+search GitHub for repositories and Crossref for papers. Guide me in English.
 
 Idea description — Ask me to describe my idea first. Wait for my answer.
 Idea title — Automatically summarize my description in a short title.
@@ -37,19 +37,20 @@ Research area — Ask me which area fits. If I'm unsure, infer it from my descri
 Search keywords — Ask me which keywords to use. If I'm unsure, derive two
 or three public English search terms from my description.
 
-Keep any answers I've already given. Check for duplicates, save the idea
-once and wait for matching to finish. Show me the saved fields, repository
-links and latest activity. Report any errors.
+Keep any answers I've already given. Check GET /api/state/assistant
+for duplicates, save the idea once and wait for both searches to finish.
+Show the saved fields, repository links, recent activity and paper titles
+with publication dates and DOI links. Report errors for each source.
 Start by asking me what I would like to build, improve, or investigate.
 ```
 
-For example, you might say “I want to group similar support tickets so we can spot recurring bugs. I'm not sure about the category or keywords.” The assistant could title it **Group support tickets by recurring bug**, choose **Technical research**, and search GitHub for `support ticket clustering`.
+For example, you might say “I want to group similar support tickets so we can spot recurring bugs. I'm not sure about the category or keywords.” The assistant could title it **Group support tickets by recurring bug**, choose **Technical research**, and search both sources for `support ticket clustering`.
 
 ### Manage the collection after setup
 
-Choose **GPT prompts** on the dashboard or open the [English prompt library](idea_collector/static/prompts.md). Copy a prompt to research a topic, set up daily collection, refresh projects, refine a search, move a card, review the board or retry a failed search. Copying a prompt only copies the instructions. You decide when to send them to your assistant.
+Choose **GPT prompts** on the dashboard or open the [English prompt library](idea_collector/static/prompts.md). Copy a prompt to research a topic, set up daily collection, refresh projects and papers, refine a search, move a card, review the board or retry a failed search. Copying a prompt only copies the instructions. You decide when to send them to your assistant.
 
-The assistant handles the conversation. The collector saves ideas, matches public repositories and tracks activity. Manual entry and GitHub matching work without a model API key.
+Manual entry, GitHub and Crossref searches, and activity updates work without a model API key.
 
 ## Manual setup
 
@@ -63,17 +64,27 @@ python -m idea_collector --open
 
 Open [http://127.0.0.1:8766/](http://127.0.0.1:8766/) if the browser does not open automatically. The service listens on loopback only.
 
-New databases start with an empty Kanban board. Select **录入第一条灵感** to add an idea. The six categories cover product design, technical research, market research, user experience, growth, and other work. Switch to **按跟进阶段** to drag cards between stages. The timeline and table show public activity for the same projects.
+The dashboard opens in English by default. Select **中文** in the header to switch to Simplified Chinese or **English** to switch back. Your browser remembers the choice. Saved ideas, public records and model responses keep their original language.
+
+New databases start with an empty Kanban board. Select **Add your first idea** to add an idea. The six categories cover product design, technical research, market research, user experience, growth, and other work. Switch to **By stage** to drag cards between stages. The timeline and table show public activity for the same projects.
 
 The default database in a source checkout is `data/ideas.sqlite3`. Upgrading preserves existing records. To keep a separate collection, pass the same `--db` path to the dashboard and each scheduled command. On Windows, `start.cmd` opens the default dashboard and reuses it if it is already running.
 
 GPT deployment uses `python -X utf8 -m idea_collector --ensure --port 8766`. It prints a verified JSON record and chooses another loopback port if needed. Read `database`, `url`, `pid`, `instance` and `restart` from that record.
 
+## Follow related papers
+
+Enter two or three public topic words when adding an idea. Each search can link up to three GitHub repositories and three Crossref works. Several ideas can share one paper and its follow-up stage.
+
+1. Open an idea to see its related papers, or select **Papers** to browse the full collection. Search by title, author, venue or DOI. Open a card for the abstract when available, the DOI link and related ideas.
+2. Choose **By stage** to move a card, **Table** to compare records or **Timeline** to review publication dates, Crossref metadata updates and changes in citation counts. A metadata update alone does not establish that the paper was revised. Citation changes use the date the collector observed them.
+3. Choose **Refresh papers** in **Papers** to search Crossref and refresh tracked DOIs. **Refresh all** in **Projects** also updates GitHub. Both preserve earlier matches and stages. Check **Runs** for results from each source.
+
 ## Screenshots
 
 ### From an idea to a project comparison
 
-Suppose you want a weekly digest of new releases. Select **录入灵感**, describe what you need and search for `github release digest`. Select **关联分析** to compare the tracked repositories with your project. Open a card to see which features overlap and what you would still need to build.
+Suppose you want a weekly digest of new releases. Select **Add idea**, describe what you need and search for `github release digest`. Select **Compare features** to compare the tracked repositories with your project. Open a card to see which features overlap and what you would still need to build.
 
 | Capture the idea | Review the comparison |
 | --- | --- |
@@ -81,63 +92,107 @@ Suppose you want a weekly digest of new releases. Select **录入灵感**, descr
 
 ### Track your decisions
 
-In **灵感库**, choose **按跟进阶段**. Drag an idea from evaluation to research, validation or adoption. Updating a repository leaves your decision in place.
+In **Ideas**, choose **By stage**. Drag an idea from evaluation to research, validation or adoption. Updating a repository leaves your decision in place.
 
 ![Ideas grouped into four follow-up stages with a stage selector on each card](docs/screenshots/idea-stages.png)
 
 ### Compare activity over time
 
-In **项目全景**, choose **时间轴** to see when each project shipped a release. Select a commit or release marker to open its source on GitHub.
+In **Projects**, choose **Timeline** to see when each project shipped a release. Select a commit or release marker to open its source on GitHub.
 
 ![Twelve months of project history with commit markers and labeled release versions](docs/screenshots/project-timeline.png)
 
+## Interactive demo
+
+[Try the sample board](https://vuiora.github.io/idea-auto-collector/demo/) or choose **Offline demo** on the [video page](https://vuiora.github.io/idea-auto-collector/) to download a single HTML file. Select **Get a weekly digest of GitHub releases**, save the example and view its three matches. Check whether Release radar supports weekly delivery, then move it to **Researching**.
+
+The demo searches eight fictional projects in your browser. It uses sample activity and simulated comparisons. The installed app can search GitHub and Crossref and run optional model comparisons.
+
+[![Watch the walkthrough showing three matches for a weekly release digest](docs/demo/launch-video-poster.png)](https://vuiora.github.io/idea-auto-collector/)
+
+[Watch with subtitles](https://vuiora.github.io/idea-auto-collector/) · [MP4](docs/demo/idea-auto-collector-launch-v6-web.mp4) · [English subtitles](docs/demo/Idea-Auto-Collector.en.srt) · [中文字幕](docs/demo/Idea-Auto-Collector.zh-CN.srt)
+
+| Project board | Feature comparison |
+| --- | --- |
+| ![Project board in the launch video](docs/demo/launch-video-board.png) | ![Feature comparison in the launch video](docs/demo/launch-video-compare.png) |
+
+| Release timeline | Kanban stages |
+| --- | --- |
+| ![Release timeline in the launch video](docs/demo/launch-video-timeline.png) | ![Kanban stages in the launch video](docs/demo/launch-video-kanban.png) |
+
+The [walkthrough notes](docs/demo/video-storyboard.md) include the transcript, chapter timings and downloads.
+
 ## Collection commands
+
+Select **Collect ideas** on the dashboard, enter the number of rounds and select **Start collection**. Track progress under **Runs**. Each round can add up to three ideas and searches both sources for each new idea immediately. Later rounds see earlier results. A failed round is recorded and the next round can still run. Previously tracked repositories and papers refresh once at the end.
+
+Manual collection uses the local OpenRouter comparison profile if configured, then `OPENROUTER_API_KEY`, then the regular daily settings. Each round makes a separate model request and can incur search charges. The existing schedule is unchanged.
 
 ```powershell
 python -m idea_collector --sync
 python -m idea_collector --brief
+python -m idea_collector --collect --rounds 1
 python -m idea_collector --daily
 python -m idea_collector --import-report output/ideas/2026-12-30.json
 ```
 
-- `--sync` repeats pending GitHub searches and refreshes known projects without using a model.
-- `--brief` prints local research topics, categories, titles and recent public activity. The `titles` field includes manual entries for local duplicate detection. Remove it before sharing the brief externally.
-- `--daily` runs one web search and collection cycle using the configured model. It also updates GitHub projects if model discovery fails.
-- `--import-report` loads a UTF-8 JSON array and runs project matching and refresh in the same command. Replace the placeholder URL and date in the [example report](docs/daily-report.example.json) with verified evidence.
+- `--sync` repeats pending GitHub and Crossref searches and refreshes tracked repositories and papers without using a model.
+- `--collect --rounds k` starts a manual collection of 1 to 10 rounds. Each round rereads current titles and public evidence, then skips duplicate ideas before matching.
+- `--brief` prints local research topics, categories, titles and recent public GitHub activity. The `titles` field includes manual entries for local duplicate detection. Remove it before sharing the brief externally.
+- `--daily --rounds k` runs the same collection for a scheduler. The default is one round. Both sources still refresh if model discovery fails.
+- `--import-report` loads a UTF-8 JSON array, matches ideas against both sources and refreshes tracked records. Replace the placeholder URL and date in the [example report](docs/daily-report.example.json) with verified evidence.
 
 ## Optional model configuration
 
-Set `OPENAI_API_KEY` in the environment of the process running `--daily`. Keep credentials out of project files. The collector selects the provider by key prefix.
+Set `OPENROUTER_API_KEY` or `OPENAI_API_KEY` in the environment of the process running `--daily`. OpenRouter is preferred when both are set. Keep credentials out of project files. The collector selects the provider by key prefix.
 
 | Provider | Key | Official base URL | Default model |
 | --- | --- | --- | --- |
 | OpenAI | OpenAI API key | `https://api.openai.com/v1` | `gpt-5.4-mini` |
-| OpenRouter | Key starting with `sk-or-` | `https://openrouter.ai/api/v1` | `openai/gpt-5.4-mini` |
+| OpenRouter | `OPENROUTER_API_KEY` or a key starting with `sk-or-` | `https://openrouter.ai/api/v1` | `openai/gpt-6.3-astra` with low reasoning |
 
-Leave `OPENAI_BASE_URL` unset or set it to the matching official URL. Use `IDEA_COLLECTOR_MODEL` to choose a compatible model with web search. Model and search charges may apply.
+Leave `OPENAI_BASE_URL` unset or set it to the matching official URL. OpenRouter defaults to `openai/gpt-6.3-astra` with low reasoning. Override the model with `IDEA_COLLECTOR_MODEL` or the reasoning level with `IDEA_COLLECTOR_REASONING` when needed. Model and search charges may apply.
 
-The model receives topics, categories, public activity and titles from imported or seeded ideas. Manual titles and descriptions stay out of the model request. GitHub receives the search terms, which default to the title if you leave the query blank. Enter explicit public keywords for private ideas.
+The discovery model receives topics, categories, public activity and titles from imported or seeded ideas. Manual titles and descriptions stay out of the discovery request. GitHub receives the search query. Crossref receives the topic words after GitHub filters are removed. **A blank manual query defaults to the idea title.** Enter explicit public keywords for private ideas.
 
 ### Feature comparison
 
-**关联分析** runs separately from daily research. Set `OPENROUTER_API_KEY` for OpenRouter or `OPENAI_API_KEY` for OpenAI before starting the dashboard. You can override the comparison model with `IDEA_COLLECTOR_MODULE_MODEL`.
+**Compare features** runs separately from daily research. Set `OPENROUTER_API_KEY` for OpenRouter or `OPENAI_API_KEY` for OpenAI before starting the dashboard. You can override the comparison model with `IDEA_COLLECTOR_MODULE_MODEL`.
 
-Review your project description, module names and keywords before starting. The dashboard sends these fields and public repository information to the selected provider. Each batch of up to ten repositories uses two model requests. The first summarizes each project's main function in one sentence of up to 1,000 characters. The second compares the summaries and identifies relevant modules. Results stay in this browser's local storage. Keyword screening works locally without an API key.
+Review your project description, module names and keywords before starting. **Compare features** sends these fields to the selected provider with public repository details in **Projects** or only the public title and available abstract of each work in **Papers**. The collector does not download full papers.
+
+Each batch of up to ten records uses two model requests. The first summarizes your project and each repository or paper separately in one sentence of up to 1,000 characters each. The second compares the summaries and identifies relevant modules. Results stay in this browser's local storage. Keyword screening works locally without an API key.
 
 ## Daily automation
 
 Schedule `python -m idea_collector --daily` on the machine that holds the dashboard database. Alternatively, use `--brief` to prepare a report and run `--import-report`. The application does not install a scheduler. The `--schedule-note` option only changes the label shown on the dashboard.
 
-Each report can contain zero to three ideas. Each idea needs a concrete HTTPS source URL and a publication date within the last 14 calendar days, including today. Duplicate titles and previously imported source URLs are skipped. GitHub access uses `GITHUB_TOKEN` when present, then an authenticated `gh` CLI session if available, and otherwise the public API.
+Each report can contain zero to three ideas. Each idea needs a concrete HTTPS source URL and a publication date within the last 14 calendar days, including today. Related papers can be older. Duplicate titles and previously imported source URLs are skipped. Crossref uses its public API without a key. GitHub access uses `GITHUB_TOKEN` when present, then an authenticated `gh` CLI session if available, and otherwise the public API.
+
+### Collect ideas from Codex, Claude or Antigravity conversations
+
+1. Open **Inbox → Create task prompt** and select Codex, Claude or Antigravity.
+2. Choose **Chat to set up a task**, set a daily time and paste the prompt into the project conversation. To configure the schedule yourself, choose **Task editor** and paste the task body into the client's local scheduler. Check the next run time in the client. Copying the prompt alone does not start a task.
+3. Review suggestions in **Inbox**. The client summarizes up to three ideas raised by the user in the past 24 hours of authorized, visible project conversations. It passes the summaries to the local collector as UTF-8 JSON. Accept, edit, merge, ignore or delete each suggestion. Accepted ideas appear in **Ideas → By source → Conversations**.
+
+If scheduled sessions cannot see the project conversation, open **Inbox → Add folder** and authorize a directory containing only the conversations you intend to scan. Choose **Scan approved folders** in the task dialog and select the folder source. The scheduling client and the source can differ. For example, Codex can run the local scanner on approved JSONL exports. The scanner includes all enabled folders of the selected type. It reads existing records on the first run, then checks for changes. This option uses local rules and stores redacted excerpts for review.
+
+The local scanner supports Codex rollout files, Claude and Antigravity exports, and generic JSON or JSONL. Compressed `.zst` rollouts require Python 3.14+ or the optional `zstandard` module on older versions.
+
+The generated command always includes `--expect-board`. For a custom database, append the same quoted `--db` path used by the dashboard. The task does not contact GitHub or Crossref, accept candidates or modify source code.
+
+Accepted conversation ideas start with an empty query. Enter public keywords in the idea drawer and start a search to query GitHub and Crossref once. Automatic searches continue to skip these ideas. Previously linked public repositories and DOIs can still refresh by identifier. Conversation titles and descriptions stay out of model discovery.
+
+The prompt tells the client to prefer a recurring task in the current project conversation. Client scheduling support and permissions vary by product version. The collector cannot grant access to another client's windows and does not create a scheduler on its own.
 
 ## Compare related projects
 
-Open an idea in **灵感库** and select **部署比较** to preselect its matched repositories. You can also filter **项目全景** and choose **批量部署**. This optional feature requires a local Linux Docker engine and [B1lli/swarm-it](https://github.com/B1lli/swarm-it). It does not use a model API or a paid worker pool.
+Open an idea in **Ideas** and select **Compare deployments** to preselect its matched repositories. You can also filter **Projects** and choose **Batch deploy**. This optional feature requires a local Linux Docker engine and [B1lli/swarm-it](https://github.com/B1lli/swarm-it). It does not use a model API or a paid worker pool.
 
 1. Install the swarm-it skill under `~/.codex/skills`, `~/.claude/skills` or `~/.gemini/skills`. Alternatively, set `SWARM_IT_SCRIPT` to your trusted local copy of `skills/swarm-it/scripts/swarm_it.py` before starting the dashboard.
-2. Choose 1–30 repositories and click **生成排程预览**. Check the pinned GitHub commit links, images, resource warnings and planned checks. Use **更新项目** if commit evidence is missing. A preview runs the local planner and checks Docker without downloading project code.
-3. Only approve revisions you trust. Type **批准部署** and click **批准并开始**. A change to the selection or pinned revision requires a fresh preview. The collector downloads the approved public archives and any missing base images. It runs each project in a disposable container, with up to four containers per wave. Swarm-it checks current capacity before each wave.
-4. Open **部署比较** to compare results, commit links and elapsed times. **停止后续部署** stops new work while active containers finish. Refreshing repositories, moving cards and scheduled research cannot approve a batch.
+2. Choose 1–30 repositories and click **Preview plan**. Check the pinned GitHub commit links, images, resource warnings and planned checks. Use **Refresh all** if commit evidence is missing. A preview runs the local planner and checks Docker without downloading project code.
+3. Only approve revisions you trust. Type **APPROVE DEPLOYMENT** and click **Approve and start**. A change to the selection or pinned revision requires a fresh preview. The collector downloads the approved public archives and any missing base images. It runs each project in a disposable container, with up to four containers per wave. Swarm-it checks current capacity before each wave.
+4. Open **Deployments** to compare results, commit links and elapsed times. **Stop remaining deployments** stops new work while active containers finish. Refreshing repositories, moving cards and scheduled research cannot approve a batch.
 
 | Environment | Offline check |
 | --- | --- |
@@ -150,30 +205,39 @@ The runner uses a non-root user, a read-only root filesystem, temporary storage 
 
 ## API
 
-The local server serves the dashboard and JSON endpoints.
+The local server serves the dashboard and JSON endpoints. Keep it on loopback. The API has no built-in login. `/api/state` includes saved ideas and `/api/conversations` includes local sources and pending candidates.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET | `/api/state` | Read ideas, projects, evidence, stages, runs and the latest 50 comparison batches |
+| GET | `/api/state` | Read ideas, projects, papers, evidence, stages, runs and the latest 50 comparison batches |
 | POST | `/api/deploy/plan` | Preview selected tracked repositories with `{ "projects": ["owner/repo"] }` |
 | POST | `/api/deploy/approve` | Approve the reviewed batch once with its ID and explicit confirmation |
 | POST | `/api/deploy/cancel` | Stop scheduling further checks for a running batch by ID |
 | GET | `/api/health` | Read the local process PID and instance identity |
+| GET | `/api/state/assistant` | Read projects, papers, stages and run status with conversation titles, all idea descriptions and search queries omitted |
+| GET | `/api/conversations` | Read local conversation sources, pending candidates and the board fingerprint |
+| GET | `/api/conversations/board` | Read only the board fingerprint used by client task prompts |
 | GET | `/prompts.md` | Read the English prompt library as plain text |
-| POST | `/api/ideas` | Add one manual idea and start GitHub matching |
-| POST | `/api/module-comparisons` | Compare up to ten tracked repositories with the supplied project brief and module list |
-| POST | `/api/sync` | Refresh projects, or send `{ "id": 1, "query": "workflow automation" }` to re-search one idea |
-| POST | `/api/stage` | Save a stage, e.g. `{ "kind": "idea", "id": 1, "stage": "调研中" }`. Project cards use `"kind": "project"` and an `owner/repo` ID. |
+| POST | `/api/ideas` | Add one manual idea and start GitHub and Crossref searches |
+| POST | `/api/collect` | Start a manual model collection with `{ "rounds": 1 }` through the local dashboard |
+| POST | `/api/conversations/sources` | Add, enable, disable or remove an explicitly authorized local source |
+| POST | `/api/conversations/scan` | Scan enabled local sources incrementally |
+| POST | `/api/conversations/candidates` | Accept, edit, merge, ignore or delete one pending candidate |
+| CLI | `--import-conversations CLIENT REPORT --expect-board BOARD` | Import a client JSON report from a file or standard input |
+| CLI | `--scan-local --source SOURCE --expect-board BOARD` | Scan enabled folders for `codex`, `claude`, `antigravity`, `json` or `jsonl` |
+| POST | `/api/module-comparisons` | Send `provider`, `brief`, `modules` and up to ten `projects` by repository name. For papers, use `"kind": "paper"` and `papers` containing up to ten stored DOIs in place of `projects`. |
+| POST | `/api/sync` | Send `{}` to refresh both sources or `{"source":"papers"}` for Crossref only. Add `"id":1` to repeat a single saved search. `{"id":1,"query":"workflow automation"}` saves public terms and searches both sources once. |
+| POST | `/api/stage` | Save a stage with `{"kind":"idea","id":1,"stage":"调研中"}`. Use `project` with an `owner/repo` ID or `paper` with the stored DOI for other cards. |
 
 Requests are accepted only from the same loopback origin. The dashboard escapes API text before rendering it and opens external evidence in a separate tab.
 
-For manual entry, send a JSON object with `title` (up to 60 characters), `detail` (500), `category` and `query` (100). Use the exact category value returned by `GET /api/state`. The dashboard uses Chinese category and stage labels. Assistants can present the options in English and send the original values to the API.
+For manual entry, send a JSON object with `title` (up to 60 characters), `detail` (500), `category` and `query` (100). Use the exact Chinese category and stage values returned by `GET /api/state/assistant`, even when the dashboard displays English labels.
 
-A successful `POST /api/ideas` returns HTTP 202 with `idea` and `run` IDs. Find the matching run in `/api/state`, wait for `finished` and check `error`. A project's `ideas` array contains the IDs it matches. If GitHub fails after saving, retry with `/api/sync` and the existing idea ID.
+A successful `POST /api/ideas` returns HTTP 202 with `idea` and `run` IDs. Find the run in `/api/state`, wait for `finished` and check `error`. Each project and paper lists linked idea IDs in `ideas`. The idea's `error` and `paper_error` track GitHub and Crossref failures separately. To retry only Crossref for a manual, imported or featured idea, send `{"source":"papers","id":1}` to `/api/sync` with its existing ID. Conversation ideas always require an explicit `query` for a new search.
 
 ## Project layout
 
-`idea_collector/app.py` contains the loopback server and collection workflow. `store.py` manages SQLite migrations, validation, evidence history and Kanban stages. `config.py` defines the default topics and categories. `github.py` handles public repository search and refresh. `model.py` handles web search through OpenAI and OpenRouter. `static/` contains the dashboard. The optional seed file `examples.json` is empty by default and is read on first initialization.
+`idea_collector/app.py` contains the loopback server and collection workflow. `store.py` manages SQLite migrations, validation, evidence history and Kanban stages. `config.py` defines the default topics and categories. `github.py` handles public repositories and `literature.py` handles Crossref searches and DOI updates. `model.py` handles web search and comparisons through OpenAI and OpenRouter. `static/` contains the dashboard. The optional seed file `examples.json` is empty by default and is read on first initialization.
 
 ## Tests
 
@@ -190,5 +254,5 @@ ruff check .
 
 ## License and provenance
 
-Idea Auto Collector is licensed under [Apache-2.0](LICENSE). Public project links and activity summaries are collected locally at runtime. Upstream repositories retain their own licenses.
+Idea Auto Collector is licensed under [Apache-2.0](LICENSE). The collector stores project links, activity summaries and paper metadata locally at runtime. Upstream repositories and publications retain their own licenses.
 

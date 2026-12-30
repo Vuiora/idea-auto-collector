@@ -1,0 +1,655 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="x-dns-prefetch-control" content="off">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-NGlC/lkEtQOmyWRfxaKHi8oU6uCvEopI0Z3fWb6i4iM='; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Try Idea Auto Collector with sample data. Save an idea, compare matching projects and track releases on a Kanban board.">
+  <meta name="referrer" content="no-referrer">
+  <title>Interactive demo · Idea Auto Collector</title>
+  <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MCA0MCIgZmlsbD0iI2ZmOTA0OCI+CiAgPHBhdGggZD0iTTIwIDEgMzggMTF2N0wyMCA4IDIgMTh2LTdabTAgMTEgNiAzLjVWMzVMMjAgMzlsLTYtNFYxNS41WiIvPgogIDxwYXRoIGQ9Ik0yIDIyIDEwIDE3Ljd2MTRMMiAyNy41Wm0zNiAwLTgtNC4zdjE0bDgtNC4yWiIgb3BhY2l0eT0iLjc2Ii8+Cjwvc3ZnPgo=">
+  <style>:root {
+  color-scheme:dark;
+  --bg:#0a0e14; --panel:#111720; --fg:#eef3fa; --muted:#9babbf; --mid:#b8c6d9;
+  --line:#2a3646; --accent:#ff9048; --mint:#49d3a3; --mono:"Cascadia Mono",Consolas,monospace;
+}
+* {box-sizing:border-box}
+[hidden] {display:none!important}
+body {margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 "Segoe UI",system-ui,sans-serif}
+button,input,textarea,select {font:inherit;font-size:13px;background:#141c27;color:var(--mid);min-height:36px;border:1px solid #303d50;border-radius:7px;padding:0 12px}
+button,a,select {cursor:pointer;transition:color .15s,background .15s,border-color .15s}
+a {text-decoration:none;color:inherit}
+button:disabled {opacity:.45;cursor:default}
+button,nav,.top,.brand,.repo,nav a,.eyebrow,#metrics,#ticker,#ticker strong,.heading,.filters,.search,.tools,.switch,
+.column h3,.project-name,.stars,.meta,.cardFoot,.match,.dialog-head,.actions,.flex,footer,footer a,.legend,.legend span {
+  display:flex;gap:8px;align-items:center
+}
+button {justify-content:center;white-space:nowrap}
+button:hover:enabled,select:hover {background:#212f42;border-color:#506077;color:#fff}
+.plain,.plain:hover:enabled {background:transparent;border:0;padding:0;min-height:26px}
+a:hover,.plain:hover:enabled {color:var(--accent)}
+button.primary {background:var(--accent);border-color:var(--accent);color:#26170d;font-weight:700;padding:0 16px}
+button.primary:hover:enabled {background:#ffac71;border-color:#ffac71;color:#17120d}
+input,textarea {padding:8px 12px;color:var(--fg);resize:vertical}
+::placeholder {color:#8999ae}
+select {padding-right:26px;appearance:none;background-image:linear-gradient(45deg,transparent 49%,#a4b3c6 50%),linear-gradient(135deg,#a4b3c6 50%,transparent 51%);background-position:calc(100% - 15px) 50%,calc(100% - 11px) 50%;background-size:4px 4px;background-repeat:no-repeat}
+:focus-visible,.search:focus-within {outline:2px solid var(--accent);outline-offset:2px}
+svg,img {flex:none;vertical-align:middle}
+h1,h2,h3,h4,p {margin:0}
+h1 {font-size:clamp(26px,2.4vw,36px);margin:6px 0 2px;line-height:1.35;letter-spacing:-.025em}
+h2 {font-size:18px;font-weight:650}
+h3 {font-size:15px}
+p {color:var(--mid)}
+small {color:var(--muted);font-size:12px}
+.frame {width:calc(100% - clamp(32px,7vw,126px));max-width:1640px;margin:auto}
+header {background:#0d121a;border-bottom:1px solid #202936}
+.top {min-height:66px;gap:clamp(15px,2vw,34px)}
+.brand,.brand:hover {font-size:21px;font-weight:730;color:var(--fg);white-space:nowrap;letter-spacing:-.025em}
+nav {gap:26px;align-self:stretch;margin-left:20px}
+nav a,.repo {white-space:nowrap;color:var(--mid)}
+nav a {align-self:stretch;border-block:2px solid transparent}
+nav a[aria-current] {color:var(--accent);border-bottom-color:currentColor;font-weight:600}
+.repo {font-size:13px}
+#reset {margin-left:auto}
+#hero {
+  isolation:isolate;position:relative;margin-top:22px;overflow:hidden;
+  background:linear-gradient(109deg,#141d29 2%,#121b28 57%,#101a26);border:1px solid var(--line);
+  border-radius:13px 13px 0 0;padding:22px clamp(20px,2.3vw,40px)
+}
+#hero:before {content:"";position:absolute;inset:0;z-index:-2;background-image:linear-gradient(90deg,#52779c22 1px,transparent 1px),linear-gradient(#52779c22 1px,transparent 1px);background-size:32px 32px;mask-image:linear-gradient(90deg,transparent 22%,#000 80%,#0009)}
+.orbit {width:345px;position:absolute;right:6%;top:50%;transform:translateY(-50%);z-index:-1}
+.eyebrow {font:600 11px var(--mono);letter-spacing:.13em;color:var(--accent)}
+.eyebrow:before {content:"";width:24px;height:2px;background:currentColor}
+#hero p,#hint {font-size:13px;color:var(--muted)}
+#metrics {margin-top:18px;gap:0}
+.metric {border-right:1px solid #304054;color:var(--mid);padding:0 clamp(20px,2.5vw,42px);font-size:12px}
+.metric:first-child {padding-left:0}
+.metric:last-child {border-right:none;padding-right:0}
+.metric svg {color:var(--color);margin-right:6px;vertical-align:-3px}
+.metric b {font:600 26px/1.2 var(--mono);display:block;color:var(--fg);margin-top:4px}
+#ticker {padding:9px clamp(20px,2.3vw,40px);background:#171d26;border:1px solid #303945;border-top:0;border-radius:0 0 12px 12px;font-size:13px;gap:15px}
+#ticker strong {color:var(--accent);white-space:nowrap}
+#example {white-space:normal;color:#e2eaf5;border-left:1px solid #435064;border-radius:0;padding-left:15px;text-align:left}
+#example svg,#example:hover {color:var(--accent)}
+.tip {margin-left:auto;color:var(--muted)}
+#workspace {background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-top:18px}
+#toolbar {padding:17px 21px 14px}
+.heading,.filters,.tools,.actions {flex-wrap:wrap;gap:10px}
+#heading {display:flex;gap:10px;align-items:center}
+#heading svg {color:var(--accent)}
+#count,.column h3>span {font:600 12px/22px var(--mono);background:#232e3d;color:var(--mid);padding:0 7px;border-radius:5px}
+.tools,#grouping {margin-left:auto}
+.switch {padding:3px;background:#0c1119;border-radius:8px;gap:0;border:1px solid var(--line)}
+.switch button {border:0;min-height:28px;padding:0 12px;background:transparent;color:var(--muted);border-radius:5px;font-size:12px}
+.switch button[aria-pressed=true] {background:#39281f;color:#ffac79}
+.filters {margin-top:14px}
+.search {max-width:340px;flex:1;min-width:225px;padding:0 9px 0 12px;color:var(--muted);background:#0e141d;border:1px solid #303d50;border-radius:7px}
+.search input {background:none;border:0;min-height:34px;outline:none;min-width:0;width:100%;padding:0}
+kbd {border:1px solid #354053;border-radius:4px;padding:1px 5px;white-space:nowrap;font:11px/1.4 var(--mono)}
+#hint {margin-top:10px;font-size:12px}
+#selection button {margin-top:12px;max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:left;color:#ffb787;background:#30221c;border-color:#805032}
+#selection strong {flex:none}
+#results {border-top:1px solid var(--line)}
+.board {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:15px;gap:14px;background:#0d131c;overflow:auto;scroll-snap-type:x proximity;scroll-padding-inline:14px;scrollbar-color:#394757 #131923}
+.column {min-width:0;min-height:240px;padding:0 10px 12px;border:1px solid #202b39;border-top:2px solid var(--lane);border-radius:9px;scroll-snap-align:start;background:linear-gradient(color-mix(in srgb,var(--lane) 6%,#101723),#101722 125px)}
+.column h3 {height:47px;padding:0 4px;font-size:14px}
+.column h3 svg {color:var(--lane)}
+.column h3>span {margin-left:auto;color:var(--lane);background:color-mix(in srgb,var(--lane) 13%,transparent)}
+.column.over {background:color-mix(in srgb,var(--lane) 12%,#101723);border-color:var(--lane)}
+.drop {text-align:center;font-size:12px;color:var(--muted);border:1px dashed #344154;border-radius:8px;padding:42px 8px}
+.kanbanCard {position:relative;padding:14px 14px 7px;background:#182230;border-radius:9px;border:1px solid #2b3849;box-shadow:0 2px 4px #0002;transition:border-color .12s,background .12s}
+.kanbanCard+.kanbanCard {margin-top:11px}
+.kanbanCard:hover,.kanbanCard:focus-within {background:#1c2837;border-color:#4b627c}
+.kanbanCard[draggable=true] {cursor:grab}
+.kanbanCard.moving {opacity:.38}
+.grip {position:absolute;left:calc(50% - 7px);top:0;color:#7b8a9e;line-height:1}
+.grip svg {stroke-width:3.5}
+.project-name {width:100%;text-align:left;justify-content:flex-start;gap:10px}
+.project-name b,.project-name small {display:block;overflow:hidden;text-overflow:ellipsis}
+.project-name b {color:var(--fg);font-size:14px;font-weight:650}
+.project-name:hover b {color:var(--accent)}
+.avatar {width:32px;height:32px;border-radius:8px;background:#101923;color:var(--color);display:grid;place-items:center;flex:none;font:700 15px var(--mono)}
+.label {min-width:0}
+.stars {font:12px var(--mono);gap:5px;margin-left:auto;color:var(--mid)}
+.stars svg {color:#f3b861}
+.meta,.cardFoot,.match,.dialog-head {justify-content:space-between}
+.meta {margin:12px 0 8px;flex-wrap:wrap;gap:5px}
+.tag {display:inline-block;padding:3px 7px;font-size:11px;border-radius:5px;background:color-mix(in srgb,currentColor 10%,transparent);color:var(--color)}
+time {color:var(--muted);font:12px var(--mono)}
+.match {font-size:12px;color:var(--color);width:100%;white-space:normal;text-align:left}
+.match span:before {content:"";display:inline-block;width:6px;height:6px;background:currentColor;border-radius:50%;margin-right:6px;vertical-align:2px}
+.update {color:#c7d2df;font-size:13px;line-height:20px;min-height:40px;margin:5px 0 10px;white-space:normal;text-align:left}
+.update svg {color:var(--muted);margin-right:5px;vertical-align:-2px}
+.cardFoot {border-top:1px solid #2c394a;padding-top:6px;gap:3px}
+.cardFoot button,.cardStage {font-size:12px}
+.cardStage {min-height:30px;padding-left:6px;padding-right:22px;background-color:transparent;color:var(--lane);border-color:transparent}
+.cardStage option {background:#162132;color:var(--fg)}
+.empty {text-align:center;padding:38px 12px}
+.empty button {margin:16px auto 0}
+.scroll {overflow:auto;scrollbar-color:#394757 #131923}
+table {border-collapse:collapse;text-align:left;width:100%;min-width:900px}
+th,td {border-bottom:1px solid var(--line);padding:12px 18px;font-size:13px;color:var(--mid)}
+th {font-size:12px;background:#161e2a;color:var(--muted);font-weight:500}
+tbody tr:hover,.idea:hover {background:#161e2a}
+.timeline {min-width:780px;table-layout:fixed}
+.timeline th:first-child {width:230px}
+.timeline th:last-child {width:142px}
+.timeline th:nth-child(2),.timeline td:nth-child(2) {padding:0 18px;border-inline:1px solid var(--line)}
+.timeline td {height:72px}
+.axis,.lane {position:relative;margin-inline:17px}
+.axis {height:16px;font:12px var(--mono)}
+.axis span {position:absolute;transform:translateX(-50%);white-space:nowrap}
+.lane {height:72px;background:linear-gradient(90deg,#7187a024 1px,transparent 1px);background-size:calc(100% / 9) 100%}
+.lane:before {content:"";position:absolute;top:calc(50% - 4px);left:var(--start);right:var(--end);height:8px;border-radius:6px;background:color-mix(in srgb,var(--color) 38%,transparent)}
+.node {position:absolute;top:50%;transform:translate(-50%,-50%);width:24px}
+.node small,.node time {position:absolute;font:11px var(--mono)}
+.node small {bottom:26px;color:var(--color)}
+.node time {top:26px}
+.point {width:9px;height:9px;border-radius:50%;border:2px solid var(--color,var(--mid));background:var(--panel)}
+.point.release {background:var(--color,var(--mid));border:1.5px solid #101722;width:12px;height:12px;border-radius:2px;transform:rotate(45deg)}
+.node:hover .point,.node:focus-visible .point {box-shadow:0 0 0 5px color-mix(in srgb,var(--color) 25%,transparent)}
+.legend {font-size:12px;color:var(--muted);padding:13px 20px;gap:8px 20px;flex-wrap:wrap}
+.idea {padding:18px 22px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:20px;justify-content:space-between}
+.idea p {font-size:13px;margin:4px 0 8px}
+.idea .flex {flex-wrap:wrap}
+.idea>div,#detail {overflow-wrap:anywhere;min-width:0}
+.idea>div:first-child {flex:1}
+footer {padding:17px 2px 32px;justify-content:space-between;font-size:12px;color:var(--muted)}
+footer a {color:#9fc6fb}
+dialog {background:var(--panel);border:1px solid #344357;border-radius:14px;padding:24px;width:min(510px,94vw);max-height:92dvh;color:var(--fg)}
+dialog::backdrop {background:#03060bbb;backdrop-filter:blur(3px)}
+.close {width:32px}
+form label {display:block;font-size:13px;margin:16px 0 0}
+form :is(input,textarea,select) {width:100%;display:block;margin-top:6px;min-height:40px;color:var(--fg)}
+form em {color:var(--accent)}
+dialog p {font-size:13px;line-height:1.65;margin:10px 0}
+form p {color:var(--muted)}
+.actions {margin-top:23px;justify-content:flex-end}
+#prefill {margin-right:auto;color:#ffb07a}
+#drawer {inset:0 0 0 auto;margin:0;width:min(494px,100%);height:100dvh;max-height:100dvh;border-radius:0;border-right:0;padding-top:18px}
+#drawer .dialog-head {position:sticky;top:-18px;padding:16px 0;background:var(--panel);z-index:1;margin-top:-16px}
+#drawer h3 {font-size:18px}
+#drawer h4 {font-size:14px;margin-top:13px}
+#drawer section {padding-block:18px;border-top:1px solid var(--line)}
+#drawer section:first-child {padding-top:5px;border:0}
+#drawer .spread {justify-content:space-between;flex-wrap:wrap}
+#drawer .match {width:auto}
+#drawer .cardStage {border-color:#394757}
+#compareChoice {width:100%;margin:7px 0 18px;color:var(--fg)}
+.notice {color:#f9b278;font-size:12px}
+.event {padding:10px 0;align-items:baseline;gap:12px;font-size:13px;color:var(--mid)}
+.event time,.event .point {flex:none}
+.event.selected {background:#1b2a3c;border-radius:4px;box-shadow:inset 3px 0 var(--accent);padding-inline:10px;color:var(--fg)}
+.idea-link {display:block;font:12px/1.5 var(--mono);color:var(--mid);margin:7px 0;overflow-wrap:anywhere}
+#toast {position:fixed;bottom:22px;left:50%;transform:translateX(-50%);width:max-content;max-width:90vw;color:var(--fg);background:#233043;border:1px solid #46576d;box-shadow:0 10px 30px #0006;border-radius:9px;padding:12px 18px;pointer-events:none}
+@media (max-width:1240px) {
+  .board {padding:11px;gap:10px}
+  .kanbanCard {padding-inline:10px}
+  .column {padding-inline:7px}
+  .orbit {right:2%;width:305px}
+}
+@media (max-width:1120px) {
+  .board {grid-template-columns:repeat(4,minmax(260px,1fr))}
+  .brand {font-size:18px}
+  nav {margin:0;gap:14px}
+  .top {gap:14px}
+  .orbit {opacity:.55}
+}
+@media (max-width:940px) {
+  .top {flex-wrap:wrap;min-height:0;padding-top:10px;gap:6px 14px}
+  nav {order:3;width:100%;height:42px}
+  .orbit,.tip {display:none}
+  .tools {margin-left:0}
+  .search {max-width:none}
+  .filters #grouping {margin-left:0}
+}
+@media (max-width:740px) {
+  .frame {width:calc(100% - 24px)}
+  .brand {font-size:16px;gap:6px}
+  .brand img {width:25px;height:25px}
+  .top {gap:4px 12px}
+  #add {order:0;margin-left:auto;gap:4px;padding-inline:10px}
+  #reset,.repo,nav {order:1;font-size:12px;gap:5px}
+  .repo {order:2}
+  nav {width:auto;gap:16px;font-size:13px}
+  .repo svg,nav svg {display:none}
+  #hero {margin-top:12px;padding:17px}
+  #hero p {font-size:12px}
+  .eyebrow {font-size:10px;letter-spacing:.06em}
+  .metric {padding-inline:3vw;font-size:11px}
+  .metric b {font-size:22px}
+  .metric svg {display:none}
+  #ticker {gap:9px;padding:10px 14px}
+  #example {padding-left:9px}
+  #workspace {margin-top:12px}
+  #toolbar {padding:14px}
+  .tools,.filters {width:100%;gap:8px}
+  .search,#grouping {flex-basis:100%;min-width:0}
+  .filters select {flex:1 1 120px;min-width:0;font-size:12px;padding-left:8px}
+  .switch {flex:1}
+  .switch button {flex:1;padding-inline:6px;min-height:32px;gap:4px}
+  #preAnalyze {padding-inline:10px}
+  .board {grid-template-columns:repeat(4,min(78vw,330px));scroll-padding-inline:11px}
+  .kanbanCard {padding-inline:12px}
+  .cardStage,.cardFoot button {min-height:35px}
+  .idea {display:block;padding:16px}
+  .idea>button {margin-top:12px}
+  footer {flex-wrap:wrap;gap:4px}
+  .timeline th:first-child {width:167px}
+  .timeline td,.timeline th {padding-inline:9px}
+  .timeline tr>:first-child {position:sticky;left:0;z-index:2;background:#141d29}
+  .timeline .avatar {display:none}
+  dialog {padding:18px}
+}
+@media (max-width:520px) {
+  .top {display:grid;grid-template-columns:1fr auto auto}
+  .brand {grid-column:1/3}
+  #add {grid-area:1/3}
+  nav {gap:12px}
+  #preAnalyze {width:100%}
+  #metrics {justify-content:space-between;align-items:flex-end;gap:5px}
+  .metric {padding-inline:0;border:0}
+  .metric span {display:block;max-width:74px}
+  #ticker strong svg,#reset svg,kbd {display:none}
+  #prefill {width:100%;justify-content:flex-start}
+}
+@media (max-width:365px) {
+  .frame {width:calc(100% - 16px)}
+  .top {gap:4px 9px}
+  .brand {font-size:14px}
+  .repo,#reset,nav {font-size:11px}
+  .eyebrow {letter-spacing:0}
+  #hero,#toolbar {padding:11px}
+  #metrics {align-items:flex-end}
+  .metric {font-size:10px}
+  .kanbanCard {padding-inline:9px}
+}
+@media (prefers-reduced-motion:reduce) {
+  * {transition:none!important}
+}
+</style>
+  
+</head>
+<body>
+  <header>
+    <div class="frame top">
+      <a class="brand" href="#projects"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MCA0MCIgZmlsbD0iI2ZmOTA0OCI+CiAgPHBhdGggZD0iTTIwIDEgMzggMTF2N0wyMCA4IDIgMTh2LTdabTAgMTEgNiAzLjVWMzVMMjAgMzlsLTYtNFYxNS41WiIvPgogIDxwYXRoIGQ9Ik0yIDIyIDEwIDE3Ljd2MTRMMiAyNy41Wm0zNiAwLTgtNC4zdjE0bDgtNC4yWiIgb3BhY2l0eT0iLjc2Ii8+Cjwvc3ZnPgo=" width="32" height="32" alt="">Idea Auto Collector</a>
+      <nav aria-label="Workspace">
+        <a href="#projects"><i data-i="panels"></i>Projects</a>
+        <a href="#ideas"><i data-i="bulb"></i>Ideas</a>
+      </nav>
+      <button id="reset" class="plain"><i data-i="reset"></i>Reset demo</button>
+      <a class="repo" href="https://github.com/Vuiora/idea-auto-collector" target="_blank" rel="noopener noreferrer"><i data-i="github"></i>Get on GitHub<i data-i="open"></i></a>
+      <button id="add" class="primary"><i data-i="plus"></i>Add idea</button>
+    </div>
+  </header>
+  <main class="frame">
+    <section id="hero" aria-labelledby="title">
+      <svg class="orbit" aria-hidden="true" viewBox="0 0 340 190" fill="none">
+        <g stroke="#7a9ebd" stroke-opacity=".26">
+          <ellipse cx="169" cy="97" rx="144" ry="63" transform="rotate(-21 169 97)"/>
+          <ellipse cx="169" cy="97" rx="125" ry="66" transform="rotate(32 169 97)"/>
+          <circle cx="169" cy="97" r="48" stroke-dasharray="4 5"/>
+          <path d="M169 97 274 37M169 97 49 161M169 97 234 177"/>
+        </g>
+        <g stroke-width="13" stroke-opacity=".14">
+          <circle cx="274" cy="37" r="5" fill="#ff9048" stroke="#ff9048"/>
+          <circle cx="49" cy="161" r="4" fill="#49d3a3" stroke="#49d3a3"/>
+          <circle cx="234" cy="177" r="3" fill="#70b4ff" stroke="#70b4ff"/>
+        </g>
+        <circle cx="169" cy="97" r="5" fill="#ff9048"/>
+        <circle cx="169" cy="97" r="12" stroke="#ff9048" stroke-opacity=".55"/>
+      </svg>
+      <div class="eyebrow">IDEA AUTO COLLECTOR &nbsp;/&nbsp; INTERACTIVE DEMO</div>
+      <h1 id="title">Project board</h1>
+      <p>Try fictional projects and sample comparisons. Changes stay in this tab until you close it or reset the demo.</p>
+      <div id="metrics"></div>
+    </section>
+    <section id="ticker" aria-label="Try an example">
+      <strong><i data-i="bulb"></i>Try an idea</strong>
+      <button id="example" class="plain">Get a weekly digest of GitHub releases <i data-i="right"></i></button>
+      <span class="tip">Open a card to compare its features.</span>
+    </section>
+    <section id="workspace" aria-labelledby="heading">
+      <div id="toolbar">
+        <div class="heading">
+          <h2 id="heading">Project progress</h2>
+          <span id="count" aria-live="polite"></span>
+          <div class="tools">
+            <button id="preAnalyze" class="primary"><i data-i="spark"></i>Compare features</button>
+            <div id="view" class="switch" role="group" aria-label="View">
+              <button data-view="board"><i data-i="board"></i>Board</button>
+              <button data-view="timeline"><i data-i="gantt"></i>Timeline</button>
+              <button data-view="table"><i data-i="table"></i>Table</button>
+            </div>
+          </div>
+        </div>
+        <div class="filters">
+          <label class="search">
+            <i data-i="search"></i>
+            <input id="keyword" type="search" aria-label="Search" placeholder="Search projects, ideas or keywords" maxlength="100">
+            <kbd>Ctrl K</kbd>
+          </label>
+          <select id="area" aria-label="Research area"></select>
+          <select id="order" aria-label="Sort projects">
+            <option value="age">Recently updated</option>
+            <option value="stars">Most stars</option>
+            <option value="name">Name</option>
+            <option value="match">Feature relevance</option>
+          </select>
+          <div id="grouping" class="switch" role="group" aria-label="Group board by">
+            <button data-group="activity">By activity</button>
+            <button data-group="stage">By stage</button>
+          </div>
+        </div>
+        <div id="selection" hidden></div>
+        <p id="hint"></p>
+      </div>
+      <div id="results"></div>
+    </section>
+    <noscript>This demo needs JavaScript. Enable it and reload the page.</noscript>
+    <footer>
+      <span>Idea Auto Collector &nbsp;/&nbsp; Sample data</span>
+      <a href="https://vuiora.github.io/idea-auto-collector/">Watch the 45-second walkthrough <i data-i="right"></i></a>
+      <a href="https://github.com/Vuiora/idea-auto-collector#manual-setup" target="_blank" rel="noopener noreferrer">Run locally with your own data <i data-i="open"></i></a>
+    </footer>
+  </main>
+  <dialog id="editor" aria-labelledby="formTitle">
+    <form id="form">
+      <div class="dialog-head">
+        <h2 id="formTitle">Add idea</h2>
+        <button type="button" class="plain close" aria-label="Close" data-close><i data-i="x"></i></button>
+      </div>
+      <label>Idea title <em>*</em><input name="title" required maxlength="60" autofocus pattern=".*\S.*" placeholder="Weekly release digest"></label>
+      <label>Research area<select name="area" id="category"></select></label>
+      <label>Description <small>Optional</small><textarea name="detail" rows="3" maxlength="500" placeholder="What would you like to build?"></textarea></label>
+      <label>Search keywords <small>Optional</small><input name="query" maxlength="100" placeholder="github release digest"></label>
+      <p>This demo searches eight sample projects in your browser. The installed app sends your search terms to GitHub and Crossref. If you leave keywords blank, it uses the title.</p>
+      <div class="actions">
+        <button type="button" id="prefill" class="plain">Use example</button>
+        <button type="button" data-close>Cancel</button>
+        <button type="submit" class="primary"><i data-i="search"></i>Save and search</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="drawer" aria-labelledby="drawerTitle">
+    <div class="dialog-head">
+      <h2 id="drawerTitle">Project details</h2>
+      <button class="plain close" aria-label="Close" data-close><i data-i="x"></i></button>
+    </div>
+    <div id="detail"></div>
+  </dialog>
+  <dialog id="confirm" aria-labelledby="confirmTitle">
+    <h2 id="confirmTitle">Reset this demo?</h2>
+    <p>This will remove your sample ideas and restore the original stages in this tab.</p>
+    <div class="actions"><button data-close>Cancel</button><button id="restore" class="primary">Reset demo</button></div>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+<script>"use strict";
+const $ = id => document.getElementById(id);
+const ICONS = {
+  panels:"M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
+  pulse:"M2 12h5l3-9 4 18 3-9h5",
+  grip:"M7 6h.1M12 6h.1M17 6h.1M7 12h.1M12 12h.1M17 12h.1",
+  bulb:"M9 18h6m-5 4h4M8 15c0-2-3-3-3-7a7 7 0 0 1 14 0c0 4-3 5-7 0ZM12 15v-4m-2-2 2 2 2-2",
+  github:"M9 22v-3c-4 1-4-2-6-2m12 5v-4c0-1-.5-2-1-2 3-.5 6-1.6 6-6 0-1.3-.5-2.6-1.5-3.5.4-1 .3-2.4 0-3.5-1.3 0-2.6.6-4 1.4a12 12 0 0 0-5 0C8 3.6 6.8 3 5.5 3c-.3 1-.4 2.4 0 3.5A5 5 0 0 0 4 10c0 4.4 3 5.5 6 6-.5 0-1 1-1 2v1",
+  open:"M13 4h7v7m0-7L9 15m0-10H4v15h15v-5",
+  plus:"M12 5v14M5 12h14", x:"M6 6l12 12M18 6 6 18",
+  search:"M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6",
+  spark:"m10 3 2.4 6.6L19 12l-6.6 2.4L10 21l-2.4-6.6L1 12l6.6-2.4ZM19 2v5m-2.5-2.5h5",
+  board:"M3 4h18v16H3zM9 4v16m6-16v16m-9-9h1m5 0h1m5 0h1", gantt:"M3 4v16h18M7 6h7M11 11h9M8 16h8",
+  table:"M3 5h18v14H3zM3 10h18m-18 4h18M9 5v14", right:"m9 6 6 6-6 6", reset:"M20 7V3m0 4h-4m4 0a9 9 0 0 0-16 1m0 9v4m0-4h4m-4 0a9 9 0 0 0 16-1",
+  clock:"M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 6v6l4 2", star:"m12 2 3 6.5 7 1-5 5 1.3 7-6.3-3.4-6.3 3.4 1.3-7-5-5 7-1Z"
+};
+document.querySelectorAll("[data-i]").forEach(el => {
+  const path=ICONS[el.dataset.i]||ICONS.panels;
+  el.outerHTML=`<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`;
+});
+const stages=["To assess","Researching","Validating","Adopted"];
+const stageColors={"To assess":"#b497ff","Researching":"#58b4ff","Validating":"#45d5b1","Adopted":"#ffac61"};
+const areas=["All areas","Product design","Technical research","Market research","User experience","Operations and growth","Other"];
+const clone=x=>JSON.parse(JSON.stringify(x));
+// The fictional snapshot spans 90 days. Use UTC so the labels are identical in every time zone.
+const sampleToday=Date.UTC(2026,11,30), day=86400000;
+const shortDate=new Intl.DateTimeFormat("en-US",{month:"short",day:"numeric",timeZone:"UTC"});
+function eventDate(age){return age===0?"Today":shortDate.format(sampleToday-age*day)}
+const defaults=[
+  {key:"release-radar",repo:"papertrail-labs/release-radar",title:"Release radar",area:"Technical research",stars:3460,language:"Python",stage:"To assess",match:3,desc:"Track releases across GitHub repositories and build a digest.",events:[[36,"Refined release parsing",false],[12,"v1.12.0 · Release digest",true],[0,"Add per-repository release digests",false]]},
+  {key:"boardkit",repo:"blueframe/boardkit",title:"Boardkit",area:"Product design",stars:1872,language:"TypeScript",stage:"Researching",match:2,desc:"A keyboard-friendly Kanban board.",events:[[10,"Added swimlane filters",false],[0,"v2.4.0 · Keyboard navigation",true]]},
+  {key:"repo-lens",repo:"maple-dev/repo-lens",title:"Repo lens",area:"Market research",stars:898,language:"Go",stage:"Validating",match:1,desc:"Explore and rank public repositories.",events:[[14,"v1.8.0 · Search facets",true],[2,"Rank results by recent activity",false]]},
+  {key:"feedback-hub",repo:"studio-elm/feedback-hub",title:"Feedback hub",area:"User experience",stars:621,language:"Python",stage:"Adopted",match:1,desc:"Organize feedback from support tickets.",events:[[19,"v1.4.0 · Saved views",true],[5,"Merge duplicate feedback threads",false]]},
+  {key:"briefcase",repo:"inkwell-tools/briefcase",title:"Briefcase",area:"Product design",stars:2450,language:"TypeScript",stage:"To assess",match:1,desc:"Collect and export research notes.",events:[[30,"Added weekly templates",false],[8,"v1.12.0 · Export notes to Markdown",true]]},
+  {key:"traceview",repo:"lighthouse-dev/traceview",title:"Traceview",area:"Technical research",stars:437,language:"Go",stage:"Researching",match:2,desc:"An interactive timeline for Git history.",events:[[54,"v1.10.0 · Timeline export",true],[19,"Group commits by release tag",false]]},
+  {key:"pulse-mail",repo:"daylight-labs/pulse-mail",title:"Pulse mail",area:"Operations and growth",stars:990,language:"JavaScript",stage:"Validating",match:1,desc:"Build a weekly digest for your team.",events:[[73,"v1.10.0 · Weekly digests",true],[36,"Add weekly email templates",false]]},
+  {key:"idea-shelf",repo:"orchard-dev/idea-shelf",title:"Idea shelf",area:"Product design",stars:318,language:"Python",stage:"Adopted",match:2,desc:"Turn ideas into a shared backlog.",events:[[75,"v1.8.0 · Labels",true],[53,"Support labels for saved ideas",false]]}
+].map(p=>{
+  const [age,update]=p.events.at(-1);
+  return {...p,age,update};
+});
+let projects=clone(defaults), ideas=[], view="board", group="activity", activeIdea=null;
+const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const github=x=>`https://github.com/${x}`;
+const icon=(name)=>`<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${ICONS[name]||ICONS.panels}"/></svg>`;
+function save(){
+  const progress=projects.map(({key,stage})=>({key,stage}));
+  try{sessionStorage.setItem("iac-demo",JSON.stringify({projects:progress,ideas}))}catch{}
+}
+function load(){
+  try{
+    const data=JSON.parse(sessionStorage.getItem("iac-demo")||"null");
+    if(!data)return;
+    for(const p of projects){
+      const saved=data.projects.find(x=>x.key===p.key);
+      if(stages.includes(saved?.stage))p.stage=saved.stage;
+    }
+    ideas=(data.ideas||[]).map(withMatches);
+  }catch{}
+}
+function initials(p){return p.repo.split("/")[1][0].toUpperCase()}
+function metric(label,count,color,ico){return `<div class="metric" style="--color:${color}">${icon(ico)}<span>${label}</span><b>${count}</b></div>`}
+function renderMetrics(){
+  const active=projects.filter(p=>p.age<7).length;
+  const releases=projects.reduce((total,p)=>total+p.events.filter(event=>event[2]).length,0);
+  $("metrics").innerHTML=metric("Ideas saved",ideas.length,"#58b4ff","bulb")+metric("Projects tracked",projects.length,"#49d3a3","panels")+metric("Active this week",active,"#b497ff","pulse")+metric("Releases recorded",releases,"#ffac61","star");
+}
+function initSelects(){
+  $("area").innerHTML=areas.map(x=>`<option>${x}</option>`).join("");
+  $("category").innerHTML=areas.slice(1).map(x=>`<option>${x}</option>`).join("");
+}
+function projectText(p){
+  return [p.repo,p.title,p.area,p.language,p.desc,p.update].join(" ").toLowerCase();
+}
+function words(text){
+  return text.toLowerCase().match(/[\p{L}\p{N}]+/gu)||[];
+}
+function withMatches(idea){
+  const terms=new Set(words(idea.query||idea.title).filter(w=>!["a","an","and","for","in","of","on","or","the","to","with"].includes(w)));
+  const ranked=projects.map(p=>{
+    const summary=new Set(words(projectText(p)));
+    const history=new Set(words(p.events.map(e=>e[1]).join(" ")));
+    let score=0;
+    for(const term of terms){
+      if(summary.has(term))score+=2;
+      else if(history.has(term))score++;
+    }
+    return {key:p.key,score};
+  });
+  const matchKeys=ranked.filter(p=>p.score>0).sort((a,b)=>b.score-a.score).slice(0,3).map(p=>p.key);
+  return {...idea,matchKeys};
+}
+function filtered(){
+  const q=$("keyword").value.trim().toLowerCase(),area=$("area").value;
+  const a=projects.filter(p=>{
+    if(activeIdea&&!activeIdea.matchKeys.includes(p.key))return false;
+    if(area!=="All areas"&&p.area!==area)return false;
+    if(!q||projectText(p).includes(q)||p.events.some(e=>e[1].toLowerCase().includes(q)))return true;
+    return ideas.some(i=>i.matchKeys.includes(p.key)&&[i.title,i.query,i.detail].some(text=>text?.toLowerCase().includes(q)));
+  });
+  const order=$("order").value;
+  a.sort(order==="stars"?(x,y)=>y.stars-x.stars:order==="name"?(x,y)=>x.repo.localeCompare(y.repo):order==="match"?(x,y)=>y.match-x.match:(x,y)=>x.age-y.age);
+  return a;
+}
+function card(p){
+  const color=stageColors[p.stage], matches=p.match>=3?"Strong match":p.match===2?"Medium match":"Weak match";
+  return `<article class="kanbanCard" data-key="${esc(p.key)}" draggable="${group==="stage"}" style="--color:${color}">
+    ${group==="stage"?`<div class="grip">${icon("grip")}</div>`:""}
+    <button class="project-name plain" data-open="${esc(p.key)}"><span class="avatar">${initials(p)}</span><span class="label"><b>${esc(p.title)}</b><small>${esc(p.repo.split("/")[0])}</small></span><span class="stars">${icon("star")}${p.stars<1000?p.stars:(p.stars/1000).toFixed(1)+"k"}</span></button>
+    <div class="meta"><span class="tag" style="--color:${areaColor(p.area)}">${esc(p.area)}</span><time>${p.age===0?"Today":p.age+"d ago"}</time></div>
+    <div class="match" style="--color:${p.match>=3?"#49d3a3":p.match===2?"#82bbff":"#ffc17b"}"><span>${matches}</span></div>
+    <button class="update plain" data-open="${esc(p.key)}">${icon(p.update.startsWith("v")?"star":"clock")}${esc(p.update)}</button>
+    <div class="cardFoot"><button class="plain" data-open="${esc(p.key)}">View details ${icon("right")}</button><select class="cardStage" data-stage="${esc(p.key)}" style="--lane:${color}" aria-label="${esc(p.title)} stage">${stages.map(s=>`<option ${s===p.stage?"selected":""}>${s}</option>`).join("")}</select></div>
+  </article>`;
+}
+function areaColor(a){return {"Technical research":"#45d5b1","Product design":"#58b4ff","Market research":"#b497ff","User experience":"#ffac61","Operations and growth":"#f28db8",Other:"#aabed8"}[a]||"#aabed8"}
+function byActivity(a){
+  const buckets=[["Today",x=>x.age===0],["1–6 days ago",x=>x.age>0&&x.age<7],["7–29 days ago",x=>x.age>=7&&x.age<30],["Older or archived",x=>x.age>=30]];
+  return buckets.map(([name,fn])=>({name,items:a.filter(fn)})).filter(x=>x.items.length);
+}
+function renderBoard(a){
+  const data=group==="stage"?stages.map(name=>({name,items:a.filter(p=>p.stage===name)})):byActivity(a);
+  const hint=group==="stage"?"Drag cards or use the stage menu to update progress.":"Use the stage menu or switch to By stage to drag cards.";
+  $("results").innerHTML=`<div class="board">${data.map((col,i)=>`<section class="column" data-stage="${esc(col.name)}" style="--lane:${group==="stage"?stageColors[col.name]||"#58b4ff":["#49d3a3","#58b4ff","#b497ff","#8e9db1"][i]}"><h3>${group==="stage"?icon("board"):icon("clock")}${col.name}<span>${col.items.length}</span></h3>${col.items.map(card).join("")||`<div class="drop">Drop cards here</div>`}</section>`).join("")}</div><div class="legend"><span><i class="point"></i> Latest update</span><span><i class="point release"></i> Release</span><span>${hint}</span></div>`;
+  wireBoard();
+}
+function renderTable(a){
+  $("results").innerHTML=`<div class="scroll"><table><thead><tr><th>Project</th><th>Area</th><th>Latest change</th><th>Stage</th><th>Stars</th></tr></thead><tbody>${a.map(p=>`<tr><td><button class="project-name plain" data-open="${esc(p.key)}"><span class="avatar" style="--color:${areaColor(p.area)}">${initials(p)}</span><span><b>${esc(p.repo)}</b><small>${esc(p.desc)}</small></span></button></td><td><span class="tag" style="--color:${areaColor(p.area)}">${esc(p.area)}</span></td><td>${esc(p.update)}</td><td><span class="tag" style="--color:${stageColors[p.stage]}">${esc(p.stage)}</span></td><td>${p.stars.toLocaleString()}</td></tr>`).join("")}</tbody></table></div>`;
+  wireOpen();
+}
+function renderTimeline(a){
+  const position=age=>100*(90-age)/90;
+  const axis=[90,59,29,0].map(age=>`<span style="left:${position(age)}%">${eventDate(age)}</span>`).join("");
+  const rows=a.map(p=>{
+    const markers=p.events.map(([age,description,release],i)=>{
+      const label=esc(`${eventDate(age)} ${description}`);
+      const version=release?`<small>${esc(description.split(" ")[0])}</small>`:"";
+      return `<button class="node plain" style="left:${position(age)}%" data-open="${esc(p.key)}" data-event="${i}" aria-label="${label}" title="${label}">
+        <i class="point ${release?"release":""}"></i>${version}<time>${eventDate(age)}</time>
+      </button>`;
+    }).join("");
+    return `<tr><th><button class="project-name plain" data-open="${esc(p.key)}"><span class="avatar" style="--color:${areaColor(p.area)}">${initials(p)}</span><span class="label"><b>${esc(p.repo)}</b><small>${esc(p.update)}</small></span></button></th><td><div class="lane" style="--color:${areaColor(p.area)};--start:${position(p.events[0][0])}%;--end:${100-position(p.age)}%">${markers}</div></td><td><time>${p.age===0?"Today":p.age+"d ago"}</time></td></tr>`;
+  }).join("");
+  $("results").innerHTML=`<div class="scroll"><table class="timeline"><thead><tr><th>Project</th><th><div class="axis">${axis}</div></th><th>Last update</th></tr></thead><tbody>${rows}</tbody></table></div><div class="legend"><span><i class="point"></i> Commit</span><span><i class="point release"></i> Release</span><span>Click a marker to review that sample event.</span></div>`;
+  wireOpen();
+}
+function matchCount(idea){
+  const count=idea.matchKeys.length;
+  return `${count} matching project${count===1?"":"s"}`;
+}
+function renderIdeas(){
+  if(!ideas.length){$("results").innerHTML=`<div class="empty">No ideas yet.<br><button class="primary" id="emptyAdd">Add your first idea</button></div>`;$("emptyAdd")?.addEventListener("click",openEditor);return}
+  $("results").innerHTML=ideas.map(i=>`<article class="idea"><div><h3>${esc(i.title)}</h3><p>${esc(i.detail||"No description yet.")}</p><div class="flex"><span class="tag" style="--color:${areaColor(i.area)}">${esc(i.area)}</span><small>${matchCount(i)}</small></div></div><button class="primary" data-idea="${esc(i.id)}">View matches ${icon("right")}</button></article>`).join("");
+  document.querySelectorAll("[data-idea]").forEach(b=>b.onclick=()=>{
+    clearFilters();
+    activeIdea=ideas.find(x=>x.id===b.dataset.idea);
+    view="board";location.hash="#projects";render();toast(matchCount(activeIdea));
+  });
+}
+function clearFilters(){
+  activeIdea=null;
+  $("keyword").value="";
+  $("area").selectedIndex=0;
+}
+function render(){
+  renderMetrics();
+  const isIdeas=location.hash==="#ideas";
+  const a=isIdeas?[]:filtered();
+  $("heading").textContent=isIdeas?"Ideas board":"Project progress";
+  $("count").textContent=isIdeas?ideas.length:a.length;
+  document.querySelectorAll("nav a").forEach(a=>a.toggleAttribute("aria-current",a.getAttribute("href")===(isIdeas?"#ideas":"#projects")));
+  document.querySelectorAll("#view button").forEach(x=>x.setAttribute("aria-pressed",x.dataset.view===view));
+  document.querySelectorAll("#grouping button").forEach(x=>x.setAttribute("aria-pressed",x.dataset.group===group));
+  document.querySelector(".tools").hidden=isIdeas;
+  document.querySelector(".filters").hidden=isIdeas;
+  $("grouping").hidden=view!=="board";
+  if(isIdeas){$("selection").hidden=true;renderIdeas();return}
+  $("preAnalyze").disabled=!a.length;
+  const filters=[activeIdea?.title,$("keyword").value.trim(),$("area").selectedIndex?$("area").value:""].filter(Boolean);
+  $("selection").hidden=!filters.length;
+  $("selection").innerHTML=filters.length?`<button id="selectionButton">${icon("x")} <span>${esc(filters.join(" · "))}</span> <strong>Clear filters</strong></button>`:"";
+  $("selectionButton")?.addEventListener("click",()=>{
+    clearFilters();render();$("keyword").focus();
+  });
+  if(!a.length){
+    const message=activeIdea&&!activeIdea.matchKeys.length
+      ?"None of the eight sample projects matched this idea. Try adding an idea with “kanban” or “release”."
+      :"No sample projects match these filters. Try another keyword or clear the filters.";
+    $("results").innerHTML=`<div class="empty" role="status">${message}</div>`;
+    return;
+  }
+  if(view==="timeline")renderTimeline(a);else if(view==="table")renderTable(a);else renderBoard(a);
+}
+function wireOpen(){document.querySelectorAll("[data-open]").forEach(x=>x.onclick=e=>{e.stopPropagation();openDetails(x.dataset.open,Number(x.dataset.event))})}
+function wireBoard(){
+  wireOpen();
+  document.querySelectorAll("select[data-stage]").forEach(sel=>{sel.onchange=()=>{const p=projects.find(x=>x.key===sel.dataset.stage);p.stage=sel.value;save();render();toast(`Moved ${p.title} to ${p.stage}`)}});
+  if(group!=="stage")return;
+  let moving=null;
+  document.querySelectorAll(".kanbanCard").forEach(c=>{
+    c.ondragstart=()=>{moving=c;c.classList.add("moving")};
+    c.ondragend=()=>{moving?.classList.remove("moving");moving=null};
+  });
+  document.querySelectorAll(".column").forEach(col=>{
+    col.ondragover=e=>{e.preventDefault();col.classList.add("over")};
+    col.ondragleave=()=>col.classList.remove("over");
+    col.ondrop=e=>{e.preventDefault();col.classList.remove("over");if(!moving)return;const p=projects.find(x=>x.key===moving.dataset.key);if(stages.includes(col.dataset.stage)){p.stage=col.dataset.stage;save();render();toast(`Moved ${p.title} to ${p.stage}`)}};
+  });
+}
+function openEditor(){
+  $("form").reset();$("category").value="Technical research";$("editor").showModal();
+}
+function fillExample(){document.querySelector("#form input[name=title]").value="Weekly release digest";document.querySelector("#form select[name=area]").value="Technical research";document.querySelector("#form textarea[name=detail]").value="Track releases across public GitHub repositories and quickly see what changed.";document.querySelector("#form input[name=query]").value="github release digest"}
+function addIdea(e){
+  e.preventDefault();const f=new FormData(e.currentTarget),title=String(f.get("title")).trim(),query=String(f.get("query")).trim();
+  if(!title)return;
+  const idea=withMatches({id:Date.now().toString(),title,area:f.get("area"),detail:f.get("detail"),query});
+  ideas.push(idea);
+  save();$("editor").close();location.hash="#ideas";render();toast(`Idea saved · ${matchCount(idea)}`);
+}
+function openDetails(key,selectedEvent){
+  const p=projects.find(x=>x.key===key);if(!p)return;
+  const compareOptions=[p,...filtered().filter(x=>x.key!==p.key)];
+  $("drawerTitle").textContent=p.repo;
+  $("detail").innerHTML=`<section><div class="flex spread"><span class="tag" style="--color:${areaColor(p.area)}">${esc(p.area)}</span><span class="stars">${icon("star")}${p.stars.toLocaleString()} stars</span></div><span class="idea-link">${esc(github(p.repo))}</span><small>Fictional repository · Sample data</small></section>
+  <section><h3>Feature relevance</h3><p class="notice">Simulation only. This demo uses sample comparisons. The installed app can use OpenRouter.</p><select id="compareChoice" aria-label="Choose comparison">${compareOptions.map(x=>`<option value="${esc(x.key)}">${esc(x.repo)}</option>`).join("")}</select><div class="match" style="--color:${p.match>=3?"#49d3a3":p.match===2?"#82bbff":"#ffc17b"}"><span>${p.match>=3?"Strong match":p.match===2?"Medium match":"Weak match"}</span></div><h4>Idea Auto Collector</h4><p>Find GitHub projects for an idea and track their commits, releases and follow-up stages on a local board.</p><h4>${esc(p.title)}</h4><p>${esc(p.desc)}</p><h4>Why it matters</h4><p>${esc(compareReason(p))}</p></section>
+  <section><div class="flex spread"><h3>Project progress</h3><select class="cardStage" id="drawerStage" style="--lane:${stageColors[p.stage]}" aria-label="Project stage">${stages.map(s=>`<option ${s===p.stage?"selected":""}>${s}</option>`).join("")}</select></div><div>${p.events.map(([age,description,release],i)=>`<div class="event flex${i===selectedEvent?" selected":""}"><time>${eventDate(age)}</time><i class="point ${release?"release":""}" style="--color:${areaColor(p.area)}"></i><span>${esc(description)}</span></div>`).join("")}</div></section>
+  <section><h3>Latest update</h3><p>${esc(p.update)}<br><small>Sample activity from a fictional repository.</small></p></section>`;
+  if(!$("drawer").open)$("drawer").showModal();
+  $("drawer").scrollTop=0;
+  $("detail").querySelector(".selected")?.scrollIntoView({block:"center"});
+  $("compareChoice").onchange=()=>openDetails($("compareChoice").value);
+  $("drawerStage").onchange=()=>{p.stage=$("drawerStage").value;$("drawerStage").style.setProperty("--lane",stageColors[p.stage]);save();render();toast(`Moved ${p.title} to ${p.stage}`)};
+}
+function compareReason(p){
+  if(p.key==="release-radar")return "Both track releases across repositories. Release radar added a digest in v1.12.0. The release notes leave one question open. Can it send the digest every week?";
+  if(p.key==="traceview")return "Both products make project activity easier to inspect. Traceview focuses on timelines, while Idea Auto Collector connects activity to an idea and follow-up stage.";
+  if(p.key==="pulse-mail")return "Pulse mail builds weekly digests for teams. Its sample history mentions email templates but gives no evidence that it can collect releases from GitHub.";
+  return "This project shares part of the workflow, but its primary function differs from idea tracking and repository comparison.";
+}
+function openCompare(){
+  const first=$("results").querySelector("[data-open]");
+  if(first)openDetails(first.dataset.open);
+}
+function toast(msg){$("toast").textContent=msg;$("toast").hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>$("toast").hidden=true,2800)}
+function reset(){
+  projects=clone(defaults);ideas=[];view="board";group="activity";clearFilters();
+  $("order").selectedIndex=0;
+  try{sessionStorage.removeItem("iac-demo")}catch{}
+  $("confirm").close();location.hash="#projects";render();toast("Demo reset");
+}
+function bind(){
+  load();initSelects();
+  $("add").onclick=openEditor;$("example").onclick=()=>{openEditor();fillExample()};$("prefill").onclick=fillExample;$("form").onsubmit=addIdea;
+  $("preAnalyze").onclick=openCompare;$("reset").onclick=()=>$("confirm").showModal();$("restore").onclick=reset;
+  document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>b.closest("dialog").close());
+  $("keyword").oninput=render;$("area").onchange=render;$("order").onchange=render;
+  document.querySelectorAll("#view button").forEach(b=>b.onclick=()=>{view=b.dataset.view;render()});
+  document.querySelectorAll("#grouping button").forEach(b=>b.onclick=()=>{group=b.dataset.group;render()});
+  window.onhashchange=render;document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"&&!document.querySelector("dialog[open]")&&location.hash!=="#ideas"){e.preventDefault();$("keyword").focus()}});
+  render();
+}
+bind();
+</script>
+</body>
+</html>
+

@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Idea Auto Collector · 45-second walkthrough</title>
+  <meta name="description" content="Find GitHub projects for an idea, check what shipped and decide what to try next. Watch the walkthrough or explore a sample Kanban board.">
+  <meta property="og:title" content="Idea Auto Collector">
+  <meta property="og:description" content="From one idea to a shortlist of GitHub projects in 45 seconds.">
+  <meta property="og:image" content="https://vuiora.github.io/idea-auto-collector/demo/launch-video-poster.png">
+  <link rel="icon" href="demo/logo.svg">
+  <style>
+    :root {color-scheme:dark;--orange:#ff984f;--line:#29384c;--muted:#afbed1}
+    * {box-sizing:border-box}
+    body {margin:0;background:radial-gradient(ellipse at 65% 35%,#15253a 0,transparent 63%),#080e17;
+      color:#f3f7fc;font:16px/1.55 "Segoe UI",system-ui,sans-serif;min-height:100vh}
+    main {width:min(1240px,91%);margin:auto}
+    header,nav,footer,.links,.brand,.eyebrow,.button {display:flex;align-items:center;gap:12px}
+    header,footer {justify-content:space-between;flex-wrap:wrap;padding:22px 0}
+    header {border-bottom:1px solid var(--line)}
+    .brand {font-weight:700;letter-spacing:-.6px;font-size:21px}
+    a {color:inherit;text-decoration:none}
+    a:hover,summary:hover {color:var(--orange)}
+    :focus-visible {outline:3px solid var(--orange);outline-offset:5px}
+    nav,.links {font-size:14px;gap:22px;flex-wrap:wrap;color:#d4dfed}
+    article {display:grid;grid-template-columns:2fr 3.55fr;align-items:center;gap:5%;padding:clamp(48px,8vw,112px) 0}
+    h1 {font-size:clamp(38px,4.25vw,64px);line-height:1.06;letter-spacing:-.053em;margin:20px 0}
+    .eyebrow {color:#bed1e7;font:600 12px/1.4 Consolas,monospace;letter-spacing:.085em}
+    .eyebrow::before {content:"";width:8px;height:8px;border-radius:50%;background:#52dfb4}
+    p {color:var(--muted);margin:0 0 24px}
+    .button {width:fit-content;border-radius:10px;background:var(--orange);color:#10151b;
+      padding:12px 19px;font-weight:650}
+    .button:hover {background:#ffb27b;color:#10151b}
+    figure {margin:0;min-width:0}
+    video {width:100%;display:block;aspect-ratio:16/9;border-radius:16px;box-shadow:0 18px 65px #0005;
+      border:1px solid #3b5069;background:#080e17}
+    video::cue {background:#080e17e6;color:white;font-size:max(13px,92%)}
+    figcaption {margin-top:14px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+      font-size:13px;color:var(--muted)}
+    select {margin-left:5px;font:inherit;color:#e7efff;background:#101b29;border:1px solid #3b5069;
+      padding:5px 8px;border-radius:7px;cursor:pointer}
+    details[open] {flex-basis:100%}
+    summary {cursor:pointer;color:#d9e7f6}
+    details p {max-width:72ch;margin:12px 0 0}
+    footer {border-top:1px solid var(--line);color:var(--muted);font-size:14px}
+    @media (max-width:860px){
+      main {width:min(680px,91%)}
+      article {grid-template-columns:1fr;gap:28px;padding:36px 0}
+      h1 {font-size:clamp(36px,7.5vw,52px);max-width:17ch;margin:12px 0}
+      header,footer {padding:16px 0}
+      .brand {font-size:18px;gap:8px}
+      nav,.links {gap:14px;font-size:13px}
+      p {margin-bottom:18px}
+    }
+    @media (max-width:480px){
+      nav a:first-child {display:none}
+      .brand {font-size:16px}
+      video {border-radius:9px}
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="brand"><img src="demo/logo.svg" width="32" height="32" alt="">Idea Auto Collector</div>
+      <nav aria-label="Project">
+        <a href="https://github.com/Vuiora/idea-auto-collector#manual-setup">Run locally</a>
+        <a href="https://github.com/Vuiora/idea-auto-collector">GitHub ↗</a>
+      </nav>
+    </header>
+    <article>
+      <section>
+        <div class="eyebrow">45-SECOND WALKTHROUGH</div>
+        <h1>Did that feature ever ship?</h1>
+        <p>Save the idea that made you star a repo. Find related projects, check their releases and move the ones worth trying onto your Kanban board.</p>
+        <a class="button" href="demo/">Try the sample board <span aria-hidden="true">→</span></a>
+      </section>
+      <figure>
+        <video controls playsinline preload="none" poster="demo/launch-video-poster.png"
+               aria-label="Find and evaluate GitHub projects for a weekly release digest">
+          <source src="demo/idea-auto-collector-launch-v6-web.mp4" type="video/mp4">
+          <track kind="subtitles" src="demo/Idea-Auto-Collector.en.vtt" srclang="en" label="English" default>
+          <track kind="subtitles" src="demo/Idea-Auto-Collector.zh-CN.vtt" srclang="zh-CN" label="简体中文">
+          <a href="demo/idea-auto-collector-launch-v6-web.mp4">Download the video</a>
+        </video>
+        <figcaption>
+          <span>Fictional projects · Simulated AI comparisons</span>
+          <label hidden id="subtitles">Subtitles
+            <select>
+              <option value="en">English</option>
+              <option value="zh-CN" lang="zh-CN">简体中文</option>
+              <option value="">Off</option>
+            </select>
+          </label>
+          <details>
+            <summary>Read transcript</summary>
+            <p>Ever star a GitHub project and forget why? Start with the idea instead. I want a weekly digest of GitHub releases.</p>
+            <p>Idea Auto Collector finds three related projects. Compare what each one actually does. It groups releases, but can it send them weekly?</p>
+            <p>Check the commits and releases. Version one point twelve adds a digest. The schedule is still an open question. Drag it into Researching so you know what to check next.</p>
+            <p>Try Idea Auto Collector on GitHub. It’s free and open source.</p>
+          </details>
+        </figcaption>
+      </figure>
+    </article>
+    <footer>
+      <span>Free · Open source · Runs locally</span>
+      <div class="links">
+        <a href="demo/Idea-Auto-Collector-Demo.html" download>Offline demo</a>
+        <a href="demo/idea-auto-collector-launch-v6-web.mp4" download>Download MP4</a>
+        <a href="demo/Idea-Auto-Collector.en.srt" download>English SRT</a>
+        <a href="demo/Idea-Auto-Collector.zh-CN.srt" download lang="zh-CN">中文字幕</a>
+      </div>
+    </footer>
+  </main>
+  <script>
+    const tracks = document.querySelector("video").textTracks;
+    const menu = document.querySelector("#subtitles select");
+    function syncSubtitles() {
+      const active = Array.from(tracks).find(track => track.mode === "showing");
+      menu.value = active ? active.language : "";
+    }
+    if (tracks && tracks.length) {
+      menu.addEventListener("change", () => {
+        for (const track of Array.from(tracks)) {
+          track.mode = track.language === menu.value ? "showing" : "disabled";
+        }
+      });
+      tracks.addEventListener("change", syncSubtitles);
+      document.querySelector("#subtitles").hidden = false;
+      syncSubtitles();
+    }
+  </script>
+</body>
+</html>

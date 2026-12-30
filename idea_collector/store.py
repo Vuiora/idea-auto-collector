@@ -7,13 +7,17 @@ import re
 import sqlite3
 from contextlib import closing, contextmanager
 from datetime import date, datetime, timedelta
+from html import unescape
 from pathlib import Path
 from urllib.parse import urlsplit
 
 from .config import CATEGORIES, TOPICS, title_key
+from .literature import doi_url, normalize_doi
 from .paths import DATABASE, PACKAGE
 
 STAGES = ("待评估", "调研中", "验证中", "已采纳")
+CONVERSATION_PROVIDERS = ("codex", "claude", "antigravity", "json", "jsonl")
+CONVERSATION_CANDIDATE_STATUSES = ("new", "accepted", "dismissed", "merged")
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS ideas(
     id INTEGER PRIMARY KEY, title TEXT NOT NULL, title_key TEXT UNIQUE NOT NULL,
@@ -53,6 +57,58 @@ CREATE TABLE IF NOT EXISTS deployment_items(
     status TEXT NOT NULL, detail TEXT, started TEXT, finished TEXT,
     UNIQUE(batch_id, full_name)
 );
+CREATE TABLE IF NOT EXISTS conversation_sources(
+    id INTEGER PRIMARY KEY AUTOINCREMENT, provider TEXT NOT NULL, root TEXT NOT NULL,
+    enabled INTEGER NOT NULL DEFAULT 1, consented_at TEXT,
+    config_json TEXT NOT NULL DEFAULT '{}',
+    UNIQUE(provider, root)
+);
+CREATE TABLE IF NOT EXISTS conversation_cursors(
+    source_id INTEGER NOT NULL REFERENCES conversation_sources(id) ON DELETE CASCADE,
+    locator_hash TEXT NOT NULL, cursor_json TEXT NOT NULL,
+    parser_version TEXT NOT NULL DEFAULT '1', last_seen_at TEXT NOT NULL,
+    last_error TEXT,
+    PRIMARY KEY(source_id, locator_hash)
+);
+CREATE TABLE IF NOT EXISTS conversation_candidates(
+    id INTEGER PRIMARY KEY AUTOINCREMENT, canonical_hash TEXT UNIQUE NOT NULL,
+    title TEXT NOT NULL, detail TEXT NOT NULL, category TEXT NOT NULL,
+    query TEXT NOT NULL, score REAL NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'new', idea_id INTEGER REFERENCES ideas(id),
+    created TEXT NOT NULL, updated TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS conversation_pending
+    ON conversation_candidates(status,updated DESC,id DESC);
+CREATE TABLE IF NOT EXISTS conversation_evidence(
+    candidate_id INTEGER NOT NULL REFERENCES conversation_candidates(id) ON DELETE CASCADE,
+    source_id INTEGER NOT NULL REFERENCES conversation_sources(id) ON DELETE CASCADE,
+    conversation_id TEXT NOT NULL, message_id TEXT NOT NULL,
+    message_hash TEXT NOT NULL, redacted_excerpt TEXT NOT NULL,
+    observed_at TEXT NOT NULL, locator_hash TEXT NOT NULL,
+    PRIMARY KEY(candidate_id, source_id, conversation_id, message_id, message_hash)
+);
+CREATE INDEX IF NOT EXISTS conversation_evidence_message
+    ON conversation_evidence(conversation_id,message_id);
+CREATE INDEX IF NOT EXISTS conversation_evidence_source
+    ON conversation_evidence(source_id);
+CREATE TABLE IF NOT EXISTS papers(
+    doi TEXT COLLATE NOCASE PRIMARY KEY NOT NULL, url TEXT NOT NULL,
+    title TEXT NOT NULL, authors TEXT NOT NULL, venue TEXT NOT NULL,
+    abstract TEXT NOT NULL, type TEXT NOT NULL, published TEXT NOT NULL,
+    deposited TEXT, citations INTEGER CHECK(citations>=0), checked_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS paper_matches(
+    idea_id INTEGER NOT NULL REFERENCES ideas(id) ON DELETE CASCADE,
+    doi TEXT COLLATE NOCASE NOT NULL REFERENCES papers(doi) ON DELETE CASCADE,
+    PRIMARY KEY(idea_id,doi)
+);
+CREATE TABLE IF NOT EXISTS paper_events(
+    doi TEXT COLLATE NOCASE NOT NULL REFERENCES papers(doi) ON DELETE CASCADE,
+    at TEXT NOT NULL, kind TEXT NOT NULL, text TEXT NOT NULL, url TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS paper_history ON paper_events(doi,at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS paper_event_once
+    ON paper_events(doi,at,kind,text,url);
 """
 
 
@@ -78,7 +134,7 @@ def checked_idea(item, origin):
     if category not in CATEGORIES:
         raise ValueError("请选择已有研究方向")
     source = day = None
-    if origin != "手动":
+    if origin not in ("手动", "对话采集"):
         source = _field(item, "source_url", 2048)
         url = urlsplit(source)
         if (
@@ -103,7 +159,7 @@ def checked_idea(item, origin):
         key,
         _field(item, "detail", 500),
         category,
-        _field(item, "query", 100) or title,
+        "" if origin == "对话采集" else (_field(item, "query", 100) or title),
         origin,
         now(),
         source,
@@ -169,6 +225,143 @@ def _project(db, p, idea_id=None):
         )
 
 
+def _paper_date(value):
+    """Validate the calendar date without inventing a month or day in storage."""
+    if not isinstance(value, str) or not re.fullmatch(
+        r"[0-9]{4}(?:-[0-9]{2}){0,2}", value
+    ):
+        raise ValueError("文献日期无效")
+    try:
+        date.fromisoformat(value + {4: "-01-01", 7: "-01", 10: ""}[len(value)])
+    except ValueError:
+        raise ValueError("文献日期无效") from None
+    return value
+
+
+def _index_paper_source(db, idea_id, source_url):
+    """Retain the exact source URL but index resolver aliases by DOI."""
+    try:
+        doi = normalize_doi(source_url)
+    except ValueError:
+        return
+    db.execute("UPDATE ideas SET source_doi=? WHERE id=?", (doi, idea_id))
+    db.execute(
+        """INSERT OR IGNORE INTO paper_matches(idea_id,doi)
+           SELECT ?,doi FROM papers WHERE doi=?""",
+        (idea_id, doi),
+    )
+
+
+def _paper_text(paper, key, limit):
+    value = paper.get(key)
+    if value is None:
+        return ""
+    if not isinstance(value, str) or "\0" in value:
+        raise ValueError("文献字段格式无效")
+    text = re.sub(r"</?[a-zA-Z][^<>]*>", " ", unescape(value))
+    return " ".join(text.split())[:limit]
+
+
+def _paper(db, paper, checked_at):
+    """Save one public record under a write lock shared with its event history."""
+    if not isinstance(paper, dict):
+        raise ValueError("需要文献对象")
+    doi = normalize_doi(paper.get("doi"))
+    url = doi_url(doi)
+    title = _paper_text(paper, "title", 1000)
+    if not title:
+        raise ValueError("文献标题不能为空")
+    published = _paper_date(paper.get("published"))
+    deposited = paper.get("deposited")
+    if deposited is not None:
+        deposited = _paper_date(deposited)
+    citations = paper.get("citations")
+    if citations is not None and (
+        type(citations) is not int or not 0 <= citations < 2**63
+    ):
+        raise ValueError("文献引用次数无效")
+    old = db.execute(
+        "SELECT published,deposited,citations FROM papers WHERE doi=?", (doi,)
+    ).fetchone()
+    # A cached search may arrive after a more recent DOI refresh. Record the
+    # check and its idea match without reverting the paper or its history.
+    if old and deposited and old["deposited"] and deposited < old["deposited"]:
+        db.execute("UPDATE papers SET checked_at=? WHERE doi=?", (checked_at, doi))
+        return doi
+    if old and len(published) < len(old["published"]):
+        published = old["published"]
+    db.execute(
+        """INSERT INTO papers(doi,url,title,authors,venue,abstract,type,published,
+           deposited,citations,checked_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)
+           ON CONFLICT(doi) DO UPDATE SET
+           url=excluded.url, title=excluded.title,
+           authors=coalesce(nullif(excluded.authors,''),papers.authors),
+           venue=coalesce(nullif(excluded.venue,''),papers.venue),
+           abstract=coalesce(nullif(excluded.abstract,''),papers.abstract),
+           type=coalesce(nullif(excluded.type,''),papers.type),
+           published=excluded.published,
+           deposited=coalesce(excluded.deposited,papers.deposited),
+           citations=coalesce(excluded.citations,papers.citations),
+           checked_at=excluded.checked_at""",
+        (
+            doi,
+            url,
+            title,
+            _paper_text(paper, "authors", 1000),
+            _paper_text(paper, "venue", 500),
+            _paper_text(paper, "abstract", 5000),
+            _paper_text(paper, "type", 80),
+            published,
+            deposited,
+            citations,
+            checked_at,
+        ),
+    )
+
+    def event(at, kind, text):
+        # A count can oscillate within one day. Keep the most recent occurrence
+        # of each distinct change first when ordering that day's events by rowid.
+        db.execute(
+            "INSERT OR REPLACE INTO paper_events(doi,at,kind,text,url) VALUES(?,?,?,?,?)",
+            (doi, at, kind, text, url),
+        )
+
+    if not old:
+        event(published, "published", "文献发表")
+        # The DOI can first appear in a different idea's search. Existing
+        # papers are already linked when their source ideas are imported.
+        db.execute(
+            """INSERT OR IGNORE INTO paper_matches(idea_id,doi)
+               SELECT id,? FROM ideas WHERE source_doi=?""",
+            (doi, doi),
+        )
+    elif published != old["published"]:
+        db.execute(
+            "UPDATE paper_events SET at=? WHERE doi=? AND kind='published'",
+            (published, doi),
+        )
+    if (
+        old
+        and old["deposited"]
+        and deposited
+        and deposited.startswith(old["deposited"] + "-")
+    ):
+        db.execute(
+            "UPDATE paper_events SET at=? WHERE doi=? AND kind='metadata' AND at=?",
+            (deposited, doi, old["deposited"]),
+        )
+    elif deposited and (not old or deposited != old["deposited"]):
+        event(deposited, "metadata", "Crossref 元数据记录更新")
+    if old and citations is not None and old["citations"] is not None:
+        if citations != old["citations"]:
+            event(
+                checked_at[:10],
+                "citations",
+                f"Crossref 引用次数变化：{old['citations']} → {citations}",
+            )
+    return doi
+
+
 class Radar:
     def __init__(self, path=DATABASE, seed=True):
         self.path = Path(path)
@@ -177,11 +370,32 @@ class Radar:
             db.executescript(SCHEMA)
             # The dashboard and daily collector may upgrade the same database at once.
             db.execute("BEGIN IMMEDIATE")
-            for table in ("ideas", "projects"):
-                columns = db.execute(f"PRAGMA table_info({table})")
-                if "stage" not in {column["name"] for column in columns}:
+            if "idea_id" not in {
+                row["name"]
+                for row in db.execute("PRAGMA table_info(conversation_candidates)")
+            }:
+                db.execute(
+                    "ALTER TABLE conversation_candidates ADD COLUMN idea_id INTEGER REFERENCES ideas(id)"
+                )
+            for table in ("ideas", "projects", "papers"):
+                columns = {c["name"] for c in db.execute(f"PRAGMA table_info({table})")}
+                if "stage" not in columns:
                     db.execute(
                         f"ALTER TABLE {table} ADD COLUMN stage TEXT NOT NULL DEFAULT '{STAGES[0]}'"
+                    )
+                if table == "ideas":
+                    for field in ("paper_searched", "paper_error"):
+                        if field not in columns:
+                            db.execute(f"ALTER TABLE ideas ADD COLUMN {field} TEXT")
+                    if "source_doi" not in columns:
+                        db.execute("ALTER TABLE ideas ADD COLUMN source_doi TEXT")
+                        for row in db.execute(
+                            "SELECT id,source_url FROM ideas WHERE origin='AI'"
+                        ).fetchall():
+                            _index_paper_source(db, row["id"], row["source_url"])
+                    db.execute(
+                        "CREATE INDEX IF NOT EXISTS ideas_source_doi ON ideas(source_doi) "
+                        "WHERE source_doi IS NOT NULL"
                     )
             db.execute("INSERT OR IGNORE INTO config VALUES('board_revision','0')")
             if (
@@ -227,6 +441,9 @@ class Radar:
             table, key = "ideas", "id"
         elif kind == "project" and isinstance(card_id, str):
             table, key = "projects", "full_name"
+        elif kind == "paper":
+            table, key = "papers", "doi"
+            card_id = normalize_doi(card_id)
         else:
             raise ValueError("看板卡片类型或编号无效")
         with self.connect() as db:
@@ -260,14 +477,15 @@ class Radar:
             if manual is not None:
                 idea_id = _add(db, manual, "手动")
             if idea_id is not None:
-                if (
-                    type(idea_id) is not int
-                    or not 1 <= idea_id < 2**63
-                    or not db.execute(
-                        "SELECT id FROM ideas WHERE id=?", (idea_id,)
-                    ).fetchone()
-                ):
+                if type(idea_id) is not int or not 1 <= idea_id < 2**63:
                     raise ValueError("找不到这条灵感")
+                idea = db.execute(
+                    "SELECT origin FROM ideas WHERE id=?", (idea_id,)
+                ).fetchone()
+                if not idea:
+                    raise ValueError("找不到这条灵感")
+                if idea["origin"] == "对话采集" and query is None:
+                    raise ValueError("对话灵感仅保存在本机，请先填写公开检索关键词")
             if db.execute(
                 "SELECT 1 FROM runs WHERE idea_id IS ? AND finished IS NULL", (idea_id,)
             ).fetchone():
@@ -290,15 +508,24 @@ class Radar:
                 (now(), summary, error, run),
             )
 
+    def progress(self, run, summary):
+        """Publish progress for a long-running collection without finishing it."""
+        with self.connect() as db:
+            db.execute(
+                "UPDATE runs SET summary=? WHERE id=? AND finished IS NULL",
+                (summary, run),
+            )
+
     def add_ai(self, items):
         if not isinstance(items, list) or len(items) > 3:
-            raise ValueError("每天请导入 0 至 3 条灵感组成的 JSON 数组")
+            raise ValueError("每轮请导入 0 至 3 条灵感组成的 JSON 数组")
         with self.connect() as db:
             added = []
             for item in items:
                 idea_id = _add(db, item, "AI")
                 if idea_id:
                     added.append(idea_id)
+                    _index_paper_source(db, idea_id, item["source_url"])
                     db.execute(
                         """INSERT OR IGNORE INTO matches SELECT ?,full_name FROM projects
                            WHERE lower(substr(?,1,length(url)+1))=lower(url || '/')""",
@@ -318,6 +545,467 @@ class Radar:
     def save_project(self, p):
         with self.connect() as db:
             _project(db, p)
+
+    def save_paper_search(self, idea_id, papers, error=None):
+        """Keep past matches on empty results or failure, independently of GitHub."""
+        if type(idea_id) is not int or not 1 <= idea_id < 2**63:
+            raise ValueError("找不到这条灵感")
+        if not isinstance(papers, list):
+            raise ValueError("文献结果必须是数组")
+        if error is not None and (
+            not isinstance(error, str) or "\0" in error or len(error) > 500
+        ):
+            raise ValueError("文献检索错误无效")
+        with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            stamp = now()
+            if not db.execute(
+                "UPDATE ideas SET paper_searched=?,paper_error=? WHERE id=?",
+                (stamp, error.strip() if isinstance(error, str) else None, idea_id),
+            ).rowcount:
+                raise ValueError("找不到这条灵感")
+            for paper in papers:
+                doi = _paper(db, paper, stamp)
+                db.execute(
+                    "INSERT OR IGNORE INTO paper_matches(idea_id,doi) VALUES(?,?)",
+                    (idea_id, doi),
+                )
+
+    def save_paper(self, paper):
+        with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            _paper(db, paper, now())
+
+    @staticmethod
+    def _conversation_path(root):
+        if (
+            not isinstance(root, str)
+            or not root.strip()
+            or "\0" in root
+            or root.strip().replace("\\", "/").startswith("//")
+        ):
+            raise ValueError("对话来源目录无效")
+        try:
+            path = Path(root.strip()).expanduser()
+            if not path.is_absolute() or path == path.parent:
+                raise ValueError("请选择本地目录的绝对路径")
+            resolved = path.resolve(strict=True)
+            if not resolved.is_dir() or path != resolved:
+                raise ValueError("请选择真实的本地目录，不能使用符号链接")
+        except (OSError, RuntimeError) as exc:
+            raise ValueError("无法解析对话来源目录") from exc
+        return str(resolved)
+
+    def conversation_sources(self):
+        with self.connect() as db:
+            rows = db.execute(
+                """SELECT s.*,max(c.last_seen_at) AS last_scan
+                   FROM conversation_sources s LEFT JOIN conversation_cursors c
+                   ON c.source_id=s.id WHERE s.root<>'' GROUP BY s.id ORDER BY provider,root"""
+            )
+            result = []
+            for row in rows:
+                item = dict(row)
+                try:
+                    item["config"] = json.loads(item.pop("config_json") or "{}")
+                except (TypeError, ValueError):
+                    item["config"] = {}
+                item["enabled"] = bool(item["enabled"])
+                result.append(item)
+            return result
+
+    def save_conversation_source(
+        self, provider, root, *, enabled=True, consented=True, config=None
+    ):
+        if provider not in CONVERSATION_PROVIDERS:
+            raise ValueError("不支持的对话来源")
+        if type(enabled) is not bool or type(consented) is not bool:
+            raise ValueError("对话来源开关无效")
+        canonical_root = self._conversation_path(root)
+        if config is None:
+            config = {}
+        if not isinstance(config, dict):
+            raise ValueError("对话来源配置无效")
+        try:
+            config_json = json.dumps(config, ensure_ascii=False, separators=(",", ":"))
+        except (TypeError, ValueError) as exc:
+            raise ValueError("对话来源配置无效") from exc
+        consented_at = now() if consented else None
+        with self.connect() as db:
+            db.execute(
+                """INSERT INTO conversation_sources
+                   (provider,root,enabled,consented_at,config_json)
+                   VALUES(?,?,?,?,?)
+                   ON CONFLICT(provider,root) DO UPDATE SET
+                   enabled=excluded.enabled,
+                   consented_at=excluded.consented_at,
+                   config_json=excluded.config_json""",
+                (
+                    provider,
+                    canonical_root,
+                    int(enabled),
+                    consented_at,
+                    config_json,
+                ),
+            )
+            row = db.execute(
+                """SELECT * FROM conversation_sources
+                   WHERE provider=? AND root=?""",
+                (provider, canonical_root),
+            ).fetchone()
+        item = dict(row)
+        item["enabled"] = bool(item["enabled"])
+        item["config"] = json.loads(item.pop("config_json") or "{}")
+        return item
+
+    def set_conversation_source(self, source_id, *, enabled=None, consented=None):
+        if type(source_id) is not int or not 1 <= source_id < 2**63:
+            raise ValueError("对话来源编号无效")
+        if enabled is None and consented is None:
+            raise ValueError("请提供来源更新内容")
+        assignments = []
+        values = []
+        if enabled is not None:
+            if type(enabled) is not bool:
+                raise ValueError("对话来源开关无效")
+            assignments.append("enabled=?")
+            values.append(int(enabled))
+        if consented is not None:
+            if type(consented) is not bool:
+                raise ValueError("对话来源授权无效")
+            assignments.append("consented_at=?")
+            values.append(now() if consented else None)
+        values.append(source_id)
+        with self.connect() as db:
+            if not db.execute(
+                f"UPDATE conversation_sources SET {','.join(assignments)} WHERE id=? AND root<>''",
+                values,
+            ).rowcount:
+                raise ValueError("找不到对话来源")
+        return next(
+            source
+            for source in self.conversation_sources()
+            if source["id"] == source_id
+        )
+
+    def delete_conversation_source(self, source_id):
+        if type(source_id) is not int or not 1 <= source_id < 2**63:
+            raise ValueError("对话来源编号无效")
+        with self.connect() as db:
+            if not db.execute(
+                "DELETE FROM conversation_sources WHERE id=? AND root<>''", (source_id,)
+            ).rowcount:
+                raise ValueError("找不到对话来源")
+            # A pending summary may itself contain a short excerpt of the
+            # removed conversation. Preserve shared candidates and decisions.
+            db.execute(
+                """DELETE FROM conversation_candidates WHERE status='new'
+                   AND NOT EXISTS (SELECT 1 FROM conversation_evidence
+                   WHERE candidate_id=conversation_candidates.id)"""
+            )
+
+    def conversation_cursors(self, source_id):
+        if type(source_id) is not int or not 1 <= source_id < 2**63:
+            raise ValueError("对话来源编号无效")
+        with self.connect() as db:
+            if not db.execute(
+                "SELECT 1 FROM conversation_sources WHERE id=?", (source_id,)
+            ).fetchone():
+                raise ValueError("找不到对话来源")
+            result = {}
+            for row in db.execute(
+                "SELECT locator_hash,cursor_json FROM conversation_cursors WHERE source_id=?",
+                (source_id,),
+            ):
+                try:
+                    result[row["locator_hash"]] = json.loads(row["cursor_json"])
+                except (TypeError, ValueError):
+                    result[row["locator_hash"]] = {}
+            return result
+
+    def save_conversation_scan(self, source_id, result):
+        """Persist sanitized evidence and cursors atomically, counting only new rows.
+
+        A source with root='' is a push-only client. It never grants file access.
+        Both client imports and local scans supply dictionaries as candidates.
+        """
+        from .conversations.redaction import content_hash, message_hash, redact_text
+
+        if type(source_id) is not int or not 1 <= source_id < 2**63:
+            raise ValueError("对话来源编号无效")
+        if not isinstance(result, dict):
+            result = vars(result)
+        added = []
+        evidence_count = 0
+        cursors = result.get("cursors", {})
+        issues = result.get("issues", ())
+        stamp = now()
+        with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            source = db.execute(
+                "SELECT * FROM conversation_sources WHERE id=?", (source_id,)
+            ).fetchone()
+            if not source or (
+                source["root"] and not (source["enabled"] and source["consented_at"])
+            ):
+                raise ValueError("对话来源不存在或已停用")
+            for candidate in result.get("candidates", ()):
+                title = redact_text(candidate.get("title", "")).strip()[:60]
+                detail = redact_text(candidate.get("detail", "")).strip()[:500]
+                if not title_key(title) or not detail:
+                    continue
+                category = candidate.get("category")
+                if category not in CATEGORIES:
+                    category = "其他"
+                query = redact_text(candidate.get("query", "")).strip()[:100]
+                canonical = candidate.get("canonical_hash") or candidate.get(
+                    "content_hash"
+                )
+                if not isinstance(canonical, str) or not re.fullmatch(
+                    "[a-f0-9]{64}", canonical
+                ):
+                    canonical = content_hash(title + "\n" + detail)
+                try:
+                    score = min(1.0, max(0.0, float(candidate.get("score", 0))))
+                except (ValueError, TypeError, OverflowError):
+                    score = 0.0
+                candidate_id = None
+                for entry in candidate.get("evidence") or [candidate]:
+                    conversation_id = redact_text(
+                        str(
+                            entry.get("conversation_id")
+                            or candidate.get("conversation_id")
+                            or ""
+                        )
+                    )[:160]
+                    message_id = redact_text(
+                        str(
+                            entry.get("message_id") or candidate.get("message_id") or ""
+                        )
+                    )[:160]
+                    excerpt = redact_text(
+                        entry.get("redacted_excerpt") or entry.get("excerpt") or detail
+                    ).strip()[:500]
+                    if not conversation_id or not message_id or not excerpt:
+                        continue
+                    # A replay can change wording. The native identity still wins.
+                    if db.execute(
+                        """SELECT 1 FROM conversation_evidence e
+                           JOIN conversation_sources s ON s.id=e.source_id
+                           WHERE s.provider=? AND e.conversation_id=? AND e.message_id=?""",
+                        (source["provider"], conversation_id, message_id),
+                    ).fetchone():
+                        continue
+                    if candidate_id is None:
+                        inserted = db.execute(
+                            """INSERT OR IGNORE INTO conversation_candidates
+                               (canonical_hash,title,detail,category,query,score,created,updated)
+                               VALUES(?,?,?,?,?,?,?,?)""",
+                            (
+                                canonical,
+                                title,
+                                detail,
+                                category,
+                                query,
+                                score,
+                                stamp,
+                                stamp,
+                            ),
+                        )
+                        if inserted.rowcount:
+                            candidate_id = inserted.lastrowid
+                            added.append(candidate_id)
+                        else:
+                            candidate_id = db.execute(
+                                "SELECT id FROM conversation_candidates WHERE canonical_hash=?",
+                                (canonical,),
+                            ).fetchone()[0]
+                    observed = (
+                        entry.get("observed_at") or entry.get("created_at") or stamp
+                    )
+                    try:
+                        datetime.fromisoformat(str(observed).replace("Z", "+00:00"))
+                    except ValueError:
+                        observed = stamp
+                    locator = str(
+                        entry.get("locator_hash")
+                        or entry.get("source_locator")
+                        or conversation_id
+                    )
+                    digest = message_hash(
+                        source["provider"], conversation_id, message_id, excerpt
+                    )
+                    db.execute(
+                        """INSERT INTO conversation_evidence
+                           (candidate_id,source_id,conversation_id,message_id,
+                            message_hash,redacted_excerpt,observed_at,locator_hash)
+                           VALUES(?,?,?,?,?,?,?,?)""",
+                        (
+                            candidate_id,
+                            source_id,
+                            conversation_id,
+                            message_id,
+                            digest,
+                            excerpt,
+                            observed,
+                            content_hash(locator),
+                        ),
+                    )
+                    evidence_count += 1
+            for key, cursor in cursors.items():
+                data = cursor if isinstance(cursor, dict) else cursor.to_dict()
+                db.execute(
+                    """INSERT INTO conversation_cursors
+                       (source_id,locator_hash,cursor_json,parser_version,last_seen_at,last_error)
+                       VALUES(?,?,?,?,?,NULL)
+                       ON CONFLICT(source_id,locator_hash) DO UPDATE SET
+                       cursor_json=excluded.cursor_json,
+                       parser_version=excluded.parser_version,
+                       last_seen_at=excluded.last_seen_at,last_error=NULL""",
+                    (
+                        source_id,
+                        key,
+                        json.dumps(data),
+                        data.get("parser_version", "1"),
+                        stamp,
+                    ),
+                )
+        return {
+            "candidates": len(added),
+            "evidence": evidence_count,
+            "cursors": len(cursors),
+            "issues": len(issues),
+            "candidate_ids": added,
+        }
+
+    def conversation_candidates(self, status=None, limit=100):
+        if status is not None and status not in CONVERSATION_CANDIDATE_STATUSES:
+            raise ValueError("候选状态无效")
+        if type(limit) is not int or not 1 <= limit <= 500:
+            raise ValueError("候选数量无效")
+        with self.connect() as db:
+            where = "WHERE status=?" if status else ""
+            params = (status, limit) if status else (limit,)
+            rows = db.execute(
+                f"""SELECT * FROM conversation_candidates {where}
+                    ORDER BY CASE status WHEN 'new' THEN 0 ELSE 1 END,
+                             updated DESC,id DESC LIMIT ?""",
+                params,
+            )
+            result = [dict(row, evidence=[]) for row in rows]
+            by_id = {row["id"]: row for row in result}
+            if by_id:
+                marks = ",".join("?" for _ in by_id)
+                for evidence in db.execute(
+                    f"""SELECT e.*,s.provider
+                        FROM conversation_evidence e
+                        JOIN conversation_sources s ON s.id=e.source_id
+                        WHERE e.candidate_id IN ({marks})
+                        ORDER BY e.observed_at DESC""",
+                    tuple(by_id),
+                ):
+                    item = dict(evidence)
+                    by_id[item["candidate_id"]]["evidence"].append(item)
+            return result
+
+    @staticmethod
+    def _pending_count(db):
+        return db.execute(
+            "SELECT count(*) FROM conversation_candidates WHERE status='new'"
+        ).fetchone()[0]
+
+    def conversation_state(self):
+        """Local review data. Never included in state(), brief() or public searches."""
+        with self.connect() as db:
+            self._expire(db)
+            pending = self._pending_count(db)
+            row = db.execute(
+                "SELECT * FROM runs WHERE label='对话扫描' ORDER BY id DESC LIMIT 1"
+            ).fetchone()
+        scan = None
+        if row:
+            status = (
+                "failed"
+                if row["error"]
+                else "completed"
+                if row["finished"]
+                else "running"
+            )
+            scan = dict(row, status=status, running=not row["finished"])
+        return {
+            "pending": pending,
+            "sources": self.conversation_sources(),
+            "candidates": self.conversation_candidates(status="new", limit=500),
+            "scan": scan,
+        }
+
+    def review_conversation_candidate(self, candidate_id, action, idea_id=None, *, edits=None):
+        """Review one pending candidate, linking any accepted evidence locally."""
+        if type(candidate_id) is not int or not 1 <= candidate_id < 2**63:
+            raise ValueError("候选编号无效")
+        if action not in ("accept", "ignore", "merge", "delete"):
+            raise ValueError("候选操作无效")
+        if action == "merge" and (type(idea_id) is not int or not 1 <= idea_id < 2**63):
+            raise ValueError("灵感编号无效")
+        if edits is not None:
+            if (
+                action != "accept"
+                or not isinstance(edits, dict)
+                or not edits
+                or set(edits) - {"title", "detail", "category"}
+            ):
+                raise ValueError("请求字段无效")
+            from .conversations.redaction import redact_text
+
+            limits = {"title": 60, "detail": 500, "category": 20}
+            edits = {
+                key: redact_text(_field(edits, key, limits[key])) for key in edits
+            }
+        with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            candidate = db.execute(
+                "SELECT * FROM conversation_candidates WHERE id=? AND status='new'",
+                (candidate_id,),
+            ).fetchone()
+            if not candidate:
+                raise ValueError("候选不存在或已处理")
+            if action == "delete":
+                db.execute(
+                    "DELETE FROM conversation_candidates WHERE id=?", (candidate_id,)
+                )
+                return {"candidate_id": candidate_id, "status": "deleted"}
+            if action == "accept":
+                # Review edits apply to the new idea only. Keep the original
+                # evidence and digest so replaying a renamed idea is harmless.
+                idea_id = _add(db, dict(candidate) | (edits or {}), "对话采集")
+                if idea_id is None:
+                    raise ValueError("灵感库已存在同名灵感，请改名后收录或选择合并")
+                status = "accepted"
+            elif action == "merge":
+                idea = db.execute(
+                    "SELECT detail FROM ideas WHERE id=?", (idea_id,)
+                ).fetchone()
+                if not idea:
+                    raise ValueError("找不到这条灵感")
+                details = idea["detail"]
+                if candidate["detail"] not in details:
+                    details = "\n\n".join(filter(None, [details, candidate["detail"]]))
+                    if len(details) > 500:
+                        raise ValueError("合并后的描述超过 500 字，请单独收录此候选")
+                    db.execute(
+                        "UPDATE ideas SET detail=? WHERE id=?", (details, idea_id)
+                    )
+                status = "merged"
+            else:
+                status = "dismissed"
+                idea_id = None
+            db.execute(
+                "UPDATE conversation_candidates SET status=?,idea_id=?,updated=? WHERE id=?",
+                (status, idea_id, now(), candidate_id),
+            )
+            if idea_id:
+                db.execute("UPDATE config SET value=value+1 WHERE key='board_revision'")
+            return {"candidate_id": candidate_id, "idea_id": idea_id, "status": status}
 
     def deployment_candidates(self, names):
         from .github import _validate_name
@@ -486,7 +1174,8 @@ class Radar:
                 dict(i)
                 for i in db.execute(
                     """SELECT id,title,category,detail,query,origin,created,source_url,
-                   source_date,searched,error,stage FROM ideas ORDER BY id DESC"""
+                   source_date,searched,error,paper_searched,paper_error,stage
+                   FROM ideas ORDER BY id DESC"""
                 )
             ]
             projects = {
@@ -499,6 +1188,16 @@ class Radar:
                 projects[e["full_name"].lower()]["events"].append(
                     {k: e[k] for k in ("at", "kind", "text", "url")}
                 )
+            papers = {
+                p["doi"]: dict(p, ideas=[], events=[])
+                for p in db.execute("SELECT * FROM papers ORDER BY rowid")
+            }
+            for row in db.execute("SELECT * FROM paper_matches ORDER BY idea_id DESC"):
+                papers[row["doi"]]["ideas"].append(row["idea_id"])
+            for e in db.execute("SELECT * FROM paper_events ORDER BY at DESC,rowid DESC"):
+                papers[e["doi"]]["events"].append(
+                    {k: e[k] for k in ("at", "kind", "text", "url")}
+                )
             runs = [
                 dict(r)
                 for r in db.execute(
@@ -509,14 +1208,35 @@ class Radar:
             return {
                 "categories": CATEGORIES,
                 "stages": list(STAGES),
+                "conversation_pending": self._pending_count(db),
                 "board_revision": int(config["board_revision"]),
                 "ideas": ideas,
                 "projects": list(projects.values()),
+                "papers": list(papers.values()),
                 "runs": runs,
                 "today": date.today().isoformat(),
                 "schedule": config.get("schedule"),
                 "deployments": self.deployment(),
             }
+
+    def assistant_state(self):
+        """A reduced index for assistants. A merged idea keeps its old origin,
+        so never send descriptions, even for an otherwise public idea.
+        """
+        state = self.state()
+        for item in state["ideas"]:
+            item.pop("detail")
+            item.pop("query")
+            item["error"] = bool(item["error"])
+            item["paper_error"] = bool(item["paper_error"])
+            if item["origin"] == "对话采集":
+                item.pop("title")
+        for run in state["runs"]:
+            run["error"] = bool(run["error"])
+        return {
+            key: state[key]
+            for key in ("categories", "stages", "ideas", "projects", "papers", "runs", "today")
+        }
 
     def brief(self):
         state = self.state()
@@ -531,9 +1251,11 @@ class Radar:
             "today": state["today"],
             "topics": list(TOPICS),
             "categories": list(CATEGORIES),
-            "titles": [i["title"] for i in state["ideas"][:100]],
+            "titles": [i["title"] for i in state["ideas"] if i["origin"] != "对话采集"][
+                :100
+            ],
             "public_titles": [
-                i["title"] for i in state["ideas"] if i["origin"] != "手动"
+                i["title"] for i in state["ideas"] if i["origin"] in ("精选", "AI")
             ][:100],
             "recent": sorted(events, key=lambda e: e["at"], reverse=True)[:25],
         }

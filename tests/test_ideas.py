@@ -45,6 +45,14 @@ def suggestion(age=0):
     )
 
 
+def paper():
+    return dict(
+        doi="10.1234/workflow", title="Evaluating workflows", authors="A. Example",
+        venue="Research notes", abstract="Offline workflow comparison.",
+        type="journal-article", published="2025-10", deposited="2025-11-03", citations=4,
+    )
+
+
 class RadarTests(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
@@ -59,6 +67,8 @@ class RadarTests(unittest.TestCase):
 
         self.search = mock_service("idea_collector.app.search_projects", [project()])
         self.refresh = mock_service("idea_collector.app.refresh_project", project())
+        self.papers = mock_service("idea_collector.app.search_papers", [paper()])
+        self.refresh_paper = mock_service("idea_collector.app.refresh_paper", paper())
         self.discover = mock_service("idea_collector.model.discover", [suggestion()])
 
     def submit(self, title):
@@ -70,7 +80,7 @@ class RadarTests(unittest.TestCase):
         for _ in range(2):
             radar = Radar(self.db)
             state = radar.state()
-            for key in ("ideas", "projects", "runs"):
+            for key in ("ideas", "projects", "papers", "runs"):
                 self.assertEqual(state[key], [])
             brief = radar.brief()
             self.assertEqual(brief["topics"], list(TOPICS))
@@ -118,6 +128,7 @@ class RadarTests(unittest.TestCase):
     def test_manual_duplicates_rejected_and_two_ideas_share_one_project(self):
         first = self.submit("  流程自动化  ")
         self.search.assert_called_once_with("流程自动化", limit=3)
+        self.papers.assert_called_once_with("流程自动化", limit=3)
         with self.assertRaises(ValueError):
             self.store.start("重复", manual={"title": "流程-自动化！"})
         second = self.submit("用户反馈")
@@ -129,6 +140,37 @@ class RadarTests(unittest.TestCase):
         self.assertEqual(len(state["projects"]), 1)
         self.assertCountEqual(state["projects"][0]["ideas"], [first, second])
         self.assertEqual(len(state["projects"][0]["events"]), 1)
+        self.assertEqual(len(state["papers"]), 1)
+        self.assertCountEqual(state["papers"][0]["ideas"], [first, second])
+
+    def test_paper_search_and_refresh_failures_leave_github_and_saved_records_intact(self):
+        idea_id = self.submit("持续跟踪")
+        self.store.set_stage("paper", paper()["doi"], "调研中")
+        self.papers.side_effect = RuntimeError("Crossref 暂时限流")
+        self.refresh_paper.side_effect = RuntimeError("DOI 暂不可用")
+        self.refresh.return_value = dict(project(), stars=55)
+        result = collect(self.store, self.store.start("同步"))
+        self.assertIn("Crossref 暂时限流", result["error"])
+        self.assertIn("DOI 暂不可用", result["error"])
+        state = self.store.state()
+        self.assertIsNone(state["ideas"][0]["error"])
+        self.assertIn("限流", state["ideas"][0]["paper_error"])
+        self.assertEqual(state["projects"][0]["stars"], 55)
+        self.assertEqual(state["papers"][0]["stage"], "调研中")
+        self.assertEqual(state["papers"][0]["ideas"], [idea_id])
+        self.papers.side_effect = self.refresh_paper.side_effect = None
+        self.papers.return_value = []
+        self.refresh_paper.return_value = dict(paper(), citations=7)
+        result = collect(self.store, self.store.start("文献"), source="papers")
+        self.assertIsNone(result["error"])
+        self.assertIn("刷新 1 篇文献", result["summary"])
+        state = self.store.state()
+        self.assertIsNone(state["ideas"][0]["paper_error"])
+        self.assertEqual(state["papers"][0]["citations"], 7)
+        self.assertEqual(state["papers"][0]["stage"], "调研中")
+        self.assertEqual(state["papers"][0]["events"][0]["kind"], "citations")
+        self.assertEqual(self.search.call_count, 2)
+        self.refresh.assert_called_once()
 
     def test_sync_keeps_old_activity_and_existing_links_when_search_returns_empty(self):
         idea_id = self.submit("流程复核")
@@ -210,6 +252,8 @@ class RadarTests(unittest.TestCase):
         state = self.store.state()
         self.assertTrue(state["runs"][0]["finished"])
         self.assertEqual(state["ideas"][0]["error"], "检索限流")
+        self.assertEqual(state["papers"][0]["ideas"], [job[1]])
+        self.assertIsNone(state["ideas"][0]["paper_error"])
         self.search.side_effect = None
         retry = self.store.start("重新检索", idea_id=job[1])
         self.assertIsNone(collect(self.store, retry)["error"])
@@ -241,10 +285,12 @@ class RadarTests(unittest.TestCase):
         self.assertIn("模型连接失败", outcome["error"])
         self.assertIn("异常复盘", self.discover.call_args.args[0]["titles"])
         self.assertEqual(self.store.state()["projects"][0]["stars"], 85)
+        self.refresh_paper.assert_called_once_with(paper()["doi"])
 
     def test_model_and_report_use_the_same_source_and_title_deduplication(self):
         collect(self.store, self.store.start("每日搜集"), model=True)
         self.search.assert_called_once_with("workflow automation", limit=3)
+        self.papers.assert_called_once_with("workflow automation", limit=3)
         report = self.db.with_suffix(".json")
         data = [
             dict(suggestion(), title="同一来源换个标题"),
@@ -260,7 +306,57 @@ class RadarTests(unittest.TestCase):
         ideas = self.store.state()["ideas"]
         self.assertEqual([i["title"] for i in ideas], ["新提案", "回放用户反馈"])
         self.assertTrue(all(i["origin"] == "AI" and i["searched"] for i in ideas))
+        self.assertTrue(all(i["paper_searched"] for i in ideas))
+        self.assertCountEqual(self.store.state()["papers"][0]["ideas"], [i["id"] for i in ideas])
         self.assertEqual(ideas[0]["source_date"], data[2]["source_date"])
+
+    def test_manual_collection_polls_model_for_requested_rounds(self):
+        second = dict(
+            suggestion(), title="第二轮灵感", source_url="https://example.org/news/2"
+        )
+        self.discover.side_effect = [[suggestion()], [second]]
+        result = collect(
+            self.store, self.store.start("手动搜集"), model=True, rounds=2
+        )
+        self.assertIsNone(result["error"])
+        self.assertEqual(self.discover.call_count, 2)
+        self.assertIn("完成 2 轮", result["summary"])
+        self.assertCountEqual(
+            [item["title"] for item in self.store.state()["ideas"]],
+            [suggestion()["title"], second["title"]],
+        )
+
+    def test_manual_collection_rejects_invalid_rounds(self):
+        job = self.store.start("手动搜集")
+        result = collect(self.store, job, model=True, rounds=11)
+        self.assertIn("1 到 10", result["error"])
+        self.assertEqual(self.discover.call_count, 0)
+
+    def test_polling_matches_every_new_idea_and_uses_previous_evidence(self):
+        self.discover.side_effect = [
+            [
+                dict(suggestion(), title=f"灵感 {i}", source_url=f"https://example.org/{i}")
+                for i in range(start, start + 3)
+            ]
+            for start in (0, 3, 6)
+        ]
+        result = collect(self.store, self.store.start("手动搜集"), model=True, rounds=3)
+        self.assertIsNone(result["error"])
+        self.assertEqual(self.search.call_count, 9)
+        self.assertEqual(self.papers.call_count, 9)
+        self.assertIn("匹配 1 篇文献", result["summary"])
+        second = self.discover.call_args_list[1].args[0]
+        self.assertIn("灵感 0", second["titles"])
+        self.assertEqual(second["recent"][0]["project"], "demo/collector")
+        self.assertIn("匹配 1 个项目", result["summary"])
+
+    def test_failed_round_preserves_results_and_reports_actual_count(self):
+        self.discover.side_effect = [[suggestion()], RuntimeError("限流"), [suggestion()]]
+        result = collect(self.store, self.store.start("手动搜集"), model=True, rounds=3)
+        self.assertIn("完成 2/3 轮", result["summary"])
+        self.assertIn("第 2/3 轮搜集失败", result["error"])
+        self.assertEqual(len(self.store.state()["ideas"]), 1)
+        self.assertEqual(self.search.call_count, 1)
 
     def test_bad_reports_roll_back_the_entire_batch(self):
         second = dict(
@@ -431,3 +527,38 @@ class RadarTests(unittest.TestCase):
             request("/api/state")["ideas"][0]["query"], "workflow automation"
         )
         self.search.assert_called_with("workflow automation", limit=3)
+        self.papers.assert_called_with("workflow automation", limit=3)
+        finished.clear()
+        with patch.object(self.store, "finish", record):
+            request("/api/sync", {"source": "papers", "id": None}, 400)
+            request("/api/sync", {"source": "papers", "query": "private"}, 400)
+            request("/api/sync", {"source": "papers", "id": job["idea"]}, 202)
+            self.assertTrue(finished.wait(5))
+        self.assertEqual(self.papers.call_count, 3)
+        self.assertEqual(self.search.call_count, 2)
+        self.refresh_paper.assert_not_called()
+        request("/api/stage", dict(kind="paper", id=paper()["doi"], stage="验证中"))
+        self.assertEqual(request("/api/state/assistant")["papers"][0]["stage"], "验证中")
+
+    def test_http_starts_a_manual_multi_round_collection(self):
+        request, origin = self.http_client()
+        request("/api/collect", {"rounds": 2}, 403)
+        request("/api/collect", {"rounds": True}, 400, Origin=origin)
+        request("/api/collect", {"rounds": 1.5}, 400, Origin=origin)
+        request("/api/collect", {"rounds": 0}, 400, Origin=origin)
+        request("/api/collect", {"rounds": 11}, 400, Origin=origin)
+        finished = Event()
+        finish = self.store.finish
+
+        def record(*args, **kwargs):
+            finish(*args, **kwargs)
+            finished.set()
+
+        with patch.object(self.store, "finish", record):
+            result = request("/api/collect", {"rounds": 2}, 202, Origin=origin)
+            self.assertEqual(result["rounds"], 2)
+            self.assertTrue(finished.wait(5))
+        self.assertEqual(self.discover.call_count, 2)
+        self.assertTrue(self.discover.call_args.kwargs["manual"])
+        run = self.store.state()["runs"][0]
+        self.assertIn("完成 2 轮", run["summary"])

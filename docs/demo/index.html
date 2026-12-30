@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Try Idea Auto Collector with sample data. Save an idea, compare matching projects and track releases on a Kanban board.">
+  <meta name="referrer" content="no-referrer">
+  <title>Interactive demo · Idea Auto Collector</title>
+  <link rel="icon" href="./logo.svg">
+  <link rel="stylesheet" href="./demo.css">
+  <script defer src="./demo.js"></script>
+</head>
+<body>
+  <header>
+    <div class="frame top">
+      <a class="brand" href="#projects"><img src="./logo.svg" width="32" height="32" alt="">Idea Auto Collector</a>
+      <nav aria-label="Workspace">
+        <a href="#projects"><i data-i="panels"></i>Projects</a>
+        <a href="#ideas"><i data-i="bulb"></i>Ideas</a>
+      </nav>
+      <button id="reset" class="plain"><i data-i="reset"></i>Reset demo</button>
+      <a class="repo" href="https://github.com/Vuiora/idea-auto-collector" target="_blank" rel="noopener noreferrer"><i data-i="github"></i>Get on GitHub<i data-i="open"></i></a>
+      <button id="add" class="primary"><i data-i="plus"></i>Add idea</button>
+    </div>
+  </header>
+  <main class="frame">
+    <section id="hero" aria-labelledby="title">
+      <svg class="orbit" aria-hidden="true" viewBox="0 0 340 190" fill="none">
+        <g stroke="#7a9ebd" stroke-opacity=".26">
+          <ellipse cx="169" cy="97" rx="144" ry="63" transform="rotate(-21 169 97)"/>
+          <ellipse cx="169" cy="97" rx="125" ry="66" transform="rotate(32 169 97)"/>
+          <circle cx="169" cy="97" r="48" stroke-dasharray="4 5"/>
+          <path d="M169 97 274 37M169 97 49 161M169 97 234 177"/>
+        </g>
+        <g stroke-width="13" stroke-opacity=".14">
+          <circle cx="274" cy="37" r="5" fill="#ff9048" stroke="#ff9048"/>
+          <circle cx="49" cy="161" r="4" fill="#49d3a3" stroke="#49d3a3"/>
+          <circle cx="234" cy="177" r="3" fill="#70b4ff" stroke="#70b4ff"/>
+        </g>
+        <circle cx="169" cy="97" r="5" fill="#ff9048"/>
+        <circle cx="169" cy="97" r="12" stroke="#ff9048" stroke-opacity=".55"/>
+      </svg>
+      <div class="eyebrow">IDEA AUTO COLLECTOR &nbsp;/&nbsp; INTERACTIVE DEMO</div>
+      <h1 id="title">Project board</h1>
+      <p>Try fictional projects and sample comparisons. Changes stay in this tab until you close it or reset the demo.</p>
+      <div id="metrics"></div>
+    </section>
+    <section id="ticker" aria-label="Try an example">
+      <strong><i data-i="bulb"></i>Try an idea</strong>
+      <button id="example" class="plain">Get a weekly digest of GitHub releases <i data-i="right"></i></button>
+      <span class="tip">Open a card to compare its features.</span>
+    </section>
+    <section id="workspace" aria-labelledby="heading">
+      <div id="toolbar">
+        <div class="heading">
+          <h2 id="heading">Project progress</h2>
+          <span id="count" aria-live="polite"></span>
+          <div class="tools">
+            <button id="preAnalyze" class="primary"><i data-i="spark"></i>Compare features</button>
+            <div id="view" class="switch" role="group" aria-label="View">
+              <button data-view="board"><i data-i="board"></i>Board</button>
+              <button data-view="timeline"><i data-i="gantt"></i>Timeline</button>
+              <button data-view="table"><i data-i="table"></i>Table</button>
+            </div>
+          </div>
+        </div>
+        <div class="filters">
+          <label class="search">
+            <i data-i="search"></i>
+            <input id="keyword" type="search" aria-label="Search" placeholder="Search projects, ideas or keywords" maxlength="100">
+            <kbd>Ctrl K</kbd>
+          </label>
+          <select id="area" aria-label="Research area"></select>
+          <select id="order" aria-label="Sort projects">
+            <option value="age">Recently updated</option>
+            <option value="stars">Most stars</option>
+            <option value="name">Name</option>
+            <option value="match">Feature relevance</option>
+          </select>
+          <div id="grouping" class="switch" role="group" aria-label="Group board by">
+            <button data-group="activity">By activity</button>
+            <button data-group="stage">By stage</button>
+          </div>
+        </div>
+        <div id="selection" hidden></div>
+        <p id="hint"></p>
+      </div>
+      <div id="results"></div>
+    </section>
+    <noscript>This demo needs JavaScript. Enable it and reload the page.</noscript>
+    <footer>
+      <span>Idea Auto Collector &nbsp;/&nbsp; Sample data</span>
+      <a href="https://vuiora.github.io/idea-auto-collector/">Watch the 45-second walkthrough <i data-i="right"></i></a>
+      <a href="https://github.com/Vuiora/idea-auto-collector#manual-setup" target="_blank" rel="noopener noreferrer">Run locally with your own data <i data-i="open"></i></a>
+    </footer>
+  </main>
+  <dialog id="editor" aria-labelledby="formTitle">
+    <form id="form">
+      <div class="dialog-head">
+        <h2 id="formTitle">Add idea</h2>
+        <button type="button" class="plain close" aria-label="Close" data-close><i data-i="x"></i></button>
+      </div>
+      <label>Idea title <em>*</em><input name="title" required maxlength="60" autofocus pattern=".*\S.*" placeholder="Weekly release digest"></label>
+      <label>Research area<select name="area" id="category"></select></label>
+      <label>Description <small>Optional</small><textarea name="detail" rows="3" maxlength="500" placeholder="What would you like to build?"></textarea></label>
+      <label>Search keywords <small>Optional</small><input name="query" maxlength="100" placeholder="github release digest"></label>
+      <p>This demo searches eight sample projects in your browser. The installed app sends your search terms to GitHub and Crossref. If you leave keywords blank, it uses the title.</p>
+      <div class="actions">
+        <button type="button" id="prefill" class="plain">Use example</button>
+        <button type="button" data-close>Cancel</button>
+        <button type="submit" class="primary"><i data-i="search"></i>Save and search</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="drawer" aria-labelledby="drawerTitle">
+    <div class="dialog-head">
+      <h2 id="drawerTitle">Project details</h2>
+      <button class="plain close" aria-label="Close" data-close><i data-i="x"></i></button>
+    </div>
+    <div id="detail"></div>
+  </dialog>
+  <dialog id="confirm" aria-labelledby="confirmTitle">
+    <h2 id="confirmTitle">Reset this demo?</h2>
+    <p>This will remove your sample ideas and restore the original stages in this tab.</p>
+    <div class="actions"><button data-close>Cancel</button><button id="restore" class="primary">Reset demo</button></div>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>
+

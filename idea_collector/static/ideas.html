@@ -1,145 +1,231 @@
 <!-- Idea Auto Collector dashboard -->
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>项目灵感看板 · Idea Auto Collector</title>
+<title data-zh="项目灵感看板 · Idea Auto Collector">Project board · Idea Auto Collector</title>
 <link rel="stylesheet" href="/ideas.css">
 <link rel="icon" href="/radar.svg">
 <script defer src="/ideas.js"></script>
 </head>
 <body>
 <header><div class="frame top">
-  <a class="brand" href="#projects" aria-label="Idea Auto Collector 灵感收集器">
+  <a class="brand" href="#projects" aria-label="Idea Auto Collector" data-zh-aria-label="Idea Auto Collector 灵感收集器">
     <svg viewBox="0 0 40 40" width="36" height="36" fill="currentColor" aria-hidden="true">
       <path d="M20 1 38 11v7L20 8 2 18v-7Zm0 11 6 3.5V35L20 39l-6-4V15.5Z"/>
       <path d="M2 22 10 17.7v14L2 27.5Zm36 0-8-4.3v14l8-4.2Z" opacity=".76"/>
     </svg>
-    Idea Auto Collector<span>灵感收集器</span>
+    Idea Auto Collector<span data-zh="灵感收集器">Idea tracker</span>
   </a>
   <nav>
-    <a href="#projects"><i data-i="panels"></i>项目全景</a>
-    <a href="#ideas"><i data-i="bulb"></i>灵感库</a>
-    <a href="#runs"><i data-i="history"></i>采集记录</a>
-    <a href="#deployments"><i data-i="box"></i>部署比较</a>
+    <a href="#projects"><i data-i="panels"></i><span data-zh="项目全景">Projects</span></a>
+    <a href="#papers" id="papers"><i data-i="book"></i><span data-zh="相关文献">Papers</span></a>
+    <a href="#ideas"><i data-i="bulb"></i><span data-zh="灵感库">Ideas</span></a>
+    <a href="#conversations"><i data-i="chat"></i><span data-zh="对话候选">Inbox</span><span id="inboxBadge" hidden></span></a>
+    <a href="#runs"><i data-i="history"></i><span data-zh="采集记录">Runs</span></a>
+    <a href="#deployments"><i data-i="box"></i><span data-zh="部署比较">Deployments</span></a>
   </nav>
   <a id="schedule" href="#runs"></a>
-  <button id="add" class="primary"><i data-i="plus"></i>录入灵感</button>
+  <button id="language" type="button" aria-label="Switch to Chinese" lang="zh-CN">中文</button>
+  <button id="add" class="primary"><i data-i="plus"></i><span data-zh="录入灵感">Add idea</span></button>
 </div></header>
 <main class="frame">
   <section id="hero">
     <div class="heroMark" aria-hidden="true"><span></span><span></span><span></span></div>
     <div class="eyebrow"><b></b> IDEA AUTO COLLECTOR &nbsp;/&nbsp; PROJECT RADAR</div>
     <div class="heroTitle">
-      <h1>项目看板</h1>
-      <button id="prompts" lang="en" aria-haspopup="dialog" aria-controls="promptDialog"><i data-i="spark"></i>GPT prompts</button>
+      <h1 data-zh="项目看板">Project board</h1>
+      <button id="prompts" aria-haspopup="dialog" aria-controls="promptDialog"><i data-i="spark"></i><span data-zh="GPT 提示词">GPT prompts</span></button>
     </div>
-    <div id="meta">正在读取本地记录…</div>
+    <div id="meta" data-zh="正在读取本地记录…">Loading local data…</div>
     <div id="metrics"></div>
   </section>
-  <section id="ticker" hidden aria-label="每日灵感"></section>
+  <section id="ticker" hidden aria-label="Daily ideas" data-zh-aria-label="每日灵感"></section>
   <section id="workspace" hidden>
     <div id="toolbar">
       <div class="heading">
         <h2 id="heading"></h2><span id="count"></span>
-        <div class="toolbarActions" role="group" aria-label="视图与操作">
-          <button id="preAnalyze" class="primary" aria-haspopup="dialog" aria-controls="moduleDialog"><i data-i="spark"></i>关联分析</button>
-          <div id="view" class="switch" role="group" aria-label="切换视图">
-            <button data-view="board"><i data-i="board"></i>看板</button>
-            <button data-view="timeline"><i data-i="gantt"></i>时间轴</button>
-            <button data-view="table"><i data-i="list"></i>表格</button>
+        <div class="toolbarActions" role="group" aria-label="Views and actions" data-zh-aria-label="视图与操作">
+          <button id="preAnalyze" class="primary" aria-haspopup="dialog" aria-controls="moduleDialog"><i data-i="spark"></i>Compare features</button>
+          <div id="view" class="switch" role="group" aria-label="Switch view" data-zh-aria-label="切换视图">
+            <button data-view="board"><i data-i="board"></i><span data-zh="看板">Board</span></button>
+            <button data-view="timeline"><i data-i="gantt"></i><span data-zh="时间轴">Timeline</span></button>
+            <button data-view="table"><i data-i="list"></i><span data-zh="表格">Table</span></button>
           </div>
-          <button id="sync"><i data-i="sync"></i>更新项目</button>
-          <button id="modules" aria-label="模块设置" title="模块设置"><i data-i="box"></i>模块设置</button>
-          <button id="deploy" aria-label="批量部署比较" title="批量部署比较"><i data-i="branch"></i>批量部署</button>
+          <button id="sync"><i data-i="sync"></i>Refresh all</button>
+          <button id="collect"><i data-i="spark"></i>Collect ideas</button>
+          <button id="modules" aria-label="Modules" data-zh-aria-label="模块设置" title="Modules" data-zh-title="模块设置"><i data-i="box"></i><span data-zh="模块设置">Modules</span></button>
+          <button id="deploy" aria-label="Compare deployments" data-zh-aria-label="批量部署比较" title="Compare deployments" data-zh-title="批量部署比较"><i data-i="branch"></i><span data-zh="批量部署">Batch deploy</span></button>
         </div>
       </div>
       <div id="filters">
         <label class="search"><i data-i="search"></i>
-          <input type="search" id="keyword" placeholder="搜索项目、灵感或关键词" maxlength="100" aria-label="搜索">
+          <input type="search" id="keyword" placeholder="Search projects, ideas or keywords" data-zh-placeholder="搜索项目、灵感或关键词" maxlength="100" aria-label="Search" data-zh-aria-label="搜索">
           <kbd>Ctrl K</kbd>
         </label>
-        <select id="direction" aria-label="研究方向"></select>
-        <select id="status" aria-label="活跃度或来源"></select>
-        <select id="order" aria-label="排序"></select>
-        <div id="grouping" class="switch" role="group" aria-label="看板分列">
-          <button data-group="auto">按更新时间</button>
-          <button data-group="stage">按跟进阶段</button>
+        <select id="direction" aria-label="Research area" data-zh-aria-label="研究方向"></select>
+        <select id="status" aria-label="Activity or source" data-zh-aria-label="活跃度或来源"></select>
+        <select id="order" aria-label="Sort by" data-zh-aria-label="排序"></select>
+        <div id="grouping" class="switch" role="group" aria-label="Group board by" data-zh-aria-label="看板分列">
+          <button data-group="auto"><span data-zh="按更新时间">By activity</span></button>
+          <button data-group="stage"><span data-zh="按跟进阶段">By stage</span></button>
         </div>
         <div class="range">
-          <button id="prev" aria-label="上一个时间段"><i data-i="left"></i></button>
-          <select id="scale" aria-label="时间跨度">
-            <option value="3">3 个月</option><option value="6">6 个月</option>
-            <option value="12" selected>12 个月</option><option value="24">24 个月</option>
+          <button id="prev" aria-label="Previous period" data-zh-aria-label="上一个时间段"><i data-i="left"></i></button>
+          <select id="scale" aria-label="Time range" data-zh-aria-label="时间跨度">
+            <option value="3" data-zh="3 个月">3 months</option><option value="6" data-zh="6 个月">6 months</option>
+            <option value="12" selected data-zh="12 个月">12 months</option><option value="24" data-zh="24 个月">24 months</option>
           </select>
-          <button id="next" aria-label="下一个时间段"><i data-i="right"></i></button>
-          <button id="today"><i data-i="target"></i>今天</button>
+          <button id="next" aria-label="Next period" data-zh-aria-label="下一个时间段"><i data-i="right"></i></button>
+          <button id="today"><i data-i="target"></i><span data-zh="今天">Today</span></button>
         </div>
       </div>
       <div id="selection" hidden></div>
-      <div id="boardHint" hidden>拖动卡片或使用卡片上的阶段菜单，修改本地跟进进度。</div>
+      <div id="boardHint" hidden data-zh="拖动卡片或使用卡片上的阶段菜单，修改本地跟进进度。">Drag cards or use the stage menu to update your progress.</div>
     </div>
     <div id="results"></div>
     <div class="legend">
-      <span><b class="point"></b>代码提交</span><span><b class="point release"></b>版本发布</span>
-      <span><b class="point push"></b>仓库推送</span><span><b class="period"></b>已记录的活动区间</span>
-      <span><i data-i="move"></i>拖动时间轴 · 点击节点查看来源</span>
+      <span><b class="point"></b><span id="eventFirst"></span></span><span><b class="point release"></b><span id="eventSecond"></span></span>
+      <span><b class="point push"></b><span id="eventThird"></span></span><span><b class="period"></b><span data-zh="已记录的活动区间">Recorded activity</span></span>
+      <span><i data-i="move"></i><span data-zh="拖动时间轴 · 点击节点查看来源">Drag to pan · Select a marker to view its source</span></span>
     </div>
   </section>
   <div id="problem" role="alert" hidden></div>
-  <footer>灵感收集器 &nbsp; / &nbsp; 本机数据<span>项目索引来自公开项目源</span></footer>
+  <footer><span data-zh="灵感收集器 / 本机数据">Idea Auto Collector / Local data</span><span data-zh="GitHub 公开项目 · Crossref 文献元数据">GitHub repositories · Crossref metadata</span></footer>
 </main>
-<dialog id="promptDialog" lang="en" aria-labelledby="promptHeading">
-  <div class="dialog-head"><h2 id="promptHeading">GPT prompts</h2><button class="plain" data-close aria-label="Close"><i data-i="x"></i></button></div>
-  <p>Copy a prompt into a coding assistant that can access this project. It will ask for missing details in English.</p>
-  <label for="promptChoice">What would you like to do?</label>
+<dialog id="promptDialog" aria-labelledby="promptHeading">
+  <div class="dialog-head"><h2 id="promptHeading" data-zh="GPT 提示词">GPT prompts</h2><button class="plain" data-close aria-label="Close" data-zh-aria-label="关闭"><i data-i="x"></i></button></div>
+  <p data-zh="将提示词复制给能访问本项目的编程助手。它会用英文询问缺少的信息。">Copy a prompt into a coding assistant that can access this project. It will ask for missing details in English.</p>
+  <label for="promptChoice" data-zh="你想做什么？">What would you like to do?</label>
   <select id="promptChoice" disabled></select>
-  <textarea id="promptText" aria-label="Selected prompt" readonly spellcheck="false"></textarea>
+  <textarea id="promptText" lang="en" aria-label="Selected prompt" data-zh-aria-label="所选提示词" readonly spellcheck="false"></textarea>
   <div class="actions">
     <span id="promptStatus" role="status"></span>
-    <button id="copyPrompt" class="primary" disabled>Copy prompt</button>
+    <button id="copyPrompt" class="primary" disabled data-zh="复制提示词">Copy prompt</button>
   </div>
+</dialog>
+<dialog id="clientTaskDialog" aria-labelledby="clientTaskTitle">
+  <form id="clientTaskForm">
+    <div class="dialog-head"><h2 id="clientTaskTitle" data-zh="客户端定时任务">Scheduled client task</h2><button type="button" class="plain" data-close aria-label="Close" data-zh-aria-label="关闭"><i data-i="x"></i></button></div>
+    <div class="clientTaskFields">
+      <label><span data-zh="客户端">Client</span><select id="taskClient">
+        <option value="codex">Codex</option><option value="claude">Claude</option><option value="antigravity">Antigravity</option>
+      </select></label>
+      <label><span data-zh="复制到">Paste into</span><select id="taskDestination">
+        <option value="setup" data-zh="对话中设置任务">Chat to set up a task</option>
+        <option value="task" data-zh="任务编辑器">Task editor</option>
+      </select></label>
+      <label id="taskTimeField" hidden><span data-zh="每天（本地时间）">Daily (local time)</span><input id="taskTime" type="time" value="09:00" required></label>
+    </div>
+    <label><span data-zh="采集范围">Collection scope</span><select id="taskScope">
+      <option value="visible" data-zh="提炼本项目可见对话">Summarize project chats</option>
+      <option value="local" data-zh="只扫描已授权目录">Scan approved folders</option>
+    </select></label>
+    <label id="taskSourceField" hidden><span data-zh="扫描来源">Folder source</span>
+      <select id="taskSource" required disabled></select>
+    </label>
+    <p id="taskInstructions"></p>
+    <label for="taskPrompt" data-zh="提示词预览">Prompt preview</label>
+    <textarea id="taskPrompt" readonly rows="10" spellcheck="false"></textarea>
+    <p id="taskScopeNote"></p>
+    <div class="actions"><span id="taskStatus" role="status"></span>
+      <button id="copyTaskPrompt" class="primary" type="submit"><i data-i="check"></i><span data-zh="复制提示词">Copy prompt</span></button>
+    </div>
+  </form>
 </dialog>
 <dialog id="moduleDialog" aria-labelledby="moduleTitle">
   <form id="moduleForm">
-    <div class="dialog-head"><h2 id="moduleTitle">本项目的模块</h2><button type="button" class="plain" data-close aria-label="关闭"><i data-i="x"></i></button></div>
-    <p>每行一个模块，名称后用冒号分隔，关键词用逗号分隔。默认按灵感收集器的功能划分，可替换为自己的模块。</p>
-    <label>模块名称与关键词<textarea id="moduleText" rows="10" required maxlength="4000" placeholder="请求限流：rate limit, quota, 限流"></textarea></label>
-    <label>本项目主要功能<textarea id="projectBrief" rows="3" maxlength="1500" placeholder="填写用途、输入、处理流程和输出，留空时按模块说明总结"></textarea></label>
-    <p>先将本项目和每个公开项目分别总结为一句话（各最多 1000 字），再比较主要功能。功能说明、模块设置和仓库公开信息会发送给所选服务商，请勿填写敏感内容。每 10 个项目最多一批，每批调用两次。</p>
+    <div class="dialog-head"><h2 id="moduleTitle" data-zh="本项目的模块">Project modules</h2><button type="button" class="plain" data-close aria-label="Close" data-zh-aria-label="关闭"><i data-i="x"></i></button></div>
+    <p data-zh="每行一个模块，名称后用冒号分隔，关键词用逗号分隔。默认按灵感收集器的功能划分，可替换为自己的模块。">Enter one module per line. Follow its name with a colon and comma-separated keywords. Replace the example modules with your own.</p>
+    <label><span data-zh="模块名称与关键词">Module names and keywords</span><textarea id="moduleText" rows="10" required maxlength="4000" placeholder="Rate limiting: rate limit, quota" data-zh-placeholder="请求限流：rate limit, quota, 限流"></textarea></label>
+    <label><span data-zh="本项目主要功能">What does your project do?</span><textarea id="projectBrief" rows="3" maxlength="1500" placeholder="Describe its purpose, inputs, workflow and outputs, or leave blank to use the modules." data-zh-placeholder="填写用途、输入、处理流程和输出，留空时按模块说明总结"></textarea></label>
+    <p id="moduleNotice"></p>
     <div id="moduleError" role="alert"></div>
-    <div class="actions" id="moduleSettingsActions"><button type="button" id="moduleDefaults">填入默认值</button><button type="submit" class="primary">保存并重新匹配</button></div>
-    <div class="actions module-ai"><select id="moduleProvider" aria-label="模块关联分析服务"><option>OpenRouter</option><option>OpenAI</option></select><button type="button" id="moduleAnalyze">使用大模型分析关联</button></div>
+    <div class="actions" id="moduleSettingsActions"><button type="button" id="moduleDefaults"><span data-zh="填入默认值">Use defaults</span></button><button type="submit" class="primary"><span data-zh="保存并重新匹配">Save and match</span></button></div>
+    <div class="actions module-ai"><select id="moduleProvider" aria-label="Comparison provider" data-zh-aria-label="模块关联分析服务"><option>OpenRouter</option><option>OpenAI</option></select><button type="button" id="moduleAnalyze"><span data-zh="使用大模型分析关联">Compare with AI</span></button></div>
     <p id="moduleStatus" role="status"></p>
   </form>
 </dialog>
 <dialog id="deployDialog" aria-labelledby="deployTitle">
   <form id="deployForm">
-    <div class="dialog-head"><h2 id="deployTitle">批量部署比较</h2><button type="button" class="plain" data-close aria-label="关闭"><i data-i="x"></i></button></div>
-    <p>选择最多 30 个公开项目。<a href="https://github.com/B1lli/swarm-it" rel="noopener noreferrer" target="_blank">swarm-it</a> 会先检查资源并安排批次。预览时不会下载仓库或启动容器。</p>
-    <p>批准后会下载表中提交及缺失的基础镜像，并在断网的临时 Docker 容器内运行第三方代码或测试。每个容器限 1 核、768 MiB、90 秒，最多同时运行 4 个。仅批准你信任的版本。</p>
+    <div class="dialog-head"><h2 id="deployTitle" data-zh="批量部署比较">Compare deployments</h2><button type="button" class="plain" data-close aria-label="Close" data-zh-aria-label="关闭"><i data-i="x"></i></button></div>
+    <p><span data-zh="选择最多 30 个公开项目。">Select up to 30 public repositories.</span> <a href="https://github.com/B1lli/swarm-it" rel="noopener noreferrer" target="_blank">swarm-it</a> <span data-zh="会先检查资源并安排批次。预览时不会下载仓库或启动容器。">checks capacity and schedules batches. Previewing does not download code or start containers.</span></p>
+    <p data-zh="批准后会下载表中提交及缺失的基础镜像，并在断网的临时 Docker 容器内运行第三方代码或测试。每个容器限 1 核、768 MiB、90 秒，最多同时运行 4 个。仅批准你信任的版本。">Approval downloads the listed commits and missing base images, then runs third-party code or tests in temporary offline Docker containers. Each container gets 1 CPU, 768 MiB and 90 seconds. Up to four run at once. Only approve revisions you trust.</p>
     <div id="deployProjects" class="deployProjects"></div>
     <div id="deployPlan" class="deployPlan"></div>
-    <label id="deployConfirmation" hidden>输入「批准部署」确认本批次<input id="deployConfirm" autocomplete="off" placeholder="请输入：批准部署"></label>
+    <label id="deployConfirmation" hidden><span data-zh="输入「批准部署」确认本批次">Type APPROVE DEPLOYMENT to confirm this batch</span><input id="deployConfirm" autocomplete="off" placeholder="APPROVE DEPLOYMENT" data-zh-placeholder="请输入：批准部署"></label>
     <div id="deployError" role="alert"></div>
-    <div class="actions"><button type="button" id="makeDeployPlan" class="primary">生成排程预览</button><button type="button" id="approveDeploy" disabled>批准并开始</button></div>
+    <div class="actions"><button type="button" id="makeDeployPlan" class="primary"><span data-zh="生成排程预览">Preview plan</span></button><button type="button" id="approveDeploy" disabled><span data-zh="批准并开始">Approve and start</span></button></div>
+  </form>
+</dialog>
+<dialog id="collectDialog" aria-labelledby="collectTitle">
+  <form id="collectForm">
+    <div class="dialog-head"><h2 id="collectTitle" data-zh="手动搜集">Collect ideas</h2><button type="button" class="plain" data-close aria-label="Close" data-zh-aria-label="关闭"><i data-i="x"></i></button></div>
+    <p data-zh="每轮联网检索近 14 天的公开进展，去重后保存最多 3 条灵感，匹配 GitHub 项目和 Crossref 文献，再开始下一轮。">Each round searches public updates from the last 14 days, saves up to three new ideas and finds related GitHub repositories and Crossref papers.</p>
+    <label><span data-zh="轮询次数 k（1–10）">Search rounds (1–10)</span><input id="collectRounds" type="number" min="1" max="10" step="1" value="1" required></label>
+    <p class="hint" id="collectEstimate" aria-live="polite"></p>
+    <div id="collectError" class="warning" role="alert"></div>
+    <div class="actions"><button type="button" data-close><span data-zh="取消">Cancel</span></button><button class="primary" type="submit"><i data-i="spark"></i><span data-zh="开始搜集">Start collection</span></button></div>
+  </form>
+</dialog>
+<dialog id="conversationSourceDialog" aria-labelledby="conversationSourceTitle">
+  <form id="conversationSourceForm" autocomplete="off">
+    <div class="dialog-head"><h2 id="conversationSourceTitle" data-zh="添加本地对话目录">Add a local conversation folder</h2><button type="button" class="plain" data-close aria-label="Close" data-zh-aria-label="关闭"><i data-i="x"></i></button></div>
+    <label><span data-zh="客户端或导出格式">Client or export format</span>
+      <select name="provider">
+        <option value="codex">Codex</option><option value="claude">Claude</option>
+        <option value="antigravity" data-zh="Antigravity 导出文件">Antigravity exports</option>
+        <option value="json">JSON</option><option value="jsonl">JSONL</option>
+      </select>
+    </label>
+    <label><span data-zh="对话目录的绝对路径">Full folder path</span>
+      <input name="root" required placeholder="D:\exports\chats" spellcheck="false">
+    </label>
+    <p data-zh="请选择仅含授权对话的目录。扫描会读取其中的对话文件，把脱敏后的候选和摘录保存在本机。添加目录后可手动扫描，也可以让客户端定时扫描。">Choose a folder containing only approved conversations. Scans read its files and save redacted candidates and excerpts locally. You can scan manually or schedule a scan in your client.</p>
+    <label class="sourceConsent"><input name="consented" type="checkbox" required><span data-zh="允许以只读方式扫描此目录">Allow read-only scans of this folder</span></label>
+    <div id="conversationSourceError" class="warning" role="alert"></div>
+    <div class="actions"><button type="button" data-close><span data-zh="取消">Cancel</span></button><button class="primary" type="submit"><span data-zh="添加并启用">Add and enable</span></button></div>
+  </form>
+</dialog>
+<dialog id="conversationEditDialog" aria-labelledby="conversationEditHeading">
+  <form id="conversationEditForm" autocomplete="off">
+    <div class="dialog-head"><h2 id="conversationEditHeading" data-zh="编辑后收录">Edit and save</h2><button type="button" class="plain" data-close aria-label="Close" data-zh-aria-label="关闭"><i data-i="x"></i></button></div>
+    <label><span data-zh="灵感名称">Idea title</span><input name="title" required maxlength="60"></label>
+    <label><span data-zh="详细描述">Description</span><textarea name="detail" maxlength="500" rows="5"></textarea></label>
+    <label><span data-zh="研究方向">Research area</span><select name="category" required></select></label>
+    <p data-zh="收录到本机灵感库，原候选和审核记录保留在本机。">Saves an idea locally and keeps the original candidate and review record on this device.</p>
+    <div id="conversationEditError" class="warning" role="alert"></div>
+    <div class="actions"><button type="button" data-close><span data-zh="取消">Cancel</span></button><button class="primary" type="submit"><span data-zh="收录到灵感库">Save to Ideas</span></button></div>
+  </form>
+</dialog>
+<dialog id="conversationMergeDialog" aria-labelledby="conversationMergeTitle">
+  <form id="conversationMergeForm">
+    <div class="dialog-head"><h2 id="conversationMergeTitle" data-zh="合并到已有灵感">Merge into an existing idea</h2><button type="button" class="plain" data-close aria-label="Close" data-zh-aria-label="关闭"><i data-i="x"></i></button></div>
+    <p data-zh="把候选摘要追加到所选灵感的描述里，保留原有的检索关键词和跟进阶段。">Append the summary to an existing idea. Its keywords and stage stay the same.</p>
+    <p id="conversationMergeSummary"></p>
+    <fieldset id="conversationMergeIdea">
+      <legend data-zh="已有灵感">Existing idea</legend>
+      <div class="mergeChoices"></div>
+    </fieldset>
+    <div id="conversationMergeError" class="warning" role="alert"></div>
+    <div class="actions"><button type="button" data-close><span data-zh="取消">Cancel</span></button><button class="primary" type="submit"><span data-zh="确认合并">Merge candidate</span></button></div>
   </form>
 </dialog>
 <dialog id="editor">
   <form id="form">
-    <div class="dialog-head"><h2>录入灵感</h2><button type="button" class="plain" data-close aria-label="关闭"><i data-i="x"></i></button></div>
-    <label>灵感名称 <em>*</em><input name="title" placeholder="例如，如何减少部署时的重复工作" maxlength="60" required></label>
-    <label>项目方向<select name="category" id="category"></select></label>
-    <label>想法描述 <small>选填</small><textarea name="detail" rows="3" maxlength="500" placeholder="希望解决的问题和验证方式…"></textarea></label>
-    <label>检索关键词 <small>选填</small><input name="query" placeholder="例如 product research automation" maxlength="100"></label>
-    <p>提交后自动匹配公开项目。仅将检索关键词发给 GitHub，留空时使用灵感名称。描述保留在本机。</p>
+    <div class="dialog-head"><h2 data-zh="录入灵感">Add idea</h2><button type="button" class="plain" data-close aria-label="Close" data-zh-aria-label="关闭"><i data-i="x"></i></button></div>
+    <label><span data-zh="灵感名称">Idea title</span> <em>*</em><input name="title" placeholder="How can we reduce repetitive deployment tasks?" data-zh-placeholder="例如，如何减少部署时的重复工作" maxlength="60" required></label>
+    <label><span data-zh="项目方向">Research area</span><select name="category" id="category"></select></label>
+    <label><span data-zh="想法描述">Description</span> <small data-zh="选填">Optional</small><textarea name="detail" rows="3" maxlength="500" placeholder="What problem would you solve? How would you test it?" data-zh-placeholder="希望解决的问题和验证方式…"></textarea></label>
+    <label><span data-zh="检索关键词">Search keywords</span> <small data-zh="选填">Optional</small><input name="query" placeholder="e.g. product research automation" data-zh-placeholder="例如 product research automation" maxlength="100"></label>
+    <p data-zh="提交后用公开关键词搜索 GitHub 项目和 Crossref 文献，留空时使用灵感名称。详细描述保留在本机。">GitHub and Crossref receive your public search terms, or the idea title if you leave them blank. Your description stays on this device.</p>
     <div id="formError" role="alert"></div>
-    <div class="actions"><button type="button" data-close>取消</button><button class="primary" type="submit"><i data-i="search"></i>保存并检索</button></div>
+    <div class="actions"><button type="button" data-close><span data-zh="取消">Cancel</span></button><button class="primary" type="submit"><i data-i="search"></i><span data-zh="保存并检索">Save and search</span></button></div>
   </form>
 </dialog>
-<dialog id="drawer" aria-label="详情">
-  <div class="dialog-head"><h2 id="drawerTitle"></h2><button class="plain" data-close aria-label="关闭"><i data-i="x"></i></button></div>
+<dialog id="drawer" aria-label="Details" data-zh-aria-label="详情">
+  <div class="dialog-head"><h2 id="drawerTitle"></h2><button class="plain" data-close aria-label="Close" data-zh-aria-label="关闭"><i data-i="x"></i></button></div>
   <div id="detail"></div>
 </dialog>
 <div id="toast" role="status" hidden></div>

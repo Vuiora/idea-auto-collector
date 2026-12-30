@@ -44,8 +44,10 @@ class DiscoveryTests(unittest.TestCase):
         env = patch.dict(
             os.environ,
             OPENAI_API_KEY="test-key",
+            OPENROUTER_API_KEY="",
             OPENAI_BASE_URL="",
             IDEA_COLLECTOR_MODEL="test",
+            IDEA_COLLECTOR_REASONING="",
         )
         env.start()
         self.addCleanup(env.stop)
@@ -152,6 +154,18 @@ class DiscoveryTests(unittest.TestCase):
                 discover(CONTEXT)
         self.open.assert_not_called()
 
+    @patch("idea_collector.model._router_profile", return_value=("sk-or-test", "openai/gpt-6.3-astra", "low"))
+    def test_manual_search_uses_router_profile_and_round(self, profile):
+        self.open.return_value = io.BytesIO(json.dumps(response([])).encode())
+        self.assertEqual(discover(dict(CONTEXT, round=2), manual=True), [])
+        req = self.open.call_args.args[0]
+        payload = json.loads(req.data)
+        self.assertEqual(req.full_url, "https://openrouter.ai/api/v1/responses")
+        self.assertEqual(payload["reasoning"], {"effort": "low"})
+        self.assertEqual(payload["model"], "openai/gpt-6.3-astra")
+        self.assertIn("第 2 轮", payload["instructions"])
+        self.assertNotIn("sk-or-test", str(payload))
+
     def test_defaults_and_private_titles(self):
         duplicate = dict(IDEA, title="未发布的标题")
         data = response([duplicate], [IDEA["source_url"]])
@@ -168,8 +182,22 @@ class DiscoveryTests(unittest.TestCase):
                 self.assertNotIn("未发布的标题", str(payload))
                 for term in (*TOPICS, *CATEGORIES):
                     self.assertIn(term, payload["instructions"])
-                prefix = "openai/" if key.startswith("sk-or-") else ""
-                self.assertEqual(payload["model"], prefix + "gpt-5.4-mini")
+                if key.startswith("sk-or-"):
+                    self.assertEqual(payload["model"], "openai/gpt-6.3-astra")
+                    self.assertEqual(payload["reasoning"], {"effort": "low"})
+                else:
+                    self.assertEqual(payload["model"], "gpt-5.4-mini")
+                    self.assertNotIn("reasoning", payload)
+
+    @patch.dict(os.environ, OPENROUTER_API_KEY="sk-or-test", IDEA_COLLECTOR_MODEL="")
+    def test_router_environment_key_takes_precedence(self):
+        self.run_response(response([]))
+        request = self.open.call_args.args[0]
+        self.assertEqual(request.full_url, "https://openrouter.ai/api/v1/responses")
+        self.assertEqual(request.get_header("Authorization"), "Bearer sk-or-test")
+        payload = json.loads(request.data)
+        self.assertEqual(payload["model"], "openai/gpt-6.3-astra")
+        self.assertEqual(payload["reasoning"], {"effort": "low"})
 
     def test_endpoint_must_match_credential_before_network_access(self):
         for key, endpoint in (
