@@ -9,11 +9,14 @@ Open the project you want to track in a GPT coding assistant with access to your
 ### Deploy the collector
 
 ```text
-Deploy https://github.com/Vuiora/idea-auto-collector in this project.
-Reuse any existing collector and database. Keep my project files intact.
-Start the local dashboard, verify /api/state and give me the URL.
-Then ask what I want to do next and follow the matching workflow in
-idea_collector/static/prompts.md.
+Deploy https://github.com/Vuiora/idea-auto-collector for my current project.
+Inspect this project and its sibling <project-name>.idea-collector. Reuse its collector and database. If several databases fit, ask me to choose before starting. Preserve existing files, Git remotes and data.
+If the collector is missing, clone it into that sibling folder. If an older checkout lacks --ensure, use a separate current checkout with the original database. Never overwrite a folder or stop another app.
+From the collector checkout, use Python 3.10 or newer to run
+python -X utf8 -m idea_collector --ensure --port 8766
+For an existing database, append --db with its quoted absolute path. Use the returned port even if it differs from 8766.
+Check the database path and dashboard URL. Match the PID and instance to /api/health and verify /api/state and /prompts.md. If a check fails, report the failure. Otherwise give me the URL, database, PID, working directory and exact restart command.
+Ask whether I want to capture an idea, review the board or schedule research. Wait for my answer before collecting or scheduling.
 ```
 
 ### Add an idea and search GitHub
@@ -58,6 +61,8 @@ New databases start with an empty Kanban board. Select **录入第一条灵感**
 
 The default database in a source checkout is `data/ideas.sqlite3`. Upgrading preserves existing records. To keep a separate collection, pass the same `--db` path to the dashboard and each scheduled command. On Windows, `start.cmd` opens the default dashboard and reuses it if it is already running.
 
+GPT deployment uses `python -X utf8 -m idea_collector --ensure --port 8766`. It prints a verified JSON record and chooses another loopback port if needed. Read `database`, `url`, `pid`, `instance` and `restart` from that record.
+
 ## Collection commands
 
 ```powershell
@@ -98,6 +103,7 @@ The local server serves the dashboard and JSON endpoints.
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | `/api/state` | Read ideas, projects, evidence, stages, and runs |
+| GET | `/api/health` | Read the local process PID and instance identity |
 | GET | `/prompts.md` | Read the English prompt library as plain text |
 | POST | `/api/ideas` | Add one manual idea and start GitHub matching |
 | POST | `/api/sync` | Refresh projects, or send `{ "id": 1, "query": "workflow automation" }` to re-search one idea |

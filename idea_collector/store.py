@@ -42,6 +42,17 @@ CREATE TABLE IF NOT EXISTS runs(
     started TEXT NOT NULL, finished TEXT, summary TEXT, error TEXT
 );
 CREATE TABLE IF NOT EXISTS config(key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS deployment_batches(
+    id INTEGER PRIMARY KEY, title TEXT NOT NULL, created TEXT NOT NULL,
+    approved TEXT, started TEXT, finished TEXT, status TEXT NOT NULL,
+    plan TEXT NOT NULL, summary TEXT, error TEXT
+);
+CREATE TABLE IF NOT EXISTS deployment_items(
+    id INTEGER PRIMARY KEY, batch_id INTEGER NOT NULL REFERENCES deployment_batches(id) ON DELETE CASCADE,
+    full_name TEXT NOT NULL, sha TEXT NOT NULL, profile TEXT NOT NULL,
+    status TEXT NOT NULL, detail TEXT, started TEXT, finished TEXT,
+    UNIQUE(batch_id, full_name)
+);
 """
 
 
@@ -308,6 +319,117 @@ class Radar:
         with self.connect() as db:
             _project(db, p)
 
+    def deployment_candidates(self, names):
+        from .github import _validate_name
+
+        if (not isinstance(names, list) or not 1 <= len(names) <= 30
+                or not all(isinstance(n,str) for n in names) or len(set(names))!=len(names)):
+            raise ValueError("请选择 1 至 30 个不同的关联项目")
+        items = []
+        with self.connect() as db:
+            for name in names:
+                _validate_name(name)
+                row = db.execute(
+                    """SELECT language FROM projects p WHERE full_name=? COLLATE BINARY
+                       AND archived=0 AND EXISTS (SELECT 1 FROM matches m
+                       WHERE m.full_name=p.full_name)""", (name,)
+                ).fetchone()
+                if not row:
+                    raise ValueError("只能选择已关联且未归档的项目")
+                urls = db.execute(
+                    """SELECT url FROM events WHERE full_name=? AND kind='commit'
+                       ORDER BY at DESC,rowid DESC""",(name,))
+                prefix = f"https://github.com/{name}/commit/"
+                sha = next((u[0][len(prefix):] for u in urls if u[0].startswith(prefix)
+                           and re.fullmatch("[a-f0-9]{40}", u[0][len(prefix):])), None)
+                if not sha:
+                    raise ValueError(f"{name} 尚无可固定的提交，请先更新项目")
+                profile = {"Python":"Python", "JavaScript":"Node", "TypeScript":"Node",
+                           "Go":"Go"}.get(row["language"],"Static")
+                items.append(dict(full_name=name, sha=sha, profile=profile))
+        return items
+
+    def deployment_plan(self, names, plan, *, candidates=None):
+        rows = candidates or self.deployment_candidates(names)
+        with self.connect() as db:
+            batch = db.execute(
+                "INSERT INTO deployment_batches(title,created,status,plan) VALUES(?,?,?,?)",
+                ("相似项目批量部署比较", now(), "待批准", json.dumps(plan)),
+            ).lastrowid
+            db.executemany(
+                "INSERT INTO deployment_items(batch_id,full_name,sha,profile,status) VALUES(?,?,?,?,?)",
+                [(batch,r["full_name"],r["sha"],r["profile"],"待部署") for r in rows],
+            )
+        return self.deployment(batch)
+
+    def deployment(self, batch_id=None):
+        with self.connect() as db:
+            if batch_id is None:
+                rows=db.execute("SELECT * FROM deployment_batches ORDER BY id DESC LIMIT 50")
+            else:
+                rows=db.execute("SELECT * FROM deployment_batches WHERE id=?", (batch_id,))
+            batches={r["id"]:dict(r,plan=json.loads(r["plan"]),items=[]) for r in rows}
+            if batches:
+                placeholders=",".join("?" for _ in batches)
+                for item in db.execute(
+                    f"SELECT * FROM deployment_items WHERE batch_id IN ({placeholders}) ORDER BY id",
+                    tuple(batches)):
+                    batches[item["batch_id"]]["items"].append(dict(item))
+            return list(batches.values()) if batch_id is None else batches.get(batch_id)
+
+    def approve_deployment(self, batch_id, confirmation):
+        if confirmation != "批准部署":
+            raise ValueError("请输入“批准部署”以确认")
+        if type(batch_id) is not int or not 1<=batch_id<2**63:
+            raise ValueError("部署编号无效")
+        with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            if db.execute("SELECT 1 FROM deployment_batches WHERE status IN ('排队中','运行中')").fetchone():
+                raise ValueError("已有批次在执行，请等待完成")
+            if not db.execute(
+                """UPDATE deployment_batches SET approved=?,status='排队中'
+                   WHERE id=? AND status='待批准' AND approved IS NULL""",
+                (now(), batch_id),
+            ).rowcount:
+                raise ValueError("计划不存在或已处理，请重新预览")
+        return self.deployment(batch_id)
+
+    def start_deployment(self, batch_id):
+        with self.connect() as db:
+            return db.execute(
+                """UPDATE deployment_batches SET status='运行中',started=?
+                   WHERE id=? AND approved IS NOT NULL AND status='排队中'""",
+                (now(), batch_id),
+            ).rowcount == 1
+
+    def finish_deployment(self, batch_id, status, summary=None, error=None):
+        with self.connect() as db:
+            db.execute(
+                """UPDATE deployment_items SET status='skipped',detail=?,finished=?
+                   WHERE batch_id=? AND finished IS NULL""",
+                (error or "未执行",now(),batch_id))
+            db.execute(
+                "UPDATE deployment_batches SET status=?,finished=?,summary=?,error=? WHERE id=?",
+                (status, now(), summary, error, batch_id),
+            )
+
+    def interrupt_deployments(self):
+        # Called only after acquiring the unique dashboard listener for this DB.
+        with self.connect() as db:
+            ids = [r[0] for r in db.execute(
+                "SELECT id FROM deployment_batches WHERE status IN ('排队中','运行中')")]
+        for batch_id in ids:
+            self.finish_deployment(batch_id,"已中断",error="服务重启，请重新生成计划并批准")
+
+    def save_deployment_item(self, item_id, status, detail):
+        stamp=datetime.now().astimezone().isoformat(timespec="milliseconds")
+        with self.connect() as db:
+            db.execute(
+                """UPDATE deployment_items SET status=?,detail=?,started=coalesce(started,?),finished=?
+                   WHERE id=? AND finished IS NULL""",
+                (status,detail,stamp,None if status=="running" else stamp,item_id),
+            )
+
     def state(self):
         with self.connect() as db:
             self._expire(db)
@@ -344,6 +466,7 @@ class Radar:
                 "runs": runs,
                 "today": date.today().isoformat(),
                 "schedule": config.get("schedule"),
+                "deployments": self.deployment(),
             }
 
     def brief(self):

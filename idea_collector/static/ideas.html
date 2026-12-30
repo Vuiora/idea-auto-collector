@@ -22,6 +22,7 @@
     <a href="#projects"><i data-i="panels"></i>项目全景</a>
     <a href="#ideas"><i data-i="bulb"></i>灵感库</a>
     <a href="#runs"><i data-i="history"></i>采集记录</a>
+    <a href="#deployments"><i data-i="box"></i>部署比较</a>
   </nav>
   <a id="schedule" href="#runs"></a>
   <button id="add" class="primary"><i data-i="plus"></i>录入灵感</button>
@@ -48,6 +49,8 @@
           <button data-view="table"><i data-i="list"></i>表格</button>
         </div>
         <button id="sync"><i data-i="sync"></i>更新项目</button>
+        <button id="modules" aria-label="模块设置" title="模块设置"><i data-i="box"></i>模块设置</button>
+        <button id="deploy" aria-label="批量部署比较" title="批量部署比较"><i data-i="branch"></i>批量部署</button>
       </div>
       <div id="filters">
         <label class="search"><i data-i="search"></i>
@@ -94,6 +97,30 @@
     <span id="promptStatus" role="status"></span>
     <button id="copyPrompt" class="primary" disabled>Copy prompt</button>
   </div>
+</dialog>
+<dialog id="moduleDialog" aria-labelledby="moduleTitle">
+  <form id="moduleForm">
+    <div class="dialog-head"><h2 id="moduleTitle">本项目的模块</h2><button type="button" class="plain" data-close aria-label="关闭"><i data-i="x"></i></button></div>
+    <p>每行一个模块，名称后用冒号分隔，关键词用逗号分隔。默认按灵感收集器的功能划分，可替换为自己的模块。</p>
+    <label>模块名称与关键词<textarea id="moduleText" rows="10" required maxlength="4000" placeholder="请求限流：rate limit, quota, 限流"></textarea></label>
+    <label>本项目主要功能<textarea id="projectBrief" rows="3" maxlength="1500" placeholder="填写用途、输入、处理流程和输出，留空时按模块说明总结"></textarea></label>
+    <p>先将本项目和每个公开项目分别总结为一句话（各最多 1000 字），再比较主要功能。功能说明、模块设置和仓库公开信息会发送给所选服务商，请勿填写敏感内容。每 10 个项目最多一批，每批调用两次。</p>
+    <div id="moduleError" role="alert"></div>
+    <div class="actions"><button type="button" id="moduleDefaults">填入默认值</button><button type="submit" class="primary">保存并重新匹配</button></div>
+    <div class="actions module-ai"><select id="moduleProvider" aria-label="模块关联分析服务"><option>OpenRouter</option><option>OpenAI</option></select><button type="button" id="moduleAnalyze">使用大模型分析关联</button></div>
+    <p id="moduleStatus" role="status"></p>
+  </form>
+</dialog>
+<dialog id="deployDialog" aria-labelledby="deployTitle">
+  <form id="deployForm">
+    <div class="dialog-head"><h2 id="deployTitle">批量部署比较</h2><button type="button" class="plain" data-close aria-label="关闭"><i data-i="x"></i></button></div>
+    <p>选择相似项目后，先生成 swarm-it 排程预览。只有输入“批准部署”才会启动隔离容器验证。</p>
+    <div id="deployProjects" class="deployProjects"></div>
+    <div id="deployPlan" class="deployPlan"></div>
+    <label id="deployConfirmation" hidden>确认文字<input id="deployConfirm" autocomplete="off" placeholder="请输入：批准部署"></label>
+    <div id="deployError" role="alert"></div>
+    <div class="actions"><button type="button" id="makeDeployPlan" class="primary">生成排程预览</button><button type="button" id="approveDeploy" disabled>批准并开始</button></div>
+  </form>
 </dialog>
 <dialog id="editor">
   <form id="form">

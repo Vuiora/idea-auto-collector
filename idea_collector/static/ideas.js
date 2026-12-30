@@ -47,7 +47,7 @@ const stars = n => n==null ? "–" : n < 1000 ? n : (n/1000).toFixed(1)+"k";
 const option = v=>`<option>${esc(v)}</option>`;
 const tag = (text,c=colorFor(text))=>`<span class="tag" style="--color:${c||fallbackColor}">${esc(text)}</span>`;
 const matches = (haystack,q) => haystack.join(" ").toLowerCase().includes(q);
-const labels={projects:"项目进度",ideas:"灵感库",runs:"采集记录"};
+const labels={projects:"项目进度",ideas:"灵感库",runs:"采集记录",deployments:"部署比较"};
 let db, section, selected=null, metric="", newsIndex=0, offset=0;
 const views={projects:"board",ideas:"board"};
 const grouping={projects:"auto",ideas:"auto"};
@@ -88,12 +88,14 @@ async function load(force=false) {
     next.ideas=Array.isArray(next.ideas)?next.ideas:[];
     next.projects=Array.isArray(next.projects)?next.projects:[];
     next.runs=Array.isArray(next.runs)?next.runs:[];
+    next.deployments=Array.isArray(next.deployments)?next.deployments:[];
     next.categories=Array.isArray(next.categories)&&next.categories.length?next.categories:defaultCategories;
     next.stages=Array.isArray(next.stages)&&next.stages.length?next.stages:["待评估","调研中","验证中","已采纳"];
     $("problem").hidden=true;
     if(moving && !force) return;
     const changed=!db || next.today!==db.today || next.schedule!==db.schedule || next.board_revision!==db.board_revision ||
-      next.runs[0]?.id!==db.runs[0]?.id || db.runs.some(r=>!r.finished);
+      next.runs[0]?.id!==db.runs[0]?.id || db.runs.some(r=>!r.finished) ||
+      JSON.stringify(next.deployments)!==JSON.stringify(db.deployments);
     if (!changed && !force) return;
     db=next;
     db.categories=db.categories.filter(c=>typeof c==="string"&&c.trim()).map(c=>c.trim());
@@ -105,6 +107,7 @@ async function load(force=false) {
       p.events=Array.isArray(p.events)?p.events:[];
       p.group=idea(p.ideas.at(-1))?.category||db.categories[0]||"其他";
       p.last=p.events[0];
+      updateModules(p);
     }
     if (!section) {
       $("direction").innerHTML=["全部方向",...db.categories].map(option).join("");
@@ -124,6 +127,120 @@ async function load(force=false) {
     console.error(e);
   } finally { loading=false; }
 }
+const moduleDefaults = `灵感管理：idea management, idea collector, backlog, 灵感管理
+项目检索：github search, repository search, repo search, github api, 仓库检索
+进展追踪：changelog, release notes, activity tracker, commit history, 进度追踪
+模型搜集：web search, llm, openai, openrouter, 联网搜索
+看板展示：kanban, project management, timeline, 看板, 时间轴
+数据存储：sqlite, database migration, 本地数据库
+定时采集：scheduler, cron, scheduled task, 定时任务`;
+const moduleKey="ideaCollector.modules.v1";
+function parseModules(text) {
+  const names=new Set();
+  const rows=text.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+  if(!rows.length || rows.length>30) throw Error("请填写 1 至 30 个模块");
+  return rows.map((row,index)=>{
+    const sep=row.search(/[:：]/);
+    const name=row.slice(0,sep).trim();
+    const terms=[...new Set(row.slice(sep+1).toLowerCase().split(/[,，、]/).map(s=>s.trim()).filter(Boolean))];
+    if(sep<1 || !name || name.length>24 || !terms.length || names.has(name.toLowerCase()))
+      throw Error("第 "+(index+1)+" 行请填写不重复的模块名（最多 24 字）和关键词");
+    names.add(name.toLowerCase());
+    return {name,terms};
+  });
+}
+let moduleText=moduleDefaults;
+try {
+  const saved=localStorage.getItem(moduleKey);
+  if(saved){parseModules(saved);moduleText=saved;}
+} catch { /* Use defaults when browser storage is unavailable. */ }
+let moduleRules=parseModules(moduleText);
+function moduleMatches(p,ideas,rules) {
+  const normalize=s=>String(s||"").toLowerCase().replace(/[-_\s]+/g," ");
+  const fields=[
+    ["仓库名", [p.full_name.split("/").pop()]],
+    ["简介", [p.description]],
+    ["近期进展", p.events.slice(0,5).map(e=>e.text)],
+    ["关联灵感", ideas.flatMap(i=>[i.title,i.detail,i.query])]
+  ].map(([name,values])=>[name,values.filter(Boolean).map(normalize)]);
+  return rules.map(({name,terms})=>{
+    const hits=[];
+    for(const [source,values] of fields){
+      const found=terms.filter(term=>{
+        const word=normalize(term).trim();
+        if(!word) return false;
+        return values.some(value=>{
+          let pos=value.indexOf(word);
+          while(pos>=0){
+            const before=value[pos-1]||"",after=value[pos+word.length]||"";
+            if(!/^[a-z0-9]{2}$/.test(before+word[0])){
+              if(!/^[a-z0-9]{2}$/.test(word.at(-1)+after)) return true;
+            }
+            pos=value.indexOf(word,pos+1);
+          }
+          return false;
+        });
+      });
+      if(found.length) hits.push({source,found});
+    }
+    const direct=hits.filter(h=>h.source!=="关联灵感").length;
+    return {name,hits,level:direct>=2?3:direct?2:hits.length?1:0};
+  }).filter(m=>m.level).sort((a,b)=>b.level-a.level);
+}
+function updateModules(p){
+  p.modules=moduleMatches(p,p.ideas.map(idea).filter(Boolean),moduleRules);
+  p.relevance=p.modules[0]?.level||0;
+}
+function moduleBadge(m,extra=0){
+  const label=m?m.name+" · "+["","弱关联","中关联","强关联"][m.level]:"模块待判断";
+  return `<span class="matchBadge level${m?.level||0}" title="${esc(label)}"><span class="ell">${esc(label)}</span>${extra?" +"+extra:""}</span>`;
+}
+function moduleDetails(p){
+  return '<h4>本项目模块关联度</h4>'+p.modules.map(m=>
+    `<div class="matchRow">${moduleBadge(m)}<p>${m.hits.map(h=>esc(h.source+"命中「"+h.found.join("、")+"」")).join(" · ")}</p></div>`
+  ).join("")+(p.modules.length?"":"暂无关键词命中，请在模块设置中补充关键词。")+
+    '<p class="hint">关键词匹配是本地初筛。大模型分析会依据公开简介和进展补充语义关联，并显示判断理由。</p><button data-configure>模块设置</button>';
+}
+$("modules").onclick=()=>{
+  $("moduleText").value=moduleText;
+  $("moduleError").textContent="";
+  $("moduleDialog").showModal();
+};
+$("moduleDefaults").onclick=()=>$("moduleText").value=moduleDefaults;
+$("moduleAnalyze").onclick=async()=>{
+  let rules;
+  try {rules=parseModules($("moduleText").value.trim());} catch(error){$("moduleError").textContent=error.message;return;}
+  const status=$("moduleStatus"); status.textContent="正在使用 "+$("moduleProvider").value+" 分析公开项目…";
+  $("moduleAnalyze").disabled=true;
+  try {
+    const result=await api("modules",{provider:$("moduleProvider").value,projects:db.projects.map(p=>p.full_name),modules:rules});
+    for(const p of db.projects){
+      const rows=result.results[p.full_name]||[];
+      p.modules=rows.map(m=>({name:m.name,level:m.level,hits:[{source:"大模型判断",found:[m.reason]}]}));
+      p.relevance=p.modules[0]?.level||0;
+    }
+    moduleRules=rules; moduleText=$("moduleText").value.trim();
+    status.textContent="分析完成 · "+result.provider+" · "+result.model+(result.effort==="low"?" · 轻度推理":"");
+    results(); toast("已完成 "+db.projects.length+" 个项目的模块关联分析");
+  } catch(error) {status.textContent="分析失败："+error.message;}
+  finally {$("moduleAnalyze").disabled=false;}
+};
+$("moduleForm").onsubmit=e=>{
+  e.preventDefault();
+  const value=$("moduleText").value.trim();
+  let rules;
+  try {rules=parseModules(value);}
+  catch(error){$("moduleError").textContent=error.message;return;}
+  try {localStorage.setItem(moduleKey,value);}
+  catch {$("moduleError").textContent="浏览器无法保存设置，请允许本站使用本地存储。";return;}
+  moduleText=value;
+  moduleRules=rules;
+  db.projects.forEach(updateModules);
+  $("moduleDialog").close();
+  results();
+  toast("已重新匹配 "+db.projects.length+" 个项目");
+};
+
 function navigate(page=location.hash.slice(1)) {
   section=Object.hasOwn(labels,page)?page:"projects";
   const isIdea=section==="ideas";
@@ -131,7 +248,7 @@ function navigate(page=location.hash.slice(1)) {
   $("status").innerHTML=(isIdea ? ["全部来源","AI","手动","精选"] :
     ["全部状态","近 7 天活跃","近 30 天活跃","近期未更新","已归档"]).map(option).join("");
   $("order").innerHTML=(isIdea ? ["最新录入","最早录入","关联项目最多"] :
-    ["最近更新","星标最多","最早更新","名称排序"]).map(option).join("");
+    ["最近更新","星标最多","最早更新","名称排序","模块关联度最高"]).map(option).join("");
   selected=null; metric=""; offset=0;
   if (db) render();
 }
@@ -167,12 +284,15 @@ function render() {
     news=news.filter(i=>i.created?.slice(0,10)===newestDay);
   }
   drawNews();
-  $("heading").innerHTML=icon({projects:"branch",ideas:"bulb",runs:"history"}[section])+labels[section];
-  $("view").hidden=section==="runs";
+  $("heading").innerHTML=icon({projects:"branch",ideas:"bulb",runs:"history",deployments:"box"}[section])+labels[section];
+  $("modules").hidden=section!=="projects";
+  $("deploy").hidden=!["projects","deployments"].includes(section);
+  $("sync").hidden=section==="deployments";
+  $("view").hidden=!["projects","ideas"].includes(section);
   document.querySelector('[data-view="timeline"]').hidden=section!=="projects";
   document.querySelector('[data-view="table"]').innerHTML=icon("list")+(section==="ideas"?"列表":"表格");
   document.querySelector('[data-group="auto"]').textContent=section==="ideas"?"按灵感来源":"按更新时间";
-  $("filters").hidden=section==="runs";
+  $("filters").hidden=!(["projects","ideas"].includes(section));
   $("sync").disabled=active(null);
   $("sync").classList.toggle("spin",active(null));
   $("sync").innerHTML=icon("sync")+(active(null)?"更新中":"更新项目");
@@ -219,15 +339,19 @@ function results() {
   const filter=selected ? idea(selected)?.title : (metric?"有版本发布的项目":"");
   $("selection").hidden=!filter;
   $("selection").innerHTML=filter ? `<button data-reset>筛选 · ${esc(filter)} ${icon("x",14)}</button>` : "";
-  if(section==="projects"){
+  if(section==="deployments") {
+    count=db.deployments.length;
+    html=deploymentResults();
+  } else if(section==="projects"){
     drawn=db.projects.filter(p=>{
       const ideas=p.ideas.map(idea).filter(Boolean);
       if(selected&&!p.ideas.includes(selected) || metric&&!isRelease(p)) return false;
       if(cat&&!ideas.some(i=>i.category===cat))return false;
       if(st && !(st==="近 30 天活跃" ? !p.archived && age(p)<30 : statusOf(p)===st))return false;
-      return matches([p.full_name,p.description,p.language,...ideas.flatMap(i=>[i.title,i.detail,i.query,i.category])],q);
+      return matches([p.full_name,p.description,p.language,...p.modules.map(m=>m.name),...ideas.flatMap(i=>[i.title,i.detail,i.query,i.category])],q);
     }).sort([(a,b)=>age(a)-age(b)||b.stars-a.stars,(a,b)=>b.stars-a.stars,
-      (a,b)=>age(b)-age(a),(a,b)=>short(a).localeCompare(short(b))][sort]);
+      (a,b)=>age(b)-age(a),(a,b)=>short(a).localeCompare(short(b)),
+      (a,b)=>b.relevance-a.relevance||age(a)-age(b)][sort]);
     count=drawn.length;
     if(count) html=board ? kanban(drawn,"project") : timeline ? chart() : table();
     if(selected && active(selected)) html=`<div class="empty spin">${icon("sync")} 正在 GitHub 匹配相关项目…</div>`+html;
@@ -250,6 +374,8 @@ function results() {
   const scrollLeft=$("results").querySelector(".board")?.scrollLeft||0;
   if(!html && section==="runs") {
     html='<div class="empty">还没有采集记录。</div>';
+  } else if(!html && section==="deployments") {
+    html='<div class="empty">还没有部署比较批次。请先在项目看板选择相似项目。</div>';
   } else if(!html && !db.ideas.length && !db.projects.length) {
     html='<div class="empty firstUse">录入一条灵感，自动查找相关公开项目并跟踪进展。<button class="primary" data-add>录入第一条灵感</button></div>';
   } else if(!html && section==="projects" && !db.projects.length && !selected) {
@@ -259,6 +385,124 @@ function results() {
   if(board && !count && html) html+=kanban([],section==="projects"?"project":"idea");
   $("results").innerHTML=html||'<div class="empty">没有符合当前条件的记录。<button data-reset>清除筛选</button></div>';
   if(scrollLeft && $("results").querySelector(".board")) $("results").querySelector(".board").scrollLeft=scrollLeft;
+}
+function planNote(batch) {
+  const p=batch.plan;
+  const messages=[p.engine_error];
+  if(p.pressure==="critical") messages.push("swarm-it 检测到资源紧张，请释放内存或磁盘空间后重新预览");
+  else if(p.deferred) messages.push(p.deferred+" 个任务暂缓，执行时按可用资源重新排程");
+  return messages.filter(Boolean).map(m=>`<p class="warning">${esc(m)}</p>`).join("");
+}
+function deployTable(batch,preview=false) {
+  const labels={passed:"通过",failed:"失败",running:"验证中",skipped:"跳过",cancelled:"已取消"};
+  return `<div class="deployScroll"><table class="deployTable">
+    <thead><tr><th>仓库与提交</th><th>验证环境</th><th>${preview?"预排批次":"结果"}</th><th>耗时</th><th>${preview?"检查方式":"验证记录"}</th></tr></thead>
+    <tbody>${batch.items.map((item,index)=>{
+      const task=batch.plan.execution_plan.find(t=>t.id==="deploy-"+(index+1));
+      const timing=item.started && item.finished ? ((Date.parse(item.finished)-Date.parse(item.started))/1000).toFixed(1)+" s" : "—";
+      const status=preview?(task?`第 ${task.wave+1} 组 · ${task.subwave+1}`:"暂缓"):labels[item.status]||item.status;
+      const kind=item.profile==="Static"?"静态首页":item.profile==="Go"?"Go 测试":"首页或离线测试";
+      return `<tr><td>${link("https://github.com/"+item.full_name+"/commit/"+item.sha,item.full_name)}
+        <code title="${esc(item.sha)}">${esc(item.sha.slice(0,12))}</code></td>
+        <td>${esc(batch.plan.images?.[item.profile]||item.profile)}</td>
+        <td class="${item.status==="passed"?"deployPass":item.status==="failed"?"warning":""}">${esc(status)}</td>
+        <td>${timing}</td><td>${esc(preview?kind:item.detail||"等待执行")}</td></tr>`;
+    }).join("")}</tbody></table></div>`;
+}
+function deploymentResults() {
+  return db.deployments.map(batch=>{
+    const busy=["运行中","排队中"].includes(batch.status);
+    const waiting=batch.status==="待批准";
+    const finished=batch.items.filter(i=>i.finished).length;
+    return `<article class="deployBatch">
+      <div class="deployHead"><div><h3>批次 #${batch.id} · ${esc(batch.status)}</h3>
+      <p>${esc(batch.created.slice(0,16).replace("T"," "))} · ${esc(batch.summary||(waiting?"仅预览，尚未下载代码":`已处理 ${finished}/${batch.items.length} 个项目`))}</p></div>
+      ${busy?`<button data-stop-batch="${batch.id}">停止后续部署</button>`:`<button data-repeat="${batch.id}">${waiting?"复核计划":"重新比较"}</button>`}</div>
+      ${waiting?planNote(batch):""}${deployTable(batch,waiting)}
+      ${batch.error?`<p class="warning">${esc(batch.error)}</p>`:""}</article>`;
+  }).join("");
+}
+let deployBatchId=null,previewVersion=0;
+function clearPreview() {
+  previewVersion++;
+  deployBatchId=null;
+  $("deployConfirm").value="";
+  $("deployConfirmation").hidden=true;
+  $("approveDeploy").disabled=true;
+  $("deployPlan").replaceChildren();
+  $("deployError").textContent="";
+  $("makeDeployPlan").disabled=!$("deployProjects").querySelector("input:checked");
+}
+function openDeployDialog(ideaId=null,previous=null) {
+  if(!db)return;
+  if($("drawer").open)$("drawer").close();
+  const names=previous?.items.map(i=>i.full_name);
+  const candidates=names?db.projects.filter(p=>names.includes(p.full_name)):
+    ideaId?related(ideaId):section==="projects"?drawn:db.projects;
+  $("deployTitle").textContent=ideaId?"比较 · "+idea(ideaId).title:"批量部署比较";
+  $("deployProjects").innerHTML=candidates.map(p=>{
+    const eligible=!p.archived && p.events.some(e=>e.kind==="commit" && /\/commit\/[a-f0-9]{40}$/.test(e.url));
+    const hint=p.archived?"已归档":!eligible?"缺少固定提交，请先更新项目":p.language||"静态页面检查";
+    return `<label class="deployChoice"><input type="checkbox" value="${esc(p.full_name)}" ${!eligible?"disabled":names||ideaId?"checked":""}>
+    <span><b>${esc(p.full_name)}</b><small>${esc(hint)} · ${esc(p.description||"暂无简介")}</small></span></label>`;
+  }).join("")||'<p class="hint">没有符合条件的项目，请先在灵感库检索关联项目。</p>';
+  clearPreview();
+  $("deployDialog").showModal();
+  if(previous?.status==="待批准" && !previous.plan.engine_error && previous.plan.execution_plan.length) showPreview(previous);
+}
+function showPreview(batch) {
+  $("deployPlan").innerHTML=`<div class="planCard"><b>swarm-it · #${batch.id} · ${batch.items.length} 个项目</b>
+    ${planNote(batch)}${deployTable(batch,true)}</div>`;
+  if(batch.plan.engine_error || !batch.plan.execution_plan.length) {
+    $("deployError").textContent="当前仅可预览，环境就绪后请重新排程。";
+    return;
+  }
+  deployBatchId=batch.id;
+  $("deployConfirmation").hidden=false;
+}
+$("deploy").onclick=()=>openDeployDialog(section==="projects"?selected:null);
+$("deployProjects").onchange=clearPreview;
+$("deployDialog").onclose=clearPreview;
+$("deployForm").onsubmit=e=>e.preventDefault();
+$("makeDeployPlan").onclick=async()=>{
+  const names=[...$("deployProjects").querySelectorAll("input:checked")].map(el=>el.value);
+  clearPreview();
+  if(!names.length || names.length>30){$("deployError").textContent="请选择 1 至 30 个项目";return;}
+  const version=previewVersion;
+  $("makeDeployPlan").disabled=true;
+  $("deployError").textContent="正在检查 Docker 和 swarm-it 资源余量…";
+  try {
+    const result=await api("deploy/plan",{projects:names});
+    if(version!==previewVersion)return;
+    $("deployError").textContent="";
+    showPreview(result);
+    await load(true);
+  } catch(error) {if(version===previewVersion)$("deployError").textContent=error.message;}
+  finally {if(version===previewVersion)$("makeDeployPlan").disabled=false;}
+};
+$("deployConfirm").oninput=e=>{$("approveDeploy").disabled=!deployBatchId||e.target.value!=="批准部署";};
+$("approveDeploy").onclick=async()=>{
+  if(!deployBatchId||$("deployConfirm").value!=="批准部署")return;
+  const id=deployBatchId;
+  $("approveDeploy").disabled=true;
+  $("deployForm").inert=true;
+  try {
+    await api("deploy/approve",{id,confirmation:"批准部署"});
+    $("deployDialog").close();
+    go("deployments");
+    toast("已批准批次 #"+id+"，正在检查执行条件");
+    await load(true);
+  } catch(error) {
+    $("deployError").textContent=error.message;
+    $("approveDeploy").disabled=false;
+  } finally {$("deployForm").inert=false;}
+};
+async function stopBatch(id){
+  try {
+    await api("deploy/cancel",{id});
+    toast("已请求停止，正在运行的容器将完成本轮检查");
+    await load(true);
+  } catch(error){toast(error.message);}
 }
 // Activity columns are calculated from evidence. Follow-up stages are user decisions.
 const activityColumns=["今日更新","1–6 天前","7–29 天前","更早或已归档"];
@@ -285,6 +529,7 @@ function repoCard(p,idx) {
     <span class="cardName"><b class="ell">${esc(name)}</b><small class="ell">${esc(owner)}</small></span>
     <span class="starCount">${icon("star",13)} ${stars(p.stars)}</span></button>
     <div class="cardMeta">${tag(category)}${p.archived?tag("已归档"):""}<time>${esc(latest?.at||"暂无活动")}</time></div>
+    <button class="plain matchLink" data-project="${idx}" aria-label="查看模块关联依据">${moduleBadge(p.modules[0],Math.max(0,p.modules.length-1))}${icon("right",13)}</button>
     ${latest?`<a class="update" draggable="false" href="${esc(safeUrl(latest.url))}" target="_blank" rel="noopener noreferrer" title="${esc(latest.text)}">
       ${icon(latest.kind==="release"?"tag":"branch",13)} ${esc(latest.text)}</a>`:'<p class="update">暂无公开进展</p>'}
     <div class="cardFoot"><button class="plain" data-project="${idx}">${icon("bulb",14)}${p.ideas.length} 条灵感</button>${stageMenu(p)}</div>`;
@@ -380,7 +625,7 @@ function identity(p,idx) {
   const owner=esc(p.full_name.split("/")[0]);
   return `<button class="plain identity" data-project="${idx}" title="${esc(p.full_name)}">
     <span class="avatar">${esc(short(p)[0].toUpperCase())}<img loading="lazy" alt="" src="https://avatars.githubusercontent.com/${owner}?s=72"></span>
-    <span class="copy"><b>${esc(short(p))}</b><span class="subline"><i class="dot"></i>${esc(p.group)} ${icon("star",12)}${stars(p.stars)}</span></span>
+    <span class="copy"><b>${esc(short(p))}</b><span class="subline"><i class="dot"></i>${esc(p.group)} ${icon("star",12)}${stars(p.stars)}</span>${moduleBadge(p.modules[0])}</span>
   </button>`;
 }
 function table(){
@@ -454,6 +699,7 @@ function projectDetail(p) {
   drawer("项目详情",`<div style="--color:${colorFor(p.group)}">${statusTag(p)}
     <h3>${esc(p.full_name)}</h3><p>${esc(p.description)}</p>
     <div class="links">${link(p.url,"GitHub 仓库")}<span>${icon("star",13)} ${stars(p.stars)}</span>${esc(p.language)}</div>
+    ${moduleDetails(p)}
     <h4>关联灵感 · ${p.ideas.length}</h4>
     ${p.ideas.map(id=>idea(id)).filter(Boolean).map(i=>`<button class="rowlink plain" data-idea="${i.id}">${esc(i.title)}${icon("right")}</button>`).join("")}
     <h4>进展记录 · ${p.events.length}</h4>
@@ -469,7 +715,7 @@ function ideaDetail(i){
     <p class="hint">重新检索会保存关键词，已关联的项目将保留。</p>
     <p class="warning" id="queryError">${esc(i.error)}</p>
     <div class="links"><button data-rescan="${i.id}" ${active(i.id)?"disabled":""}>${icon("sync")}重新检索</button>
-    <button data-related="${i.id}">${icon("board")}查看关联项目</button></div>
+    <button data-related="${i.id}">${icon("board")}查看关联项目</button>${projects.length?`<button data-compare="${i.id}">部署比较</button>`:""}</div>
     <h4>关联项目 · ${projects.length}</h4>
     ${projects.map(p=>`<button data-name="${esc(p.full_name)}" class="rowlink plain">${esc(p.full_name)}${icon("right")}</button>`).join("")||"尚无匹配记录"}`);
 }
@@ -615,10 +861,14 @@ document.addEventListener("click",e=>{
     if(board) board.scrollLeft=0;
   }
   if(d.metric)go(d.metric==="ideas"?"ideas":"projects",null,["active","releases"].includes(d.metric)?d.metric:"");
+  if("configure" in d){$("drawer").close();$("modules").click();}
   if(d.project)projectDetail(drawn[Number(d.project)]);
   if(d.name)projectDetail(db.projects.find(p=>p.full_name===d.name));
   if(d.idea)ideaDetail(idea(Number(d.idea)));
   if(d.related)go("projects",Number(d.related));
+  if(d.compare)openDeployDialog(Number(d.compare));
+  if(d.repeat)openDeployDialog(null,db.deployments.find(b=>b.id===Number(d.repeat)));
+  if(d.stopBatch)stopBatch(Number(d.stopBatch));
   if(d.rescan)sync(Number(d.rescan));
   if("add" in d)$("add").click();
   if(d.node)window.open(safeUrl(pointOf(btn).url),"_blank","noopener,noreferrer");
@@ -634,6 +884,6 @@ document.querySelectorAll('a[href^="#"]').forEach(a=>a.addEventListener("click",
 let resizeTimer;
 window.onresize=()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(results,100);};
 load();
-setInterval(()=>{if(!document.hidden && !drag && (!db || db.runs.some(r=>!r.finished) || pending))load();},1500);
+setInterval(()=>{if(!document.hidden && !drag && (!db || db.runs.some(r=>!r.finished) || db.deployments?.some(b=>["排队中","运行中"].includes(b.status)) || pending))load();},1500);
 setInterval(()=>{if(!document.hidden&&!drag)load();},30000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)load();});

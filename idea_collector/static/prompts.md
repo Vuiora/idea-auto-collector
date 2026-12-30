@@ -20,17 +20,23 @@ Use GET /api/state to find the exact category values and check for duplicates. S
 ## Deploy in this project
 
 ```text
-Deploy https://github.com/Vuiora/idea-auto-collector in my current project. Inspect the workspace first. Reuse an existing installation and its database if present. Otherwise use a separate local folder and keep collector data out of version control. Preserve my project files and Git remote.
-
-Check for Python 3.10 or later. Start the collector on 127.0.0.1 using port 8766 or an available alternative. Verify the dashboard and GET /api/state. Tell me the URL, database path and exact restart command.
-
-Then ask whether I want to capture an idea, review the board or set up daily research. For my choice, follow the corresponding English prompt in idea_collector/static/prompts.md. Wait for my answer before collecting or scheduling anything.
+Deploy https://github.com/Vuiora/idea-auto-collector for my current project.
+Inspect this project and its sibling <project-name>.idea-collector. Reuse its collector and database. If several databases fit, ask me to choose before starting. Preserve existing files, Git remotes and data.
+If the collector is missing, clone it into that sibling folder. If an older checkout lacks --ensure, use a separate current checkout with the original database. Never overwrite a folder or stop another app.
+From the collector checkout, use Python 3.10 or newer to run
+python -X utf8 -m idea_collector --ensure --port 8766
+For an existing database, append --db with its quoted absolute path. Use the returned port even if it differs from 8766.
+Check the database path and dashboard URL. Match the PID and instance to /api/health and verify /api/state and /prompts.md. If a check fails, report the failure. Otherwise give me the URL, database, PID, working directory and exact restart command.
+Ask whether I want to capture an idea, review the board or schedule research. Wait for my answer before collecting or scheduling.
 ```
 
 ## Open the dashboard
 
 ```text
-Find the Idea Auto Collector installation for this project. Check the existing local service and database before starting anything. If several collections are plausible, ask which one I want. Reuse the correct service or start it on an available loopback port with the same database. Verify GET /api/state, open the board and report its URL, idea count and project count.
+Open this project's Idea Auto Collector. Look in the project and its sibling <project-name>.idea-collector. If the database is missing or ambiguous, ask before proceeding. Never create a replacement database or stop another app.
+From its checkout, use Python 3.10 or newer to run
+python -X utf8 -m idea_collector --ensure --port 8766
+Append --db with the existing database's quoted absolute path. Check the returned path, match the PID and instance to /api/health and verify /api/state and /prompts.md. On failure, report the error. On success, open the returned URL and report it with the idea and project counts.
 ```
 
 ## Research a topic

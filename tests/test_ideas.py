@@ -216,6 +216,23 @@ class RadarTests(unittest.TestCase):
         self.assertIsNone(self.store.state()["ideas"][0]["error"])
         self.assertEqual(self.store.state()["projects"][0]["ideas"], [job[1]])
 
+    def test_deployment_plan_is_pinned_and_requires_explicit_approval(self):
+        idea_id = self.submit("流程复核")
+        sha = "a" * 40
+        pinned = project()
+        pinned["activity_url"] = pinned["url"] + "/commit/" + sha
+        pinned["activity"] = "Add isolated verification"
+        self.store.save_search(idea_id, [pinned])
+        plan = {"execution_plan": [{"id": "deploy-1", "wave": 0, "subwave": 0}]}
+        batch = self.store.deployment_plan([pinned["full_name"]], plan)
+        self.assertEqual(batch["status"], "待批准")
+        self.assertEqual(batch["items"][0]["sha"], sha)
+        self.assertEqual(batch["items"][0]["status"], "待部署")
+        with self.assertRaisesRegex(ValueError, "批准部署"):
+            self.store.approve_deployment(batch["id"], "开始")
+        approved = self.store.approve_deployment(batch["id"], "批准部署")
+        self.assertEqual(approved["status"], "排队中")
+
     def test_model_failure_does_not_stop_project_updates(self):
         self.submit("异常复盘")
         self.discover.side_effect = RuntimeError("模型连接失败")
