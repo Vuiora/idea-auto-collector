@@ -30,7 +30,10 @@
   <section id="hero">
     <div class="heroMark" aria-hidden="true"><span></span><span></span><span></span></div>
     <div class="eyebrow"><b></b> IDEA AUTO COLLECTOR &nbsp;/&nbsp; PROJECT RADAR</div>
-    <h1>项目看板</h1>
+    <div class="heroTitle">
+      <h1>项目看板</h1>
+      <button id="prompts" lang="en" aria-haspopup="dialog" aria-controls="promptDialog"><i data-i="spark"></i>GPT prompts</button>
+    </div>
     <div id="meta">正在读取本地记录…</div>
     <div id="metrics"></div>
   </section>
@@ -81,6 +84,17 @@
   <div id="problem" role="alert" hidden></div>
   <footer>灵感收集器 &nbsp; / &nbsp; 本机数据<span>项目索引来自公开项目源</span></footer>
 </main>
+<dialog id="promptDialog" lang="en" aria-labelledby="promptHeading">
+  <div class="dialog-head"><h2 id="promptHeading">GPT prompts</h2><button class="plain" data-close aria-label="Close"><i data-i="x"></i></button></div>
+  <p>Copy a prompt into a coding assistant that can access this project. It will ask for missing details in English.</p>
+  <label for="promptChoice">What would you like to do?</label>
+  <select id="promptChoice" disabled></select>
+  <textarea id="promptText" aria-label="Selected prompt" readonly spellcheck="false"></textarea>
+  <div class="actions">
+    <span id="promptStatus" role="status"></span>
+    <button id="copyPrompt" class="primary" disabled>Copy prompt</button>
+  </div>
+</dialog>
 <dialog id="editor">
   <form id="form">
     <div class="dialog-head"><h2>录入灵感</h2><button type="button" class="plain" data-close aria-label="关闭"><i data-i="x"></i></button></div>

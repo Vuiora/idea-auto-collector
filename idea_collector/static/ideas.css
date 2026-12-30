@@ -63,6 +63,17 @@ nav a.active:after{content:"";position:absolute;inset:auto 0 -22px;height:2px;ba
 .eyebrow{font:600 11px var(--mono);letter-spacing:.18em;color:var(--accent)}
 .eyebrow b{width:23px;height:2px;background:var(--accent)}
 h1{font-size:clamp(26px,2.35vw,36px);letter-spacing:.015em;margin:7px 0 6px;line-height:1.4}
+.heroTitle{display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px}
+#prompts{min-height:30px;padding:0 10px;font-size:13px;border-color:#405066}
+#prompts svg{color:var(--accent)}
+#promptDialog{width:min(620px,94vw)}
+#promptDialog .dialog-head{margin-bottom:10px}
+#promptDialog p,#promptStatus{color:var(--mid);font-size:13px}
+#promptDialog label{display:block;font-weight:600;margin:18px 0 6px}
+#promptChoice,#promptText{width:100%;color:var(--fg)}
+#promptText{display:block;line-height:1.6;height:clamp(155px,40dvh,395px);margin-top:12px;background:var(--bg)}
+#promptDialog .actions{margin-top:14px}
+#promptStatus{margin-right:auto}
 #meta{font-size:12px;color:var(--sub);gap:10px}
 #meta svg{margin-right:-4px}
 #metrics{gap:0;margin-top:20px}

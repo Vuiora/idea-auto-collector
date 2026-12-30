@@ -1,6 +1,7 @@
 """Exercise the local radar with a temporary database and no external requests."""
 
 import json
+import re
 import sqlite3
 import tempfile
 import unittest
@@ -302,9 +303,31 @@ class RadarTests(unittest.TestCase):
                 response = conn.getresponse()
                 data = response.read()
                 self.assertEqual(response.status, status, data)
+                if response.headers.get_content_type() == "text/plain":
+                    return data.decode("utf-8")
                 return json.loads(data)
 
         return request, f"http://127.0.0.1:{server.server_port}"
+
+    def test_english_prompt_library_is_static_and_separate_from_saved_ideas(self):
+        self.submit("Private backlog entry")
+        before = self.store.state()
+        request, origin = self.http_client()
+        request("/prompts.md", status=403, Origin="https://example.org")
+        guide = request("/prompts.md", Origin=origin)
+        self.assertNotIn("Private backlog entry", guide)
+        # Every heading must have a complete copyable block, including on Windows.
+        guide = guide.replace("\r\n", "\n")
+        blocks = re.findall(r"^## (.+)\n\n```text\n([\s\S]*?)\n```$", guide, re.M)
+        self.assertEqual(len(blocks), guide.count("\n## "))
+        prompts = dict(blocks)
+        self.assertEqual(len(prompts), len(blocks))
+        self.assertIn("POST /api/ideas", prompts["Capture an idea"])
+        self.assertIn(
+            "https://github.com/Vuiora/idea-auto-collector",
+            prompts["Deploy in this project"],
+        )
+        self.assertEqual(self.store.state(), before)
 
     def test_http_moves_cards_without_triggering_collection(self):
         idea_id = self.submit("反馈汇总")

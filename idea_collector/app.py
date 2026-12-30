@@ -25,6 +25,7 @@ class DashboardServer(ThreadingHTTPServer):
 
 ASSETS = {
     "/": ("ideas.html", "text/html"),
+    "/prompts.md": ("prompts.md", "text/plain"),
     "/ideas.css": ("ideas.css", "text/css"),
     "/ideas.js": ("ideas.js", "text/javascript"),
     "/radar.svg": ("radar.svg", "image/svg+xml"),

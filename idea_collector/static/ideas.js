@@ -485,6 +485,43 @@ async function sync(id=null) {
     else toast(e.message);
   }
 }
+// Read the same fenced text blocks that readers can copy on GitHub.
+const promptChoice=$("promptChoice"), promptText=$("promptText");
+const promptStatus=$("promptStatus"), copyPrompt=$("copyPrompt");
+promptChoice.onchange=()=>{
+  promptText.value=promptChoice.value;
+  promptText.scrollTop=0;
+  promptStatus.textContent="";
+};
+$("prompts").onclick=async()=>{
+  $("promptDialog").showModal();
+  promptStatus.textContent="";
+  if(promptChoice.options.length) return;
+  promptStatus.textContent="Loading prompts…";
+  try {
+    const response=await fetch("/prompts.md");
+    if(!response.ok) throw Error();
+    const guide=(await response.text()).replace(/\r\n/g,"\n");
+    const blocks=guide.matchAll(/^## (.+)\n\n```text\n([\s\S]*?)\n```$/gm);
+    const choices=Array.from(blocks,([,title,body])=>new Option(title,body));
+    if(!choices.length) throw Error();
+    promptChoice.replaceChildren(...choices);
+    promptChoice.disabled=copyPrompt.disabled=false;
+    promptChoice.onchange();
+  } catch {
+    promptStatus.textContent="Unable to load prompts. Restart the local collector and try again.";
+  }
+};
+copyPrompt.onclick=async()=>{
+  try {
+    await navigator.clipboard.writeText(promptText.value);
+    promptStatus.textContent="Copied. Paste it into your project chat.";
+  } catch {
+    promptText.focus();
+    promptText.select();
+    promptStatus.textContent="Text selected. Press Ctrl+C or ⌘C to copy.";
+  }
+};
 $("add").onclick=()=>{
   $("formError").textContent="";
   $("editor").showModal();

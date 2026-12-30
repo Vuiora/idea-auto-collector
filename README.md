@@ -1,16 +1,47 @@
 # Idea Auto Collector
 
-Idea Auto Collector is a small local web application for turning daily public project updates into an actionable idea backlog.
+Idea Auto Collector tracks ideas alongside the public GitHub projects that can help you evaluate them. Describe a problem in your own words, find related repositories, and follow their commits and releases on a local Kanban board.
 
-It has three connected steps.
+## Get started with GPT
 
-1. Enter an idea in the form, or import up to three ideas from a daily research report.
-2. Search public GitHub repositories using the idea's query and save recent commits and releases as evidence.
-3. Review ideas and projects in a Kanban board, a project timeline, or a table. Follow-up stages are saved in the local SQLite database.
+Open the project you want to track in a GPT coding assistant with access to your local files and terminal. Paste either prompt as written. The assistant asks questions in chat and uses the collector's local API to carry out your request.
 
-New databases start with an empty Kanban board. Select **录入第一条灵感** to add an idea. The six categories cover product design, technical research, market research, user experience, growth, and other work. Switch to **按跟进阶段** to drag cards between stages.
+### Deploy the collector
 
-## Quick start
+```text
+Deploy https://github.com/Vuiora/idea-auto-collector in this project.
+Reuse any existing collector and database. Keep my project files intact.
+Start the local dashboard, verify /api/state and give me the URL.
+Then ask what I want to do next and follow the matching workflow in
+idea_collector/static/prompts.md.
+```
+
+### Add an idea and search GitHub
+
+```text
+Add an idea to this project's Idea Auto Collector and automatically
+search for related public GitHub repositories. Guide me in English.
+
+Idea description — Ask me to describe my idea first. Wait for my answer.
+Idea title — Automatically summarize my description in a short title.
+Research area — Ask me which area fits. If I'm unsure, infer it from my description.
+Search keywords — Ask me which keywords to use. If I'm unsure, derive two
+or three public English search terms from my description.
+
+Keep any answers I've already given. Check for duplicates, save the idea
+once and wait for matching to finish. Show me the saved fields, repository
+links and latest activity. Report any errors.
+```
+
+For example, you might say “I want to group similar support tickets so we can spot recurring bugs. I'm not sure about the category or keywords.” The assistant could title it **Group support tickets by recurring bug**, choose **Technical research**, and search GitHub for `support ticket clustering`.
+
+### Manage the collection after setup
+
+Choose **GPT prompts** on the dashboard or open the [English prompt library](idea_collector/static/prompts.md). Copy a prompt to research a topic, set up daily collection, refresh projects, refine a search, move a card, review the board or retry a failed search. Copying a prompt only copies the instructions. You decide when to send them to your assistant.
+
+The assistant handles the conversation. The collector saves ideas, matches public repositories and tracks activity. Manual entry and GitHub matching work without a model API key.
+
+## Manual setup
 
 Requires Python 3.10 or newer. The runtime has no third-party dependencies.
 
@@ -21,6 +52,8 @@ python -m idea_collector --open
 ```
 
 Open [http://127.0.0.1:8766/](http://127.0.0.1:8766/) if the browser does not open automatically. The service listens on loopback only.
+
+New databases start with an empty Kanban board. Select **录入第一条灵感** to add an idea. The six categories cover product design, technical research, market research, user experience, growth, and other work. Switch to **按跟进阶段** to drag cards between stages. The timeline and table show public activity for the same projects.
 
 The default database in a source checkout is `data/ideas.sqlite3`. Upgrading preserves existing records. To keep a separate collection, pass the same `--db` path to the dashboard and each scheduled command. On Windows, `start.cmd` opens the default dashboard and reuses it if it is already running.
 
@@ -64,11 +97,16 @@ The local server serves the dashboard and JSON endpoints.
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | `/api/state` | Read ideas, projects, evidence, stages, and runs |
+| GET | `/prompts.md` | Read the English prompt library as plain text |
 | POST | `/api/ideas` | Add one manual idea and start GitHub matching |
 | POST | `/api/sync` | Refresh projects, or send `{ "id": 1, "query": "workflow automation" }` to re-search one idea |
 | POST | `/api/stage` | Save a stage, e.g. `{ "kind": "idea", "id": 1, "stage": "调研中" }`. Project cards use `"kind": "project"` and an `owner/repo` ID. |
 
 Requests are accepted only from the same loopback origin. The dashboard escapes API text before rendering it and opens external evidence in a separate tab.
+
+For manual entry, send a JSON object with `title` (up to 60 characters), `detail` (500), `category` and `query` (100). Use the exact category value returned by `GET /api/state`. The dashboard uses Chinese category and stage labels. Assistants can present the options in English and send the original values to the API.
+
+A successful `POST /api/ideas` returns HTTP 202 with `idea` and `run` IDs. Find the matching run in `/api/state`, wait for `finished` and check `error`. A project's `ideas` array contains the IDs it matches. If GitHub fails after saving, retry with `/api/sync` and the existing idea ID.
 
 ## Project layout
 
