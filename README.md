@@ -31,6 +31,7 @@ or three public English search terms from my description.
 Keep any answers I've already given. Check for duplicates, save the idea
 once and wait for matching to finish. Show me the saved fields, repository
 links and latest activity. Report any errors.
+What would you like to build, improve, or investigate? I have said that you should finish it yourself.
 ```
 
 For example, you might say “I want to group similar support tickets so we can spot recurring bugs. I'm not sure about the category or keywords.” The assistant could title it **Group support tickets by recurring bug**, choose **Technical research**, and search GitHub for `support ticket clustering`.
