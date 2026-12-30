@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "idea-auto-collector"
+version = "0.1.0"
+description = "A local Kanban dashboard that collects evidence-backed project ideas"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "Apache-2.0"}
+authors = [{name = "Idea Auto Collector contributors"}]
+dependencies = []
+
+[project.scripts]
+idea-auto-collector = "idea_collector.app:main"
+
+[tool.setuptools]
+include-package-data = true
+
+[tool.setuptools.packages.find]
+include = ["idea_collector*"]
+
+[tool.setuptools.package-data]
+idea_collector = ["examples.json", "static/*"]
+
+[tool.ruff]
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "B023"]
+

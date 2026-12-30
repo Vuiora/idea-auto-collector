@@ -1,0 +1,103 @@
+<!-- adapted from Tianshu for Idea Auto Collector -->
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>项目看板 · 灵感收集器</title>
+<link rel="stylesheet" href="/ideas.css">
+<link rel="icon" href="/quad.svg">
+<script defer src="/ideas.js"></script>
+</head>
+<body>
+<header><div class="frame top">
+  <a class="brand" href="#projects" aria-label="Idea Auto Collector 灵感收集器">
+    <svg viewBox="0 0 40 40" width="36" height="36" fill="currentColor" aria-hidden="true">
+      <path d="M20 1 38 11v7L20 8 2 18v-7Zm0 11 6 3.5V35L20 39l-6-4V15.5Z"/>
+      <path d="M2 22 10 17.7v14L2 27.5Zm36 0-8-4.3v14l8-4.2Z" opacity=".76"/>
+    </svg>
+    Idea Auto Collector<span>灵感收集器</span>
+  </a>
+  <nav>
+    <a href="#projects"><i data-i="panels"></i>项目全景</a>
+    <a href="#ideas"><i data-i="bulb"></i>灵感库</a>
+    <a href="#runs"><i data-i="history"></i>采集记录</a>
+  </nav>
+  <a id="schedule" href="#runs"></a>
+  <button id="add" class="primary"><i data-i="plus"></i>录入灵感</button>
+</div></header>
+<main class="frame">
+  <section id="hero">
+    <img class="drone" src="/quad.svg" alt="">
+    <div class="eyebrow"><b></b> IDEA AUTO COLLECTOR &nbsp;/&nbsp; 灵感收集器</div>
+    <h1>项目看板</h1>
+    <div id="meta">正在读取本地记录…</div>
+    <div id="metrics"></div>
+  </section>
+  <section id="ticker" hidden aria-label="每日灵感"></section>
+  <section id="workspace" hidden>
+    <div id="toolbar">
+      <div class="heading">
+        <h2 id="heading"></h2><span id="count"></span>
+        <div id="view" class="switch" role="group" aria-label="切换视图">
+          <button data-view="board"><i data-i="board"></i>看板</button>
+          <button data-view="timeline"><i data-i="gantt"></i>时间轴</button>
+          <button data-view="table"><i data-i="list"></i>表格</button>
+        </div>
+        <button id="sync"><i data-i="sync"></i>更新项目</button>
+      </div>
+      <div id="filters">
+        <label class="search"><i data-i="search"></i>
+          <input type="search" id="keyword" placeholder="搜索项目、灵感或关键词" maxlength="100" aria-label="搜索">
+          <kbd>Ctrl K</kbd>
+        </label>
+        <select id="direction" aria-label="研究方向"></select>
+        <select id="status" aria-label="活跃度或来源"></select>
+        <select id="order" aria-label="排序"></select>
+        <div id="grouping" class="switch" role="group" aria-label="看板分列">
+          <button data-group="auto">按更新时间</button>
+          <button data-group="stage">按跟进阶段</button>
+        </div>
+        <div class="range">
+          <button id="prev" aria-label="上一个时间段"><i data-i="left"></i></button>
+          <select id="scale" aria-label="时间跨度">
+            <option value="3">3 个月</option><option value="6">6 个月</option>
+            <option value="12" selected>12 个月</option><option value="24">24 个月</option>
+          </select>
+          <button id="next" aria-label="下一个时间段"><i data-i="right"></i></button>
+          <button id="today"><i data-i="target"></i>今天</button>
+        </div>
+      </div>
+      <div id="selection" hidden></div>
+      <div id="boardHint" hidden>拖动卡片或使用卡片上的阶段菜单，修改本地跟进进度。</div>
+    </div>
+    <div id="results"></div>
+    <div class="legend">
+      <span><b class="point"></b>代码提交</span><span><b class="point release"></b>版本发布</span>
+      <span><b class="point push"></b>仓库推送</span><span><b class="period"></b>已记录的活动区间</span>
+      <span><i data-i="move"></i>拖动时间轴 · 点击节点查看来源</span>
+    </div>
+  </section>
+  <div id="problem" role="alert" hidden></div>
+  <footer>灵感收集器 &nbsp; / &nbsp; 本机数据库<span>项目索引来自 GitHub 公开仓库</span></footer>
+</main>
+<dialog id="editor">
+  <form id="form">
+    <div class="dialog-head"><h2>录入灵感</h2><button type="button" class="plain" data-close aria-label="关闭"><i data-i="x"></i></button></div>
+    <label>灵感名称 <em>*</em><input name="title" placeholder="例如，多机协同搬运时如何分配载荷" maxlength="60" required></label>
+    <label>研究方向<select name="category" id="category"></select></label>
+    <label>想法描述 <small>选填</small><textarea name="detail" rows="3" maxlength="500" placeholder="想解决的问题，或打算怎样验证…"></textarea></label>
+    <label>检索关键词 <small>选填</small><input name="query" placeholder="例如 drone swarm payload" maxlength="100"></label>
+    <p>提交后自动匹配公开项目。仅将检索关键词发给 GitHub，留空时使用灵感名称。描述保留在本机。</p>
+    <div id="formError" role="alert"></div>
+    <div class="actions"><button type="button" data-close>取消</button><button class="primary" type="submit"><i data-i="search"></i>保存并检索</button></div>
+  </form>
+</dialog>
+<dialog id="drawer" aria-label="详情">
+  <div class="dialog-head"><h2 id="drawerTitle"></h2><button class="plain" data-close aria-label="关闭"><i data-i="x"></i></button></div>
+  <div id="detail"></div>
+</dialog>
+<div id="toast" role="status" hidden></div>
+<div id="tip" hidden></div>
+</body>
+</html>

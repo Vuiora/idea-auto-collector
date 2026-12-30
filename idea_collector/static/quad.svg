@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 620 240" fill="none">
+<defs>
+  <radialGradient id="fog"><stop stop-color="#54789c" stop-opacity=".24"/><stop offset="1" stop-color="#476587" stop-opacity="0"/></radialGradient>
+  <linearGradient id="plate" x2=".15" y2="1"><stop stop-color="#263a4b"/><stop offset="1" stop-color="#111b28"/></linearGradient>
+  <linearGradient id="rotor"><stop stop-color="#f68b47"/><stop offset="1" stop-color="#ff8734" stop-opacity=".14"/></linearGradient>
+  <pattern id="mesh" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 0 4 4M4 0 0 4" stroke="#829db4" opacity=".3" stroke-width=".45"/></pattern>
+  <g id="motor" stroke="#a4bed2" stroke-width=".8">
+    <path d="M-13 3v14l4 4q9 3 18 0l4-4V3" fill="#111c2a"/>
+    <path d="M-13 7q13 6 26 0M-13 16q13 6 26 0M-11 18q11 6 22 0M-9 9v7m3-6v7m3-7v7m3-7v7m3-7v7m3-7v7m3-8v7"/>
+    <ellipse cy="4" rx="13" ry="4.8" fill="url(#plate)"/>
+    <ellipse cy="3" rx="10" ry="3.4" stroke="#ffa464"/>
+    <path d="M-7 3v-5h14v5q-7 3-14 0" fill="#ff8c37" stroke="#ffaa76"/>
+    <ellipse cy="-2" rx="7" ry="2.7" fill="#2c3645"/>
+    <path d="M-3-3v-3q3-2 6 0v3q-3 2-6 0" fill="#9baec0"/>
+  </g>
+  <g id="prop">
+    <ellipse rx="94" ry="32" stroke="#8ba4c0" stroke-opacity=".46" stroke-width=".7"/>
+    <ellipse rx="90" ry="30" stroke="#93acc2" stroke-opacity=".42" stroke-dasharray="4 5" stroke-width=".75"/>
+    <path d="M-94 0a94 32 0 0 1 40-26M94 0a94 32 0 0 1-35 25" stroke="#fd963e" stroke-width="1.3"/>
+    <path d="M-98 0h8M90 0h8M0-36v8m0 56v8" stroke="#bdd1df" stroke-width=".8"/>
+  </g>
+  <g id="blade">
+    <path d="M-3-3C-20-9-31-15-53-18L-83-14Q-84-10-79-8C-59-5-34-6-15-1L-3 2Z" fill="url(#rotor)" stroke="#ff9a54" stroke-width=".95"/>
+    <path d="M-80-12Q-54-12-17-3M-74-15l5 8" stroke="#ffa463" stroke-width=".8"/>
+  </g>
+  <g id="propeller"><use xlink:href="#blade"/><use xlink:href="#blade" transform="rotate(180)"/></g>
+  <g id="arm" stroke-linejoin="round" stroke-width=".95">
+    <path d="M-12-11H134l10 5v15l-6 3H-12Z" fill="#101c2b" stroke="#9ab1c4"/>
+    <path d="M-10-10h145l8 6H-9Z" fill="#53687a" stroke="#b2c6d5"/>
+    <path d="M-8-2h150v11H-8Z" fill="url(#mesh)" stroke="#758fa4"/>
+    <path d="M-8-8h143M-7 6h150M-7 12h145" stroke="#8ba3b7"/>
+    <path d="M27-11v23m3-23v23m3-23v23m80-23v23m3-23v23m3-23v23" stroke="#df8446"/>
+    <path d="M37-2h68M37 1h61" stroke="#50697e"/>
+  </g>
+  <g id="skid" stroke="#92abc1" stroke-linejoin="round">
+    <path d="M-17 0-24 32l-5 4 3 3 35 2 7-3-2-3-31-3 8-31Z" fill="#142331"/>
+    <path d="M-14 2-21 33l34 4m-42-1 38 3m-23-34 5 1m-7 2 5 1"/>
+  </g>
+</defs>
+<ellipse cx="320" cy="125" rx="300" ry="156" fill="url(#fog)"/>
+<g stroke="#7295b4" stroke-opacity=".36" stroke-width=".65">
+  <circle cx="314" cy="116" r="108" stroke-dasharray="2 5"/>
+  <circle cx="314" cy="116" r="117"/>
+  <circle cx="314" cy="116" r="149" stroke-dasharray="5 6"/>
+  <path d="M40 116h523M314 0v240M98 228 528 8M68 34l504 168" stroke-dasharray="12 3 2 3"/>
+  <path d="M124 54h421m-194 137H89m359-11h115V56m-6 0h12m-12 124h12"/>
+  <path d="M110 51v7m-4-4h8m412 133v12m-6-6h12M300 5l12 13m-25-8 12 12m-26-7 13 13" stroke="#ff9a55"/>
+</g>
+<g stroke="#abc1d3" stroke-linejoin="round" stroke-width=".9">
+  <use xlink:href="#arm" transform="translate(310 120) rotate(-163) scale(1.05 -1)"/>
+  <use xlink:href="#arm" transform="translate(312 122) rotate(-21) scale(1.17 1)"/>
+  <use xlink:href="#skid" transform="translate(352 117) scale(-1 .97)"/>
+  <path d="m277 91 6-16 61-4 17 8-2 13-24 12Z" fill="#1c2938"/>
+  <path d="m296 74 12-8 32 1 7 6m-42-5 21 1 8 4m14 1 10-26m-3 9 6-18m-71 38-7-31m2 8-4-16" stroke-width="1.65"/>
+  <path d="m273 92 30-14 56-2 36 14-4 27-54 21-79-4Z" fill="url(#plate)"/>
+  <path d="M279 93l29-12 59-1 21 9-50 21-65 3Z" fill="url(#mesh)"/>
+  <path d="m392 91-2 19-46 18m47-33-44 17m36-14-2 12-26 10v-11m4-2v11m4-12v10m4-11v9m4-11v9m4-11v8m4-10v9"/>
+  <use xlink:href="#arm" transform="translate(306 119) rotate(158) scale(1.18 -1)"/>
+  <use xlink:href="#arm" transform="translate(314 121) rotate(16) scale(1.12 1)"/>
+  <use xlink:href="#skid" transform="translate(278 136) rotate(5)"/>
+  <use xlink:href="#skid" transform="translate(338 138) scale(-1 1) rotate(6)"/>
+  <path d="m239 110 43-25 53-4 33 12-1 10-32 34-35 13-42-8-19-14Z" fill="url(#plate)"/>
+  <path d="m239 110 62 9 67-26m-67 26-1 31m-56-37 1 13 15 12 34 6m10-22 31-12 20-6-22 27-28 12Z"/>
+  <path d="m245 108 42-19 40-5 26 8-57 22Z" fill="#253849"/>
+  <path d="m254 107 32-14 40-5 16 5-48 17Z" fill="#101b28"/>
+  <path d="m290 95 28-4 11 2-34 12-26 1Z" fill="url(#mesh)"/>
+  <path d="m311 125 18-7m-18 11 15-6m-15 11 12-6m20-23 12-4-10 11-12 7Z" stroke="#f3914c" stroke-width="1.8"/>
+  <path d="m248 114 43 7v19l-33-6-10-10Z" fill="#0f1925"/>
+  <path d="m252 119 30 5m-25-1 24 4m-20 0 19 3" stroke="#fd9047"/>
+  <path d="m264 138-2 16 15 12 18-1 7-16-17-11Z" fill="#101c2a"/>
+  <ellipse cx="278" cy="152" rx="13" ry="14" fill="#2b3d4d"/>
+  <ellipse cx="275" cy="153" rx="11" ry="12" fill="#142334"/>
+  <ellipse cx="274" cy="153" rx="8.5" ry="9.5" stroke="#ffa364"/>
+  <circle cx="273" cy="153" r="5.7" fill="#0a1016"/>
+  <circle cx="271.5" cy="151" r="1.8" fill="#bcdaef"/>
+</g>
+<g transform="translate(166 58)"><use xlink:href="#prop"/><use xlink:href="#propeller" transform="scale(-1 1)"/><use xlink:href="#motor"/></g>
+<g transform="translate(469 43)"><use xlink:href="#prop"/><use xlink:href="#propeller" transform="rotate(-2)"/><use xlink:href="#motor"/></g>
+<g transform="translate(471 145)"><use xlink:href="#prop"/><use xlink:href="#propeller" transform="scale(1 -1) rotate(4)"/><use xlink:href="#motor"/></g>
+<g transform="translate(149 166)"><use xlink:href="#prop"/><use xlink:href="#propeller" transform="rotate(5)"/><use xlink:href="#motor"/></g>
+<g font-family="Consolas, monospace" font-size="8.5" letter-spacing="1.3" fill="#91a6b9">
+  <path d="M278 152l-35 57h-76m324-73 34-40h50M166 59l-48-40H68" stroke="#7695af" stroke-width=".7" fill="none"/>
+  <text x="150" y="220">CAM / 01</text><text x="541" y="91">M / 03</text>
+  <text x="65" y="14">M / 01</text>
+  <circle cx="278" cy="152" r="1.4" fill="#ff9a51"/>
+  <path d="M413 210h124m-124-3v6m31-6v6m31-6v6m31-6v6m31-6v6" stroke="#7090a9"/>
+  <text x="410" y="225">0</text><text x="500" y="225">100 MM</text>
+</g>
+</svg>

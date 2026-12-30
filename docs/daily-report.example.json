@@ -1,0 +1,11 @@
+[
+  {
+    "title": "Example idea from a dated public change",
+    "detail": "State what changed in the cited source and describe a concrete local validation.",
+    "query": "drone simulation",
+    "category": "仿真验证",
+    "source_url": "https://github.com/example/project/commit/0123456789abcdef0123456789abcdef01234567",
+    "source_date": "2026-12-30"
+  }
+]
+

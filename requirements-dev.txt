@@ -1,0 +1,4 @@
+# The application itself uses only the Python standard library.
+pytest>=8.0
+ruff>=0.8
+

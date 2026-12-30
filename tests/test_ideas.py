@@ -1,0 +1,352 @@
+"""Exercise the local radar with a temporary database and no external requests."""
+
+import json
+import sqlite3
+import tempfile
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
+from datetime import date, timedelta
+from http.client import HTTPConnection
+from pathlib import Path
+from threading import Barrier, Event, Thread
+from unittest.mock import patch
+
+from idea_collector.app import collect, make_server
+from idea_collector.store import SCHEMA, Radar
+
+
+def project(name="demo/drone"):
+    url = f"https://github.com/{name}"
+    return dict(
+        full_name=name,
+        url=url,
+        description="仿真工具",
+        language="Python",
+        stars=11,
+        archived=False,
+        pushed_at="2026-01-02T12:00:00Z",
+        activity="添加仿真场景",
+        activity_url=url + "/commit/abc",
+        activity_at="2026-01-02T10:00:00Z",
+    )
+
+
+def suggestion(age=0):
+    return dict(
+        title="回放双机巡检",
+        category="巡检作业",
+        query="drone inspection",
+        detail="离线对照两次巡检的点位覆盖。",
+        source_url="https://example.org/news/1",
+        source_date=(date.today() - timedelta(days=age)).isoformat(),
+    )
+
+
+class RadarTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.db = Path(folder.name) / "radar.sqlite3"
+        self.store = Radar(self.db, seed=False)
+
+        def mock_service(name, result):
+            service = patch(name, return_value=result)
+            self.addCleanup(service.stop)
+            return service.start()
+
+        self.search = mock_service("idea_collector.app.search_projects", [project()])
+        self.refresh = mock_service("idea_collector.app.refresh_project", project())
+        self.discover = mock_service("idea_collector.model.discover", [suggestion()])
+
+    def submit(self, title):
+        job = self.store.start("录入灵感", manual={"title": title})
+        self.assertIsNone(collect(self.store, job)["error"])
+        return job[1]
+
+    def test_seed_is_loaded_once_and_every_source_matches_an_event(self):
+        state = Radar(self.db).state()
+        self.assertTrue(state["ideas"])
+        self.assertEqual(Radar(self.db).state()["ideas"], state["ideas"])
+        for idea in state["ideas"]:
+            events = [
+                (e["url"], e["at"])
+                for p in state["projects"]
+                if idea["id"] in p["ideas"]
+                for e in p["events"]
+            ]
+            self.assertIn((idea["source_url"], idea["source_date"]), events)
+
+    def test_manual_duplicates_rejected_and_two_ideas_share_one_project(self):
+        first = self.submit("  PX4 接力  ")
+        self.search.assert_called_once_with("PX4 接力", limit=3)
+        with self.assertRaises(ValueError):
+            self.store.start("重复", manual={"title": "px4-接力！"})
+        second = self.submit("空中巡检")
+        self.store.schedule("每天 09:00")
+        state = Radar(self.db, seed=False).state()
+        self.assertEqual(state["schedule"], "每天 09:00")
+        self.assertEqual(len(state["runs"]), 2)
+        self.assertEqual(len(state["ideas"]), 2)
+        self.assertEqual(len(state["projects"]), 1)
+        self.assertCountEqual(state["projects"][0]["ideas"], [first, second])
+        self.assertEqual(len(state["projects"][0]["events"]), 1)
+
+    def test_sync_keeps_old_activity_and_existing_links_when_search_returns_empty(self):
+        idea_id = self.submit("载荷复核")
+        self.search.return_value = []
+        url = project()["url"]
+        self.refresh.return_value = dict(
+            project(),
+            stars=12,
+            archived=True,
+            activity="增加载荷样例",
+            activity_at="2026-01-04T08:00:00Z",
+            activity_url=url + "/commit/def",
+            release=dict(at="2026-01-03", text="v1", url=url + "/releases/tag/v1"),
+        )
+        for _ in range(2):
+            self.assertIsNone(collect(self.store, self.store.start("同步"))["error"])
+        saved = self.store.state()["projects"][0]
+        self.assertEqual(saved["ideas"], [idea_id])
+        self.assertEqual(saved["stars"], 12)
+        self.assertTrue(saved["archived"])
+        self.assertEqual(
+            [e["kind"] for e in saved["events"]], ["commit", "release", "commit"]
+        )
+        self.assertEqual(
+            [e["at"] for e in saved["events"]],
+            ["2026-01-04", "2026-01-03", "2026-01-02"],
+        )
+        self.assertEqual(self.store.brief()["recent"][0]["text"], "增加载荷样例")
+
+    def test_board_upgrades_existing_records_and_sync_preserves_stages(self):
+        path = self.db.with_name("legacy.sqlite3")
+        with closing(sqlite3.connect(path)) as db, db:
+            db.executescript(SCHEMA)
+            db.execute(
+                "INSERT INTO ideas(id,title,title_key,detail,category,query,origin,created) "
+                "VALUES(1,'巡检','巡检','','巡检作业','drone','手动','2026-01-01')"
+            )
+            db.execute(
+                "INSERT INTO projects(full_name,url,checked) "
+                "VALUES('demo/drone','https://github.com/demo/drone','2026-01-01')"
+            )
+            db.execute("INSERT INTO matches VALUES(1,'demo/drone')")
+            db.execute("INSERT INTO config VALUES('schedule','每天 09:00')")
+        store = Radar(path, seed=False)
+        state = store.state()
+        self.assertEqual(state["board_revision"], 0)
+        self.assertEqual(state["stages"], ["待评估", "调研中", "验证中", "已采纳"])
+        self.assertEqual(state["ideas"][0]["stage"], "待评估")
+        self.assertEqual(state["projects"][0]["stage"], "待评估")
+        store.set_stage("idea", 1, "已采纳")
+        store.set_stage("project", "Demo/Drone", "验证中")
+        self.assertIsNone(collect(store, store.start("更新项目"))["error"])
+        state = Radar(path, seed=False).state()
+        self.assertEqual(state["board_revision"], 2)
+        self.assertEqual(state["ideas"][0]["stage"], "已采纳")
+        self.assertEqual(state["projects"][0]["stage"], "验证中")
+        self.assertEqual(state["projects"][0]["ideas"], [1])
+        self.assertEqual(state["projects"][0]["stars"], 11)
+        self.assertEqual(state["schedule"], "每天 09:00")
+
+    def test_concurrent_moves_count_only_actual_changes(self):
+        idea_id = self.submit("多机调度")
+        jobs = [("idea", idea_id), ("project", "demo/drone")] * 2
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            results = list(
+                pool.map(lambda item: self.store.set_stage(*item, "调研中"), jobs)
+            )
+        self.assertEqual({r["board_revision"] for r in results}, {1, 2})
+        state = self.store.state()
+        self.assertEqual(state["board_revision"], 2)
+        self.assertEqual(state["projects"][0]["stage"], "调研中")
+        self.assertEqual(state["ideas"][0]["stage"], "调研中")
+
+    def test_search_failure_is_visible_and_retry_clears_it(self):
+        self.search.side_effect = RuntimeError("检索限流")
+        job = self.store.start("手动", manual={"title": "机巢模拟"})
+        failed = collect(self.store, job)
+        self.assertIn("检索限流", failed["error"])
+        state = self.store.state()
+        self.assertTrue(state["runs"][0]["finished"])
+        self.assertEqual(state["ideas"][0]["error"], "检索限流")
+        self.search.side_effect = None
+        retry = self.store.start("重新检索", idea_id=job[1])
+        self.assertIsNone(collect(self.store, retry)["error"])
+        self.assertIsNone(self.store.state()["ideas"][0]["error"])
+        self.assertEqual(self.store.state()["projects"][0]["ideas"], [job[1]])
+
+    def test_model_failure_does_not_stop_project_updates(self):
+        self.submit("异常复盘")
+        self.discover.side_effect = RuntimeError("模型连接失败")
+        self.refresh.return_value = dict(project(), stars=85)
+        outcome = collect(self.store, self.store.start("每日搜集"), model=True)
+        self.assertIn("模型连接失败", outcome["error"])
+        self.assertIn("异常复盘", self.discover.call_args.args[0]["titles"])
+        self.assertEqual(self.store.state()["projects"][0]["stars"], 85)
+
+    def test_model_and_report_use_the_same_source_and_title_deduplication(self):
+        collect(self.store, self.store.start("每日搜集"), model=True)
+        self.search.assert_called_once_with("drone inspection", limit=3)
+        report = self.db.with_suffix(".json")
+        data = [
+            dict(suggestion(), title="同一来源换个标题"),
+            dict(suggestion(), source_url="https://example.org/news/2"),
+            dict(
+                suggestion(13), title="新提案", source_url="https://example.org/news/3"
+            ),
+        ]
+        report.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8-sig")
+        for _ in range(2):
+            result = collect(self.store, self.store.start("导入"), report=report)
+            self.assertIsNone(result["error"])
+        ideas = self.store.state()["ideas"]
+        self.assertEqual([i["title"] for i in ideas], ["新提案", "回放双机巡检"])
+        self.assertTrue(all(i["origin"] == "AI" and i["searched"] for i in ideas))
+        self.assertEqual(ideas[0]["source_date"], data[2]["source_date"])
+
+    def test_bad_reports_roll_back_the_entire_batch(self):
+        second = dict(
+            suggestion(), title="第二条", source_url="https://example.org/news/2"
+        )
+        for bad in (
+            {"source_url": ""},
+            {"source_url": "http://example.org"},
+            {"source_url": "https://name@example.org"},
+            {"source_date": suggestion(14)["source_date"]},
+            {"source_date": suggestion(-1)["source_date"]},
+            {"source_date": "无日期"},
+        ):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                self.store.add_ai([suggestion(), {**second, **bad}])
+        for bad in ({"ideas": []}, [suggestion()] * 4):
+            with self.assertRaises(ValueError):
+                self.store.add_ai(bad)
+        self.assertEqual(self.store.state()["ideas"], [])
+
+    def test_only_one_concurrent_sync_can_claim_the_same_job(self):
+        ready = Barrier(4, timeout=5)
+
+        def start(_):
+            ready.wait()
+            try:
+                return self.store.start("同步")
+            except ValueError:
+                return None
+
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            jobs = [j for j in pool.map(start, range(4)) if j]
+        self.assertEqual(len(jobs), 1)
+        self.assertEqual(len(self.store.state()["runs"]), 1)
+        self.store.finish(jobs[0][0], "完成")
+        self.assertNotEqual(self.store.start("同步"), jobs[0])
+
+    def http_client(self):
+        server = make_server(self.store)
+        self.assertEqual(server.server_address[0], "127.0.0.1")
+        self.addCleanup(server.server_close)
+        thread = Thread(target=server.serve_forever, args=(0.01,), daemon=True)
+        thread.start()
+        self.addCleanup(thread.join)
+        self.addCleanup(server.shutdown)
+
+        def request(path, payload=None, status=200, **headers):
+            headers.setdefault("Content-Type", "application/json")
+            with closing(HTTPConnection(*server.server_address, timeout=5)) as conn:
+                if payload is None:
+                    conn.request("GET", path, headers=headers)
+                else:
+                    body = (
+                        payload if isinstance(payload, bytes) else json.dumps(payload)
+                    )
+                    conn.request("POST", path, body, headers)
+                response = conn.getresponse()
+                data = response.read()
+                self.assertEqual(response.status, status, data)
+                return json.loads(data)
+
+        return request, f"http://127.0.0.1:{server.server_port}"
+
+    def test_http_moves_cards_without_triggering_collection(self):
+        idea_id = self.submit("飞行模拟")
+        request, origin = self.http_client()
+        move = {"kind": "idea", "id": idea_id, "stage": "验证中"}
+        request("/api/stage", move, 403, Origin="https://example.org")
+        request("/api/stage", move, 403, Host="example.org")
+        for invalid in (
+            {},
+            {"kind": "idea"},
+            dict(move, extra=True),
+            dict(move, stage="未知"),
+            dict(move, id=True),
+            dict(move, id=2**64),
+            dict(move, id=999),
+            dict(move, kind="other"),
+            dict(move, kind="project"),
+            dict(move, kind="project", id="demo/missing"),
+            dict(move, id="1"),
+        ):
+            request("/api/stage", invalid, 400)
+        self.assertEqual(request("/api/state")["board_revision"], 0)
+        for _ in range(2):
+            result = request("/api/stage", move, Origin=origin)
+            self.assertEqual(result, {"stage": "验证中", "board_revision": 1})
+        result = request(
+            "/api/stage", dict(kind="project", id="demo/drone", stage="调研中")
+        )
+        self.assertEqual(result, {"stage": "调研中", "board_revision": 2})
+        state = request("/api/state")
+        self.assertEqual(state["board_revision"], 2)
+        self.assertEqual(state["ideas"][0]["stage"], "验证中")
+        self.assertEqual(state["projects"][0]["stage"], "调研中")
+        self.assertEqual(len(state["runs"]), 1)
+        self.search.assert_called_once()
+        self.refresh.assert_not_called()
+
+    def test_http_accepts_only_valid_local_requests_and_starts_a_search(self):
+        request, origin = self.http_client()
+        form = {"title": "航线偏差", "query": "route planning", "category": "巡检作业"}
+        request("/api/state", status=403, Host="example.org")
+        request("/api/ideas", form, 403, Origin="https://example.org")
+        request("/api/ideas", form, 400, **{"Content-Type": "text/plain"})
+        for bad in (
+            b"{",
+            b"x" * 8193,
+            [],
+            {},
+            {"title": "!"},
+            {"title": "长" * 61},
+            {**form, "category": "未知"},
+            {**form, "query": 12},
+        ):
+            request("/api/ideas", bad, 400)
+        for invalid_id in (True, 999, 2**68):
+            request("/api/sync", {"id": invalid_id}, 400)
+        self.assertEqual(request("/api/state")["runs"], [])
+        self.search.assert_not_called()
+
+        finished = Event()
+        finish = self.store.finish
+
+        def record(*args, **kwargs):
+            finish(*args, **kwargs)
+            finished.set()
+
+        with patch.object(self.store, "finish", record):
+            job = request("/api/ideas", form, 202, Origin=origin)
+            self.assertTrue(finished.wait(5))
+        state = request("/api/state")
+        self.search.assert_called_once_with("route planning", limit=3)
+        self.assertEqual(state["projects"][0]["ideas"], [job["idea"]])
+        self.assertEqual(state["runs"][0]["id"], job["run"])
+        self.assertIsNone(state["runs"][0]["error"])
+        request("/api/ideas", form, 400)
+        finished.clear()
+        with patch.object(self.store, "finish", record):
+            request("/api/sync", {"id": job["idea"], "query": "  "}, 400)
+            request("/api/sync", {"id": job["idea"], "query": "drone simulation"}, 202)
+            self.assertTrue(finished.wait(5))
+        self.assertEqual(request("/api/state")["ideas"][0]["query"], "drone simulation")
+        self.search.assert_called_with("drone simulation", limit=3)
