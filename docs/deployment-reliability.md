@@ -47,6 +47,7 @@ Observed on Windows 11 with four workers
 | --- | ---: | ---: | ---: | ---: | ---: |
 | 3.14.7 | 300 | 300 | 0 | 100% | 3.0281 s |
 | 3.12.10 | 300 | 300 | 0 | 100% | 2.6720 s |
+| GitHub Actions Windows Server 2025, Python 3.12.10 | 300 | 300 | 0 | 100% | 2.1720 s |
 
 Both runs have `lower_95_if_iid = 0.9900639181`, which is above 99% under the
 stated statistical assumption.
@@ -54,3 +55,6 @@ stated statistical assumption.
 The unit suite also checks prompt parity, startup races, copied databases,
 relative paths, identity changes, invalid arguments and loopback origin
 checks.
+
+The manual GitHub Actions run completed successfully at
+[run 52710682258](https://github.com/Vuiora/idea-auto-collector/actions/runs/52710682258).

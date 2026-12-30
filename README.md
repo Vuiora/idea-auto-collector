@@ -96,13 +96,34 @@ Schedule `python -m idea_collector --daily` on the machine that holds the dashbo
 
 Each report can contain zero to three ideas. Each idea needs a concrete HTTPS source URL and a publication date within the last 14 calendar days, including today. Duplicate titles and previously imported source URLs are skipped. GitHub access uses `GITHUB_TOKEN` when present, then an authenticated `gh` CLI session if available, and otherwise the public API.
 
+## Compare related projects
+
+Open an idea in **灵感库** and select **部署比较** to preselect its matched repositories. You can also filter **项目全景** and choose **批量部署**. This optional feature requires a local Linux Docker engine and [B1lli/swarm-it](https://github.com/B1lli/swarm-it). It does not use a model API or a paid worker pool.
+
+1. Install the swarm-it skill under `~/.codex/skills`, `~/.claude/skills` or `~/.gemini/skills`. Alternatively, set `SWARM_IT_SCRIPT` to your trusted local copy of `skills/swarm-it/scripts/swarm_it.py` before starting the dashboard.
+2. Choose 1–30 repositories and click **生成排程预览**. Check the pinned GitHub commit links, images, resource warnings and planned checks. Use **更新项目** if commit evidence is missing. A preview runs the local planner and checks Docker without downloading project code.
+3. Only approve revisions you trust. Type **批准部署** and click **批准并开始**. A change to the selection or pinned revision requires a fresh preview. The collector downloads the approved public archives and any missing base images. It runs each project in a disposable container, with up to four containers per wave. Swarm-it checks current capacity before each wave.
+4. Open **部署比较** to compare results, commit links and elapsed times. **停止后续部署** stops new work while active containers finish. Refreshing repositories, moving cards and scheduled research cannot approve a batch.
+
+| Environment | Offline check |
+| --- | --- |
+| Python | Start a root-level `app.py`, `server.py` or `main.py` and probe the homepage. Otherwise run unittest discovery. |
+| JavaScript / TypeScript | Start a supported JavaScript entry point or run Node tests. TypeScript projects need runnable JavaScript or compatible tests. |
+| Go | Run tests in the root Go module using dependencies available offline. |
+| Other | Serve an existing `index.html` from the root, `dist`, `public` or `docs` directory and check for HTTP 2xx. |
+
+The runner uses a non-root user, a read-only root filesystem, temporary storage and no container network access or host mounts. Each job allows a 24 MiB compressed archive, 1 CPU, 768 MiB of memory and 90 seconds for Docker. The runner skips unsupported layouts and does not install third-party dependencies or execute repository Dockerfiles. A passing smoke test only confirms the check shown in the table. Elapsed time includes download and container startup. No application stays online after verification.
+
 ## API
 
 The local server serves the dashboard and JSON endpoints.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET | `/api/state` | Read ideas, projects, evidence, stages, and runs |
+| GET | `/api/state` | Read ideas, projects, evidence, stages, runs and the latest 50 comparison batches |
+| POST | `/api/deploy/plan` | Preview selected tracked repositories with `{ "projects": ["owner/repo"] }` |
+| POST | `/api/deploy/approve` | Approve the reviewed batch once with its ID and explicit confirmation |
+| POST | `/api/deploy/cancel` | Stop scheduling further checks for a running batch by ID |
 | GET | `/api/health` | Read the local process PID and instance identity |
 | GET | `/prompts.md` | Read the English prompt library as plain text |
 | POST | `/api/ideas` | Add one manual idea and start GitHub matching |
