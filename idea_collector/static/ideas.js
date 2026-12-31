@@ -28,13 +28,77 @@ const paths = {
   branch:"M6 3v12m2 3a2 2 0 1 1-4 0 2 2 0 1 1 4 0M6 15c0-5 12-1 12-8m2-2a2 2 0 1 1-4 0 2 2 0 1 1 4 0",
   key:"M21 8a6 6 0 0 1-7.8 5.7L10 17H7v3H3v-4l7-7A6 6 0 1 1 21 8ZM16.5 6.5h.1",
   chat:"M4 5h16v11H8l-4 4Zm4 5h.1m3.9 0h.1m3.9 0h.1",
-  help:"M9.6 9a2.6 2.6 0 1 1 4.5 1.8c-.9.9-2.1 1.3-2.1 2.7m0 3.5h.1M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z"
+  help:"M9.6 9a2.6 2.6 0 1 1 4.5 1.8c-.9.9-2.1 1.3-2.1 2.7m0 3.5h.1M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z",
+  sun:"M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6 7 7m10 10 1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4M16.5 12a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0Z",
+  moon:"M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z",
+  monitor:"M4 5h16v11H4zM8 21h8m-4-5v5",
+  contrast:"M12 3a9 9 0 1 0 0 18V3Z"
 };
 const icon = (name, size=16) => `<svg class="icon" aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`;
 document.querySelectorAll("[data-i]").forEach(el => el.outerHTML=icon(el.dataset.i));
 let language="en";
 try { language=localStorage.getItem("ideaCollector.language")==="zh"?"zh":"en"; } catch {}
 const t=(zh,en)=>language==="en"?en:zh;
+const themeStorageKey="ideaCollector.theme";
+const themeModes=["system","light","dark","dimmed"];
+const themeIcons={system:"monitor",light:"sun",dark:"moon",dimmed:"contrast"};
+const themeLabels={
+  system:["跟随系统","System"],
+  light:["浅色","Light"],
+  dark:["深色","Dark"],
+  dimmed:["柔和深色","Dimmed"]
+};
+let themePreference="system";
+try {
+  const savedTheme=localStorage.getItem(themeStorageKey);
+  if(themeModes.includes(savedTheme)) themePreference=savedTheme;
+} catch {}
+const systemTheme=()=>window.matchMedia?.("(prefers-color-scheme: light)").matches?"light":"dark";
+const resolvedTheme=()=>themePreference==="system"?systemTheme():themePreference;
+function updateThemeMenu(){
+  const resolved=resolvedTheme();
+  const toggle=$("themeToggle"), menu=$("themeMenu");
+  if(!toggle||!menu) return;
+  const toggleIcon=toggle.querySelector("svg");
+  if(toggleIcon) toggleIcon.outerHTML=icon(themeIcons[themePreference],16);
+  toggle.setAttribute("aria-label",t("切换主题","Change theme"));
+  toggle.setAttribute("title",t("当前主题："+themeLabels[themePreference][0],
+    "Current theme: "+themeLabels[themePreference][1]));
+  menu.querySelectorAll("[data-mode]").forEach(button=>{
+    const selected=button.dataset.mode===themePreference;
+    button.setAttribute("aria-checked",String(selected));
+    button.classList.toggle("active",selected);
+    button.title=button.dataset.mode===resolved?t("当前生效","Active"):"";
+  });
+}
+function applyTheme(persist=false){
+  const resolved=resolvedTheme();
+  document.documentElement.dataset.theme=resolved;
+  document.documentElement.style.colorScheme=resolved==="light"?"light":"dark";
+  if(persist){
+    try { localStorage.setItem(themeStorageKey,themePreference); } catch {}
+  }
+  updateThemeMenu();
+}
+function setThemeMenu(open,focus=false){
+  const menu=$("themeMenu"), toggle=$("themeToggle");
+  if(!menu||!toggle) return;
+  menu.hidden=!open;
+  toggle.setAttribute("aria-expanded",String(open));
+  if(open && focus){
+    requestAnimationFrame(()=>{
+      menu.querySelector('[aria-checked="true"]')?.focus();
+    });
+  }
+}
+function chooseTheme(mode){
+  if(!themeModes.includes(mode)) return;
+  themePreference=mode;
+  applyTheme(true);
+  setThemeMenu(false);
+  $("themeToggle")?.focus();
+}
+applyTheme();
 // Capture the original English copy once, before rendering dynamic content.
 const localized=[];
 for(const attr of ["","placeholder","title","aria-label"]){
@@ -56,6 +120,7 @@ function applyLanguage() {
     $(id).lang=t("en","zh-CN");
     $(id).setAttribute("aria-label",t("Switch to English","切换为中文"));
   }
+  updateThemeMenu();
   updateModelSetup();
   if($("collectDialog").open) $("collectRounds").oninput();
   for(const id of ["category","direction","order","status"]){
@@ -74,6 +139,51 @@ $("language").onclick=$("setupLanguage").onclick=()=>{
   try {localStorage.setItem("ideaCollector.language",language);} catch {}
   applyLanguage();
 };
+$("themeToggle").onclick=event=>{
+  event.stopPropagation();
+  setThemeMenu($("themeMenu").hidden,true);
+};
+$("themeMenu").onclick=event=>{
+  const button=event.target.closest("[data-mode]");
+  if(button) chooseTheme(button.dataset.mode);
+};
+$("themeMenu").onkeydown=event=>{
+  if(event.key==="Tab"){
+    event.preventDefault();
+    setThemeMenu(false);
+    (event.shiftKey?$("themeToggle"):$("language"))?.focus();
+    return;
+  }
+  const buttons=[...$("themeMenu").querySelectorAll("[data-mode]")];
+  const index=buttons.indexOf(document.activeElement);
+  if(!buttons.length || index<0) return;
+  let next=index;
+  if(event.key==="ArrowDown") next=(index+1)%buttons.length;
+  else if(event.key==="ArrowUp") next=(index-1+buttons.length)%buttons.length;
+  else if(event.key==="Home") next=0;
+  else if(event.key==="End") next=buttons.length-1;
+  else return;
+  event.preventDefault();
+  buttons[next].focus();
+};
+document.addEventListener("click",event=>{
+  if(!event.target.closest("#themePicker")) setThemeMenu(false);
+});
+document.addEventListener("keydown",event=>{
+  if(event.key==="Escape" && !$("themeMenu").hidden){
+    setThemeMenu(false);
+    $("themeToggle").focus();
+  }
+});
+const colorScheme=window.matchMedia?.("(prefers-color-scheme: light)");
+colorScheme?.addEventListener?.("change",()=>{
+  if(themePreference==="system") applyTheme();
+});
+window.addEventListener("storage",event=>{
+  if(event.key!==themeStorageKey && event.key!==null) return;
+  themePreference=themeModes.includes(event.newValue)?event.newValue:"system";
+  applyTheme();
+});
 const esc = value => String(value??"").replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const arrow = icon("open",13);
 const safeUrl = value => {
@@ -83,8 +193,8 @@ const safeUrl = value => {
   } catch { return "#"; }
 };
 const link = (url,text,cls="") => `<a class="${cls}" href="${esc(safeUrl(url))}" target="_blank" rel="noopener noreferrer">${esc(text)} ${arrow}</a>`;
-const colors = {"产品设计":"#58b4ff","技术研究":"#45d5b1","市场研究":"#b497ff","用户体验":"#ffac61","运营增长":"#f28db8","其他":"#aabed8"};
-const fallbackColor = "#a4b4c7";
+const colors = {"产品设计":"var(--blue)","技术研究":"var(--green)","市场研究":"var(--purple)","用户体验":"var(--orange)","运营增长":"var(--pink)"};
+const fallbackColor = "var(--neutral)";
 const colorFor = value => colors[value] || fallbackColor;
 const defaultCategories = ["产品设计","技术研究","市场研究","用户体验","运营增长","其他"];
 const kinds = {commit:"代码提交",release:"版本发布",push:"仓库推送",published:"文献发表",metadata:"元数据更新",citations:"引用变化"};
@@ -214,6 +324,23 @@ const translations = {
   "批量部署比较": "Batch deployment comparison",
   "模块设置": "Module settings",
   "关联分析": "Compare features",
+  "检索相似度最高": "Search similarity",
+  "仓库相似度": "Repository similarity",
+  "文献文本相似度": "Paper text similarity",
+  "标题和摘要": "Title and abstract",
+  "仅标题": "Title only",
+  "仓库名和公开简介": "Repository name and public description",
+  "评分依据": "Scoring evidence",
+  "余弦相似度": "Cosine similarity",
+  "请选择已收录的参考仓库": "Choose a tracked reference repository.",
+  "无法读取参考仓库的公开样本，请更新项目或改用功能说明": "Reference sample unavailable. Refresh the project or use a description.",
+  "未找到 RepoSim4Py encoder，请检查 data/reposim 或 IDEA_COLLECTOR_REPOSIM_ROOT": "Check data/reposim or set IDEA_COLLECTOR_REPOSIM_ROOT.",
+  "RepoSim4Py 需要安装 onnxruntime、tokenizers 和 numpy": "Install onnxruntime, tokenizers and numpy for RepoSim4Py.",
+  "RepoSim4Py encoder 无法启动": "Could not load the RepoSim4Py encoder.",
+  "RepoSim4Py encoder 需要 ids 和 mask 两个输入": "The encoder must accept ids and mask inputs.",
+  "RepoSim4Py encoder 返回向量格式无效": "The encoder returned an invalid vector.",
+  "RepoSim4Py 本地向量计算失败": "Local RepoSim4Py encoding failed.",
+  "RepoSim4Py tokenizer 与 UniXCoder-AdvTest 不匹配": "The tokenizer does not match UniXCoder-AdvTest.",
   "主要功能对比": "Feature comparison",
   "本项目": "This project",
   "可关联模块": "Related modules",
@@ -494,7 +621,8 @@ function runText(value){
     .replace(/刷新 (\d+) 个项目，新增 (\d+) 条灵感，/,(_,n,m)=>projectCount(+n)+" refreshed · "+ideaCount(+m)+" added · ")
     .replace(/刷新 (\d+) 篇文献，/,(_,n)=>paperCount(+n)+" refreshed · ")
     .replace(/匹配 (\d+) 个项目(，|$)/,(_,n,end)=>projectCount(+n)+" matched"+(end?" · ":""))
-    .replace(/匹配 (\d+) 篇文献$/,(_,n)=>paperCount(+n)+" matched")
+    .replace(/匹配 (\d+) 篇文献/,(_,n)=>paperCount(+n)+" matched")
+    .replace("未使用 RepoSim4Py，保留原排序","used source ordering without RepoSim4Py")
     .replace(/^通过 (\d+) 个，失败 (\d+) 个，跳过 (\d+) 个$/,"$1 passed · $2 failed · $3 skipped");
 }
 const DAY = 86400000;
@@ -506,7 +634,7 @@ const matches = (haystack,q) => haystack.join(" ").toLowerCase().includes(q);
 const labels={projects:()=>t("项目进度","Project progress"),papers:()=>tr("相关文献"),ideas:()=>t("灵感库","Ideas"),conversations:()=>tr("对话候选"),runs:()=>t("采集记录","Collection runs"),deployments:()=>tr("部署比较")};
 const ideaOrigins=["AI","手动","精选","对话采集"];
 let db, section, selected=null, metric="", newsIndex=0, offset=0;
-let modelConfig=null, modelSetupError="";
+let reposimConfigured=null, modelConfig=null, modelConfigLoaded=false, modelSetupError="";
 const setupSkipped="ideaCollector.openrouter.skipped";
 const views={projects:"board",papers:"board",ideas:"board"};
 let paperReferenceRequest;
@@ -523,7 +651,29 @@ let drawn=[], news=[], pending=null, loading=false, toastTimer;
 let conversationState={sources:[],candidates:[],scan:null}, conversationRequest=0, conversationError="", scanningConversations=false;
 let linksByIdea=new Map();
 const expandedIdeaGroups=new Set(), collapsedSearchGroups=new Set();
-let guideDriver=null, guideLoading=null;
+let guideDriver=null, guideLoading=null, guideAutoTimer=null, guideShown=false;
+const guideSeenKey="ideaCollector.guide.seen";
+const guidedSections=new Set(["projects","papers","ideas","conversations"]);
+function guidePageKey() {
+  if(!guidedSections.has(section)) return null;
+  return views[section] ? `${section}.${views[section]}` : section;
+}
+function guideSeen() {
+  if(guideShown) return true;
+  try {
+    guideShown=Boolean(localStorage.getItem(guideSeenKey));
+    // Older versions recorded completion or dismissal per section, then per view.
+    if(!guideShown && Object.keys(localStorage).some(key=>
+      key.startsWith("ideaCollector.guide.") && ["done","skipped"].includes(localStorage.getItem(key))
+    )) rememberGuide();
+  } catch {}
+  return guideShown;
+}
+function rememberGuide() {
+  if(guideShown) return;
+  guideShown=true;
+  try { localStorage.setItem(guideSeenKey,"1"); } catch {}
+}
 const idea = id=>linksByIdea.get(id)?.idea;
 const related = id=>linksByIdea.get(id)?.projects||[];
 const relatedPapers = id=>linksByIdea.get(id)?.papers||[];
@@ -531,7 +681,7 @@ const active = id=>db.runs.some(r=>!r.finished && r.idea_id===id);
 const age = p=>p.last ? (Date.parse(db.today)-Date.parse(p.last.at))/DAY : Infinity;
 const statusOf=p=>p.archived ? "已归档" : age(p)<7 ? "近 7 天活跃" : age(p)<30 ? "近 30 天活跃" : "近期未更新";
 const isRelease = p => p.events.some(e=>e.kind==="release");
-const statusTag = p=>tag(statusOf(p),!p.archived && age(p)<30?"#49d3a3":"#aab4c5");
+const statusTag = p=>tag(statusOf(p),!p.archived && age(p)<30?"var(--green)":fallbackColor);
 const short = p=>p.doi?p.title:p.full_name.split("/")[1];
 const fmtDate = d=>new Date(d).toISOString().slice(0,10);
 function toast(message) {
@@ -608,68 +758,86 @@ function guideViewSteps() {
   return steps;
 }
 function guideSteps() {
-  const page=section||"projects", steps=[guideStep("#heading",
+  if(!guidedSections.has(section)) return [];
+  const page=section, steps=[guideStep("#heading",
     [labels[page]?.()||"当前页面","这是当前页面的工作区。下面的步骤只介绍功能，不会自动执行搜集、扫描或部署。"],
     [labels[page]?.()||"This page","This is the current workspace. The guide only explains features; it never starts collection, scanning or deployment."] )];
+  steps.push(guideStep("#add",["录入灵感","从这里开始记录新的研究问题。填写标题、描述和公开检索关键词后，系统会查找相关项目和文献。"],
+    ["Add an idea","Start a new research question here. Add a title, description and public search terms to find related projects and papers."],
+    {side:"bottom",align:"start"}));
   if(page==="projects") {
-    steps.push(guideStep("#add",["录入灵感","从一个问题开始，填写标题、描述和公开检索关键词；保存后会查找相关项目和文献。"],["Add an idea","Start with a problem. Add a title, description and public search terms to find related projects and papers."]));
     steps.push(guideStep("#filters",["筛选和排序","用搜索框、研究方向、活跃状态和排序快速缩小项目范围。"],["Filter and sort","Use search, research area, activity and sorting controls to narrow the project list."]));
-    steps.push(guideStep("#preAnalyze",["比较功能模块","设置模块后，可以比较当前项目与其他项目的功能关联；需要时再调用 AI。"],["Compare feature modules","Define modules to compare this project with others. Use AI only when you need the model-assisted comparison."]));
+    steps.push(guideStep("#preAnalyze",["关联分析","用 RepoSim4Py 比较模块或参考仓库，打开卡片查看实际使用的文件和分数。"],["Compare features","Use RepoSim4Py to compare modules or a reference repository. Cards show scores and available evidence."]));
     steps.push(guideStep("#deploy",["批量部署比较","选择有固定提交的公开仓库，先生成排程预览；只批准你信任的版本。"],["Compare deployments","Select public repositories with pinned commits and preview the schedule. Approve only revisions you trust."]));
   } else if(page==="papers") {
+    steps.push(guideStep("#preAnalyze",["文献关联分析","用 RepoSim4Py 在本机比较模块与文献标题、可用摘要。"],["Compare papers","Use RepoSim4Py locally with paper titles and available abstracts."]));
     steps.push(guideStep("#sync",["更新文献","用已有灵感的公开关键词检索 Crossref，并刷新已收录文献的元数据和引用次数。"],["Refresh papers","Search Crossref with saved public keywords and refresh metadata and citation counts for tracked papers."]));
     steps.push(guideStep("#filters",["查找文献","按标题、作者、期刊、DOI、文献类型、引用次数或发表时间筛选和排序。"],["Find papers","Search and sort by title, author, venue, DOI, type, citation count or publication date."]));
   } else if(page==="ideas") {
-    steps.push(guideStep("#add",["记录新灵感","GitHub 和 Crossref 会收到你填写的检索关键词。留空时会发送灵感名称。详细描述保留在本机。"],["Record an idea","GitHub and Crossref receive your search keywords. If you leave them blank, they receive the idea title. Your description stays on this device."]));
     steps.push(guideStep("#filters",["筛选灵感","输入项目名、论文标题或 DOI，可以找到关联的灵感。也可以按方向和来源筛选。"],["Find ideas","Search by repository name, paper title or DOI to find linked ideas. You can also filter by area and source."]));
   } else if(page==="conversations") {
     steps.push(guideStep(".clientTaskPanel",["设置客户端提炼","生成提示词并粘贴到 Codex、Claude 或 Antigravity 的项目对话中；结果会先进入待审核。"],["Set up client summaries","Create a prompt for Codex, Claude or Antigravity. Results arrive here for review first."]));
     steps.push(guideStep("[data-add-source]",["授权本地对话目录","如果定时任务无法读取对话，可添加只读目录。只选择已授权的会话文件夹。"],["Approve a local folder","If a scheduled task cannot read chats, add a read-only folder containing only approved conversations."]));
     steps.push(guideStep("[data-conversation-scan]",["扫描已授权目录","手动触发本地扫描；程序会筛选用户消息、脱敏、去重，不会把原始对话发送到外部服务。"],["Scan approved folders","Start a local scan. User messages are filtered, redacted and deduplicated; raw chats are not sent to external services."]));
     steps.push(guideStep(".conversationCandidate",["审核候选灵感","接受、编辑后收录、合并到已有灵感、忽略或删除候选。"],["Review candidates","Accept, edit and save, merge into an existing idea, ignore or delete a candidate."],{side:"right",align:"start"}));
-  } else if(page==="runs") {
-    steps.push(guideStep("#collect",["手动搜集","设置 1–10 轮公开检索；每轮最多保存 3 条新灵感并匹配项目和文献。"],["Collect ideas","Choose 1–10 rounds of public research. Each round saves up to three ideas and matches projects and papers."]));
-    steps.push(guideStep("#schedule",["查看运行状态","顶部状态链接会带你回到这里；每条记录包含完成情况和可能的异常。"],["Check run status","The status link at the top returns here. Each record shows completion and any errors."]));
-    steps.push(guideStep(".log",["复盘采集记录","用运行摘要判断哪些来源完成、失败或被跳过。可以在对应灵感中重试失败的检索。"],["Review collection runs","Use each summary to see what completed, failed or was skipped. Failed searches can be retried from the related idea."],{side:"right",align:"start"}));
-  } else if(page==="deployments") {
-    steps.push(guideStep("#deploy",["创建比较批次","从项目看板选择公开项目，检查固定提交和验证环境。"],["Create a comparison batch","Select public projects from the project board and check their pinned commits and validation environments."]));
-    steps.push(guideStep(".deployBatch",["查看批次结果","这里保留预览、排程、验证状态、耗时和结果。待批准批次可以复核或重新比较。"],["Review batch results","See previews, schedules, validation status, timing and results. Pending batches can be reviewed or compared again."],{side:"right",align:"start"}));
   }
   return steps.concat(guideViewSteps());
 }
-async function startGuide() {
-  if(!db) { toast(t("数据尚未加载，请稍候。","Data is still loading. Please wait.")); return; }
-  if(document.querySelector("dialog[open]")) { toast(t("请先关闭当前弹窗。","Close the current dialog first.")); return; }
-  if(guideDriver?.isActive()) { guideDriver.destroy(); return; }
+function scheduleGuide() {
+  clearTimeout(guideAutoTimer);
+  const page=guidePageKey();
+  if(!db || !page || guideDriver?.isActive()) return;
+  if(location.hostname==="127.0.0.1" && !modelConfigLoaded) return;
+  if(guideSeen()) return;
+  guideAutoTimer=setTimeout(()=>{
+    guideAutoTimer=null;
+    if(!db || page!==guidePageKey() || guideSeen() || guideDriver?.isActive()) return;
+    if(document.querySelector("dialog[open]")) return;
+    startGuide({automatic:true,page});
+  },450);
+}
+async function startGuide({automatic=false,page=guidePageKey()}={}) {
+  if(!page || page!==guidePageKey()) return false;
+  if(!db) {
+    if(!automatic) toast(t("数据尚未加载，请稍候。","Data is still loading. Please wait."));
+    return false;
+  }
+  if(document.querySelector("dialog[open]")) {
+    if(!automatic) toast(t("请先关闭当前弹窗。","Close the current dialog first."));
+    return false;
+  }
+  if(guideDriver?.isActive()) {
+    if(!automatic) guideDriver.destroy();
+    return false;
+  }
   try {
     guideLoading??=import("/driver.mjs").then(module=>module.driver);
     const create=await guideLoading;
+    if(page!==guidePageKey() || guideDriver?.isActive() || document.querySelector("dialog[open]") || (automatic && guideSeen())) return false;
     const steps=guideSteps();
     guideDriver=create({
       steps,
       animate:true, smoothScroll:true, allowScroll:true, allowClose:true,
       overlayClickBehavior:"close", disableActiveInteraction:true,
       skipMissingElement:true, waitForElement:250,
-      overlayColor:"#03060b", overlayOpacity:.76, stagePadding:8, stageRadius:8,
+      overlayColor:"var(--backdrop)", overlayOpacity:1, stagePadding:8, stageRadius:8,
       popoverClass:"app-guide", showProgress:true,
       progressText:t("第 {{current}} 步，共 {{total}} 步","{{current}} of {{total}}"),
       nextBtnText:t("下一步","Next"), prevBtnText:t("上一步","Back"),
-      doneBtnText:t("完成","Done"), closeBtnLabel:t("关闭引导","Close guide"),
-      onDestroyed:(_element,_step,opts)=>{
-        if(opts.reason==="done") {
-          try {localStorage.setItem(`ideaCollector.guide.${section}`,"done");} catch {}
-        }
-        guideDriver=null;
-      }
+      doneBtnText:t("完成","Done"), closeBtnLabel:t("跳过引导","Skip guide"),
+      onPopoverRender:rememberGuide,
+      onDestroyed:()=>{guideDriver=null;}
     });
     guideDriver.drive();
+    return true;
   } catch(error) {
     guideLoading=null;
     console.error(error);
     toast(t("引导加载失败，请刷新页面。","Could not load the guide. Refresh the page."));
+    return false;
   }
 }
-$('guide').onclick=startGuide;
+$('guide').onclick=()=>startGuide();
 async function api(path, data) {
   const res=await fetch("/api/"+path,data ? {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)} : {});
   const result=await res.json();
@@ -694,15 +862,26 @@ function updateModelSetup(){
   $("modelSetupError").textContent=feedback(modelSetupError);
 }
 async function loadModelConfig(firstVisit=false){
-  if(location.hostname!=="127.0.0.1") return;
+  if(location.hostname!=="127.0.0.1") {
+    modelConfigLoaded=true;
+    scheduleGuide();
+    return;
+  }
   try {
+    reposimConfigured=(await api("reposim").catch(()=>null))?.configured ?? null;
+    if($("editor").open) $("rankNotice").textContent=rankingNotice();
+    if($("moduleDialog").open && !$("moduleAnalyze").disabled) updateModuleNotice();
     modelConfig=await api("model-config");
     updateModelSetup();
-    if(firstVisit && !modelConfig.configured && !document.querySelector("dialog[open]")){
+    if(firstVisit && reposimConfigured===false && !modelConfig.configured && !document.querySelector("dialog[open]")){
       try { if(localStorage.getItem(setupSkipped)) return; } catch {}
       openModelSetup(true);
     }
   } catch { /* A missing settings endpoint must not block the board. */ }
+  finally {
+    modelConfigLoaded=true;
+    scheduleGuide();
+  }
 }
 function clearKeyError(){
   modelSetupError="";
@@ -924,11 +1103,15 @@ async function load(force=false) {
       p.last=p.events[0];
       updateModules(p);
     }
+    for(const [id,items] of linksByIdea){
+      for(const records of [items.projects,items.papers]) records.sort((a,b)=>searchOrder(a,b,id));
+    }
     if (!section) {
       $("direction").innerHTML=["全部方向",...db.categories].map(option).join("");
       $("category").innerHTML=db.categories.map(option).join("");
       navigate();
     } else render();
+    scheduleGuide();
     if (pending) {
       const r=db.runs.find(r=>r.id===pending);
       if (r?.finished) {
@@ -1007,14 +1190,46 @@ function moduleMatches(p,ideas,rules) {
     return {name,hits,level:direct>=2?3:direct?2:hits.length?1:0};
   }).filter(m=>m.level).sort((a,b)=>b.level-a.level);
 }
-const comparisonKey="ideaCollector.comparison.v2";
-let comparisons={};
+const comparisonKey="ideaCollector.comparison.v3";
+let comparisons={}, savedBrief="";
 try {
+  savedBrief=localStorage.getItem(moduleKey+".brief")||"";
   comparisons=JSON.parse(localStorage.getItem(comparisonKey)||"{}")||{};
-  $("projectBrief").value=localStorage.getItem(moduleKey+".brief")||"";
 } catch {}
 const comparisonId=p=>p.doi?"paper:"+p.doi:p.full_name;
-const snapshot=p=>JSON.stringify(p.doi?[p.title,p.abstract]:[p.description,p.events.slice(0,5).map(e=>e.text)]);
+const pinned=p=>{
+  if(!p) return;
+  const prefix=`https://github.com/${p.full_name}/commit/`;
+  return [p.activity_url,...(p.events||[]).filter(e=>e.kind==="commit").map(e=>e.url)]
+    .find(url=>typeof url==="string" && url.startsWith(prefix) && /^[a-f0-9]{40}$/.test(url.slice(prefix.length)));
+};
+const snapshot=p=>JSON.stringify(p.doi?[p.title,p.abstract]:[p.description,p.pushed_at,pinned(p),p.events.slice(0,5).map(e=>[e.text,e.url])]);
+const fmtScore=value=>Number.isFinite(value)?value.toFixed(4):"—";
+function similarityOf(p,id=selected){
+  if(id!=null) return p.similarities?.[id]?.score;
+  const area=$("direction").selectedIndex>0?$("direction").value:"";
+  const scores=p.ideas.filter(key=>!area||idea(key)?.category===area)
+    .map(key=>p.similarities?.[key]?.score).filter(Number.isFinite);
+  return scores.length?Math.max(...scores):undefined;
+}
+function searchOrder(a,b,id=selected){
+  return (similarityOf(b,id)??-2)-(similarityOf(a,id)??-2);
+}
+function featureOrder(a,b){
+  const rank=p=>Number.isFinite(p.comparison?.score)?2:p.comparison?1:0;
+  return rank(b)-rank(a) || (b.comparison?.score??b.relevance)-(a.comparison?.score??a.relevance) || age(a)-age(b);
+}
+function evidenceLabel(key){
+  const labels={repository:tr("仓库名和公开简介"),abstract:tr("标题和摘要"),title:tr("仅标题"),
+    snapshot:t("项目说明与仓库样本","Project text and repository sample"),pair:t("两个公开仓库样本","Two public repository samples"),
+    code:t("Python 函数","Python functions"),doc:t("文档字符串","Docstrings"),requirement:t("依赖","Requirements"),readme:"README"};
+  return labels[key]||key;
+}
+function searchScore(p,id){
+  const match=p.similarities?.[id];
+  if(!Number.isFinite(match?.score)) return "";
+  return `<small class="matchValue" title="${esc(tr("评分依据")+" · "+evidenceLabel(match.basis))}">RepoSim4Py · ${fmtScore(match.score)}</small>`;
+}
 function updateAllModules(){
   db.projects.forEach(updateModules);
   db.papers.forEach(updateModules);
@@ -1022,7 +1237,8 @@ function updateAllModules(){
 function updateModules(p){
   const saved=comparisons[comparisonId(p)];
   p.comparison=null;
-  if(saved && saved.snapshot===snapshot(p) && saved.rules===moduleText && saved.brief===$("projectBrief").value.trim()){
+  const refOk=!saved?.reference || db.projects.some(item=>pinned(item)===saved.reference);
+  if(saved && refOk && saved.snapshot===snapshot(p) && saved.rules===moduleText && (saved.reference || saved.brief===savedBrief)){
     p.comparison=saved;
     p.relevance=saved.level;
     p.modules=saved.matches;
@@ -1032,17 +1248,41 @@ function updateModules(p){
   p.relevance=p.modules[0]?.level||0;
 }
 function moduleBadge(m,extra=0){
-  const label=m?m.name+" · "+["",tr("弱关联"),tr("中关联"),tr("强关联")][m.level]:tr("模块待判断");
-  return `<span class="matchBadge level${m?.level||0}" title="${esc(label)}"><span class="ell">${esc(label)}</span>${extra?" +"+extra:""}</span>`;
+  const strength=["资料不足","无关联","弱关联","中关联","强关联"];
+  const value=Number.isFinite(m?.score)?fmtScore(m.score):tr(strength[m?.level+1]||"资料不足");
+  const label=m?m.name+" · "+value:tr("模块待判断");
+  return `<span class="matchBadge level${Math.max(0,m?.level||0)}" title="${esc(label)}"><span class="ell">${esc(label)}</span>${extra?" +"+extra:""}</span>`;
 }
 function projectBadge(p){
-  if(!p.comparison) return p.modules.length?tr("初筛")+" · "+moduleBadge(p.modules[0],p.modules.length-1):tr("待功能分析");
-  const level=p.relevance;
-  return `<span class="matchBadge level${Math.max(0,level)}">AI · ${["资料不足","无关联","弱关联","中关联","强关联"].map(tr)[level+1]}${p.modules.length?" · "+esc(p.modules[0].name):""}</span>`;
+  const c=p.comparison;
+  const score=similarityOf(p);
+  if((!c || $("order").value==="检索相似度最高") && Number.isFinite(score)){
+    const kind=selected||p.ideas.length===1?t("检索","Search"):t("最高检索分","Best search");
+    return `<span class="matchBadge level2">RepoSim4Py · ${kind} ${fmtScore(score)}</span>`;
+  }
+  if(!c) return p.modules.length?tr("初筛")+" · "+moduleBadge(p.modules[0],p.modules.length-1):tr("待功能分析");
+  const label=c.provider==="RepoSim4Py"?(Number.isFinite(c.score)?fmtScore(c.score):tr("资料不足")):
+    ["资料不足","无关联","弱关联","中关联","强关联"].map(tr)[c.level+1];
+  return `<span class="matchBadge level${Math.max(0,c.level)}"><span class="ell">${esc(c.provider)} · ${label}${p.modules.length?" · "+esc(p.modules[0].name):""}</span></span>`;
+}
+function localDetails(p){
+  const c=p.comparison;
+  const title=p.doi?tr("文献文本相似度"):c.reference?tr("仓库相似度"):t("项目文本相似度","Project text similarity");
+  const hint={no_commit:t("暂无固定提交","No pinned commit"),no_views:t("未找到可用文件","No usable files"),unavailable:t("仓库样本暂不可用","Repository sample unavailable")};
+  const views=Object.keys(c.samples).length?`<div class="matchEvidence">${["code","doc","requirement","readme"].map(key=>
+    `<div><span>${evidenceLabel(key)} · ${c.samples[key]||0}</span><strong>${fmtScore(c.views[key])}</strong></div>`).join("")}</div>`:"";
+  return `<h4>${title} · ${fmtScore(c.score)}</h4>
+    <p class="hint">RepoSim4Py · ${esc(c.model)} · ${tr("余弦相似度")}</p>
+    <p>${tr("评分依据")} · ${evidenceLabel(c.evidence)}${c.fallback?" · "+hint[c.fallback]:""}<br>${esc(c.reason)}</p>
+    <div class="links sampleLinks">${c.reference?link(c.reference,t("参考仓库","Reference")+" · "+c.local):""}${c.commit?link(c.commit,t("固定提交","Commit")+" · "+c.commit.slice(-40,-32)):""}</div>
+    ${views}${p.modules.length?`<h4>${t("相似度最高的模块","Closest modules")}</h4>`:""}
+    ${p.modules.map(m=>`<div class="matchRow">${moduleBadge(m)}<p>${Object.entries(m.views).map(([k,v])=>evidenceLabel(k)+" "+fmtScore(v)).join(" · ")||evidenceLabel(c.evidence)}</p></div>`).join("")}
+    <p class="hint">${t("分数范围为 −1 到 1，用于比较相似程度。请结合原文判断能否复用。","Scores range from −1 to 1. Review the original evidence before deciding what you can reuse.")}</p>`;
 }
 function moduleDetails(p){
   const c=p.comparison;
   const settings=`<button data-configure="${p.doi?"papers":"projects"}">${tr("模块设置")}</button>`;
+  if(c?.provider==="RepoSim4Py") return localDetails(p)+settings;
   if(c) return `<h4>${p.doi?t("研究与项目的关联","Research relevance"):tr("主要功能对比")} · ${projectBadge(p)}</h4>
     <p>${esc(c.reason)}</p><h4>${tr("本项目")}</h4><p>${esc(c.local)}</p>
     <h4>${esc(p.title||p.full_name)}</h4><p>${esc(c.external)}</p>
@@ -1052,34 +1292,51 @@ function moduleDetails(p){
   return `<h4>${tr("本项目模块关联度")}</h4>`+p.modules.map(m=>
     `<div class="matchRow">${moduleBadge(m)}<p>${m.hits.map(h=>esc(tr(h.source)+t("命中「"," matched “")+h.found.join(t("、",", "))+t("」","”"))).join(" · ")}</p></div>`
   ).join("")+(p.modules.length?"":tr("暂无关键词命中，请在模块设置中补充关键词。"))+
-    `<p class="hint">${p.doi?t("关键词在本机匹配。可用大模型比较公开标题、摘要与项目功能。","Keywords are matched locally. AI can compare the public title and abstract with your project."):t("关键词匹配是本地初筛。大模型分析会依据公开简介和进展补充语义关联，并显示判断理由。","Keyword matching is a local first pass. AI analysis uses public descriptions and activity to add semantic relevance with an explanation.")}</p>${settings}`;
+    `<p class="hint">${t("以上为关键词初筛。选择关联分析，用 RepoSim4Py 在本机比较模块。","This is a keyword preview. Choose Compare features for local RepoSim4Py scores.")}</p>${settings}`;
+}
+function rankingNotice(){
+  if(reposimConfigured==null) return t("暂未确认 RepoSim4Py 状态。如刚升级，请重启看板服务。","Could not confirm RepoSim4Py status. Restart the dashboard after an upgrade.");
+  return reposimConfigured===false?t("本机未配置 RepoSim4Py，检索保留原排序。按 README 运行 tools/setup_reposim.py 可启用评分。","RepoSim4Py is not configured. Search keeps source ordering. Follow the README to run tools/setup_reposim.py."):
+    t("RepoSim4Py 在本机按检索词与仓库简介、文献标题及可用摘要的相似度排序。","RepoSim4Py ranks repository descriptions and paper titles with available abstracts locally against your search terms.");
+}
+function updateModuleNotice(){
+  const papers=$("moduleDialog").dataset.collection==="papers", local=$("moduleProvider").value==="RepoSim4Py";
+  const showRef=local && !papers && db.projects.length>1 && $("moduleReference").options.length>1;
+  $("moduleReference").hidden=!showRef;
+  $("projectBrief").parentElement.hidden=showRef && !!$("moduleReference").value;
+  const cloud=t("功能说明、模块和公开资料会发送给所选服务商。每批最多 10 条，调用两次，可能产生费用。请勿填写敏感信息。","Your description, modules and public evidence go to this provider. Each batch of up to 10 items makes two potentially billable requests. Omit sensitive information.");
+  const info=papers?t("按标题和可用摘要比较文献，不下载全文。","Papers use titles and available abstracts. No full text is downloaded."):
+    t("按固定提交抽样读取 Python 函数、文档字符串、依赖和 README。可选已收录仓库作为比较基准。","Samples Python functions, docstrings, dependencies and README at pinned commits. Optionally select a tracked repository as a reference.");
+  $("moduleNotice").textContent=!local?cloud:!reposimConfigured?rankingNotice():info+t(" 模块和说明只在本机计算。"," Your modules and brief stay on this device.");
+  $("moduleAnalyze").textContent=local?t("开始本地关联分析","Start local comparison"):tr("开始关联分析");
 }
 function openModuleDialog(analysis,collection=section){
-  const busy=$("moduleAnalyze").disabled;
-  if(!busy){
-    $("moduleDialog").dataset.collection=collection;
+  const dialog=$("moduleDialog");
+  if(!$("moduleAnalyze").disabled){
+    dialog.dataset.collection=collection;
     $("moduleText").value=moduleText;
-    $("moduleError").textContent="";
-    $("moduleStatus").textContent="";
+    $("projectBrief").value=savedBrief;
+    $("moduleError").textContent=$("moduleStatus").textContent="";
+    $("moduleProvider").value="RepoSim4Py";
+    $("moduleReference").replaceChildren(new Option(t("按功能说明或模块比较","Use description or modules"),""),
+      ...db.projects.filter(pinned).map(p=>new Option(t("参考仓库 · ","Reference · ")+p.full_name,p.full_name)));
+    const count=collection==="papers"?paperCount(db.papers.length):projectCount(db.projects.length);
+    $("moduleTitle").textContent=analysis?`${tr("关联分析")} · ${t("全部 ","All ")}${count}`:t("本项目的模块","Project modules");
+    $("moduleSettingsActions").hidden=analysis;
+    $("moduleAnalyze").classList.toggle("primary",analysis);
+    updateModuleNotice();
   }
-  const papers=$("moduleDialog").dataset.collection==="papers";
-  const count=papers?paperCount(db.papers.length):projectCount(db.projects.length);
-  $("moduleTitle").textContent=analysis?`${tr("关联分析")} · ${count}`:t("本项目的模块","Project modules");
-  $("moduleNotice").textContent=papers?
-    t("模型先将本项目功能和每篇文献的研究内容分别概括为一句话（各最多 1000 字），再比较关联度。所选服务商会收到功能说明、模块、公开标题和摘要。每批最多 10 篇，调用两次。请勿填写敏感内容。","The model summarizes your project and each study in one sentence each (up to 1,000 characters), then compares them. The provider receives your description, modules, public titles and abstracts. Each batch of up to 10 papers uses two requests. Omit sensitive details."):
-    t("先将本项目和每个公开项目分别总结为一句话（各最多 1000 字），再比较主要功能。功能说明、模块设置和仓库公开信息会发送给所选服务商，请勿填写敏感内容。每批最多 10 个项目，调用两次。","The model summarizes each project in one sentence of up to 1,000 characters, then compares their features. Your description, modules and public repository data go to the selected provider. Omit sensitive details. Each batch of up to 10 projects uses two requests.");
-  $("moduleSettingsActions").hidden=analysis;
-  $("moduleAnalyze").classList.toggle("primary",analysis);
-  $("moduleAnalyze").textContent=analysis?tr("开始关联分析"):tr("使用大模型分析关联");
-  $("moduleDialog").showModal();
-  if(analysis && !busy) $("moduleProvider").focus();
+  dialog.showModal();
+  if(analysis && !$("moduleAnalyze").disabled) $("moduleProvider").focus();
 }
 $("modules").onclick=()=>openModuleDialog(false);
 $("preAnalyze").onclick=()=>openModuleDialog(true);
-$("moduleDialog").onclose=()=>{
-  $("moduleSettingsActions").hidden=false;
-};
 $("moduleDefaults").onclick=()=>$("moduleText").value=defaults();
+$("moduleReference").onchange=$("moduleProvider").onchange=()=>{
+  $("moduleStatus").textContent=$("moduleError").textContent="";
+  updateModuleNotice();
+};
+$("moduleSearch").onclick=()=>{$("moduleDialog").close();$("add").click();};
 $("moduleAnalyze").onclick=async()=>{
   if($("moduleProvider").value==="OpenRouter" && modelConfig && !modelConfig.openrouter_configured){
     openModelSetup();
@@ -1088,39 +1345,58 @@ $("moduleAnalyze").onclick=async()=>{
   let rules;
   try {rules=parseModules($("moduleText").value.trim());} catch(error){$("moduleError").textContent=error.message;return;}
   const status=$("moduleStatus"), provider=$("moduleProvider").value;
-  const brief=$("projectBrief").value.trim(), value=$("moduleText").value.trim();
+  const value=$("moduleText").value.trim();
   const papers=$("moduleDialog").dataset.collection==="papers";
-  const items=(papers?db.papers:db.projects).slice(), count=papers?paperCount:projectCount;
+  const local=provider==="RepoSim4Py", reference=local&&!papers&&!$("moduleReference").hidden?$("moduleReference").value:"";
+  const brief=reference?"":$("projectBrief").value.trim();
+  const referenceCommit=()=>pinned(db.projects.find(p=>p.full_name===reference));
+  const expectedReference=reference && referenceCommit();
+  const items=papers?db.papers.slice():db.projects.filter(p=>p.full_name!==reference), count=papers?paperCount:projectCount;
   if(!items.length){status.textContent=papers?t("暂无可分析的文献","No papers to analyze"):tr("暂无可分析的项目");return;}
   const controls=[...$("moduleForm").elements].filter(x=>!x.hasAttribute("data-close"));
   controls.forEach(x=>x.disabled=true);
   $("preAnalyze").textContent=tr("分析中…");
   $("moduleError").textContent="";
-  let done=0;
+  let done=0, persisted=true;
   try {
-    for(let i=0;i<items.length;i+=10){
-      const batch=items.slice(i,i+10);
-      status.textContent=provider+t(" 正在总结并比较 · "," summarizing and comparing · ")+done+"/"+items.length;
+    const size=local&&!papers?3:10;
+    for(let i=0;i<items.length;i+=size){
+      const batch=items.slice(i,i+size);
+      status.textContent=provider+(local?t(" 本机计算中 · "," scoring locally · "):t(" 正在总结并比较 · "," summarizing and comparing · "))+done+"/"+items.length;
       const targets=papers?{kind:"paper",papers:batch.map(p=>p.doi)}:{projects:batch.map(p=>p.full_name)};
+      if(reference) targets.reference=reference;
       const result=await api("module-comparisons",{provider,brief,...targets,modules:rules,language});
       if(!result.comparisons) throw Error(tr("请重启看板服务以启用两步分析"));
+      if(batch.some(p=>!result.comparisons[p.doi||p.full_name] || !Array.isArray(result.results?.[p.doi||p.full_name])))
+        throw Error(tr("模型返回的模块关联结果不完整，请重试"));
+      if(reference && (!expectedReference || referenceCommit()!==expectedReference ||
+          batch.some(p=>result.comparisons[p.full_name].reference!==expectedReference)))
+        throw Error(t("参考仓库的提交已变化，请刷新后重新分析。","The reference commit changed. Refresh and compare again."));
+      // A partial run must never mix scores from two different baselines.
+      if(!done) comparisons=Object.fromEntries(Object.entries(comparisons).filter(([key])=>key.startsWith("paper:")!==papers));
       for(const p of batch){
         const id=p.doi||p.full_name;
         comparisons[comparisonId(p)]={...result.comparisons[id],matches:result.results[id],
-          provider,model:result.model,effort:result.effort,snapshot:snapshot(p),rules:value,brief};
+          provider:result.provider,model:result.model,effort:result.effort,
+          snapshot:snapshot(p),rules:value,brief};
       }
       moduleRules=rules; moduleText=value;customModules=true;
-      localStorage.setItem(moduleKey,value);
-      localStorage.setItem(moduleKey+".brief",brief);
-      localStorage.setItem(comparisonKey,JSON.stringify(comparisons));
+      if(!reference) savedBrief=brief;
+      try {
+        localStorage.setItem(moduleKey,value);
+        localStorage.setItem(moduleKey+".brief",savedBrief);
+        localStorage.setItem(comparisonKey,JSON.stringify(comparisons));
+      } catch { persisted=false; }
       updateAllModules();
+      if(section===$("moduleDialog").dataset.collection) $("order").value="功能关联度最高";
       results();
       done+=batch.length;
-      status.textContent=t("已比较 "+count(done),count(done)+" compared")+" · "+result.model+(result.effort==="low"?" · "+tr("轻度推理"):"");
+      status.textContent=t("已比较 "+count(done),count(done)+" compared")+" · "+(result.engine||result.provider)+" · "+result.model+(result.effort==="low"?" · "+tr("轻度推理"):"");
     }
-    toast(papers?t("关联分析完成，点击文献查看两份总结","Comparison complete. Open a paper to see both summaries."):tr("功能对比完成，点击项目查看两份总结"));
+    toast(local?t("本机分析完成，打开卡片查看评分依据","Local analysis complete. Open a card for scoring evidence."):papers?t("关联分析完成，点击文献查看两份总结","Comparison complete. Open a paper to see both summaries."):tr("功能对比完成，点击项目查看两份总结"));
   } catch(error) {status.textContent=t("已完成 "+count(done)+"。",count(done)+" completed. ")+(error.message==="无此入口"?tr("请重启看板服务以启用两步分析"):error.message);}
   finally {
+    if(!persisted) status.textContent+=t(" · 浏览器未能保存全部结果，刷新后可能丢失。"," · Some results could not be saved and may be lost on reload.");
     controls.forEach(x=>x.disabled=false);
     $("preAnalyze").innerHTML=icon("spark")+tr("关联分析");
     if(!$("moduleDialog").open) toast(status.textContent);
@@ -1132,8 +1408,10 @@ $("moduleForm").onsubmit=e=>{
   let rules;
   try {rules=parseModules(value);}
   catch(error){$("moduleError").textContent=error.message;return;}
-  try {localStorage.setItem(moduleKey,value);localStorage.setItem(moduleKey+".brief",$("projectBrief").value.trim());localStorage.removeItem(comparisonKey);comparisons={};}
+  const brief=$("projectBrief").parentElement.hidden?savedBrief:$("projectBrief").value.trim();
+  try {localStorage.setItem(moduleKey,value);localStorage.setItem(moduleKey+".brief",brief);localStorage.removeItem(comparisonKey);comparisons={};}
   catch {$("moduleError").textContent=tr("浏览器无法保存设置，请允许本站使用本地存储。");return;}
+  savedBrief=brief;
   moduleText=value;customModules=true;
   moduleRules=rules;
   updateAllModules();
@@ -1143,24 +1421,30 @@ $("moduleForm").onsubmit=e=>{
 };
 
 function navigate(page=location.hash.slice(1)) {
+  const previousGuidePage=guidePageKey();
   if(page==="papers/agentero") { page="papers"; views.papers="agentero"; }
   if(page==="projects/agentero") { page="projects"; views.projects="agentero"; }
   section=Object.hasOwn(labels,page)?page:"projects";
+  if(previousGuidePage!==guidePageKey()) guideDriver?.destroy();
   const isIdea=section==="ideas", papers=section==="papers";
   $("keyword").value=""; $("direction").selectedIndex=0;
   $("status").innerHTML=(isIdea ? ["全部来源",...ideaOrigins] : papers ? ["全部类型",...Object.values(paperTypes)] :
     ["全部状态","近 7 天活跃","近 30 天活跃","近期未更新","已归档"]).map(option).join("");
   $("order").innerHTML=(isIdea ? ["最新录入","最早录入","关联项目最多","关联文献最多"] :
-    papers ? ["最近更新","引用最多","最新发表","名称排序","功能关联度最高"] :
-    ["最近更新","星标最多","最早更新","名称排序","功能关联度最高"]).map(option).join("");
+    papers ? ["最近更新","引用最多","最新发表","名称排序","功能关联度最高","检索相似度最高"] :
+    ["最近更新","星标最多","最早更新","名称排序","功能关联度最高","检索相似度最高"]).map(option).join("");
   selected=null; metric=""; offset=0;
-  if (db) render();
+  if (db) {
+    render();
+    scheduleGuide();
+  }
   if(section==="conversations") loadConversationState(true);
 }
 function go(page, id=null, name="") {
   history.pushState(null,"","#"+page);
   navigate(page);
   selected=id; metric=name;
+  if(id && (page==="projects"||page==="papers")) $("order").value="检索相似度最高";
   if (metric==="active") { $("status").selectedIndex=1; metric=""; }
   if ($("drawer").open) $("drawer").close();
   render();
@@ -1181,11 +1465,11 @@ function render() {
   $("meta").innerHTML=icon("clock",14)+esc(metaText)+
     `<span class="wide"> &nbsp;·&nbsp; </span><span class="wide">${icon(papers?"book":"github",15)} &nbsp; GitHub · Crossref</span>`;
   $("metrics").innerHTML=[
-    ["bulb",tr("全部灵感"),db.ideas.length,"ideas","#ffa660"],
-    ["box",t("跟踪项目","Projects"),db.projects.length,"projects","#71b5ff"],
-    ["book",t("相关文献","Papers"),db.papers.length,"papers","#55d6de"],
-    ["pulse",t("近 7 天活跃","Active (7d)"),db.projects.filter(p=>!p.archived && age(p)<7).length,"active","#49d3a3"],
-    ["tag",t("版本发布","Releases"),db.projects.reduce((n,p)=>n+p.events.filter(e=>e.kind==="release").length,0),"releases","#ba9aff"]
+    ["bulb",tr("全部灵感"),db.ideas.length,"ideas","var(--orange)"],
+    ["box",t("跟踪项目","Projects"),db.projects.length,"projects","var(--blue)"],
+    ["book",t("相关文献","Papers"),db.papers.length,"papers","var(--cyan)"],
+    ["pulse",t("近 7 天活跃","Active (7d)"),db.projects.filter(p=>!p.archived && age(p)<7).length,"active","var(--green)"],
+    ["tag",t("版本发布","Releases"),db.projects.reduce((n,p)=>n+p.events.filter(e=>e.kind==="release").length,0),"releases","var(--purple)"]
   ].map(([ic,text,n,key,c])=>`<button class="plain" data-metric="${key}" style="--color:${c}">${icon(ic)}<span>${text}</span><b>${n}</b></button>`).join("");
   news=db.ideas.filter(i=>i.origin==="AI");
   // Never rotate private conversation titles through the dashboard banner.
@@ -1196,8 +1480,8 @@ function render() {
   }
   drawNews();
   $("heading").innerHTML=icon({projects:"branch",papers:"book",ideas:"bulb",conversations:"chat",runs:"history",deployments:"box"}[section])+labels[section]();
+  $("guide").hidden=!guidedSections.has(section);
   $("modules").hidden=$("preAnalyze").hidden=!tracking;
-  $("preAnalyze").disabled=!(papers?db.papers:db.projects).length;
   $("preAnalyze").innerHTML=icon("spark")+($("moduleAnalyze").disabled?tr("分析中…"):tr("关联分析"));
   $("preAnalyze").title=papers?t("比较全部文献与本项目的模块","Compare all papers with this project"):db.projects.length?tr("比较全部项目与本项目的模块"):tr("暂无可分析的项目");
   $("deploy").hidden=!["projects","deployments"].includes(section);
@@ -1344,7 +1628,7 @@ function results() {
     }).sort([(a,b)=>age(a)-age(b)||(papers?b.published.localeCompare(a.published):b.stars-a.stars),
       (a,b)=>papers?(b.citations??-1)-(a.citations??-1):b.stars-a.stars,
       (a,b)=>papers?b.published.localeCompare(a.published):age(b)-age(a),(a,b)=>short(a).localeCompare(short(b)),
-      (a,b)=>b.relevance-a.relevance||age(a)-age(b)][sort]);
+      featureOrder,(a,b)=>searchOrder(a,b)||age(a)-age(b)][sort]);
     count=drawn.length;
     if(count) html=board ? kanban(drawn,papers?"paper":"project") : timeline ? chart() :
       view==="agentero" ? `<div id="${papers?"paperMap":"projectMap"}" class="empty">${papers?t("正在绘制文献地图…","Drawing paper map…"):t("正在分析项目关系…","Analyzing project relationships…")}</div>` : table();
@@ -1512,8 +1796,8 @@ async function stopBatch(id){
 // Activity columns are calculated from evidence. Follow-up stages are user decisions.
 const activityColumns=["今日更新","1–6 天前","7–29 天前","更早或已归档"];
 const paperColumns=["近 30 天","30 天至 1 年","1 至 3 年","3 年前及更早"];
-const columnColors=["#53d6b2","#65afff","#b79aff","#94a6bd"];
-const stageColors=["#9cacc1","#66afff","#ffab64","#4dd5a8"];
+const columnColors=["var(--green)","var(--blue)","var(--purple)",fallbackColor];
+const stageColors=[fallbackColor,"var(--blue)","var(--orange)","var(--green)"];
 function activityColumn(p) {
   if(p.archived || !p.last) return 3;
   const days=age(p);
@@ -1543,7 +1827,7 @@ function repoCard(p,idx) {
 }
 function paperCard(p) {
   const doi=esc(p.doi);
-  return `<div class="cardMeta">${tag(paperTypes[p.type]||p.type,"#55d6de")}<time>${esc(p.published)}</time></div>
+  return `<div class="cardMeta">${tag(paperTypes[p.type]||p.type,"var(--cyan)")}<time>${esc(p.published)}</time></div>
     <button class="plain ideaTitle" data-paper="${doi}" title="${esc(p.title)}">${esc(p.title)}</button>
     <div class="paperByline">${[p.authors,p.venue].filter(Boolean).map(text=>`<div class="ell" title="${esc(text)}">${esc(text)}</div>`).join("")}</div>
     <button class="plain matchLink" data-paper="${doi}" aria-label="${t("查看模块关联依据","View module relevance")}">${projectBadge(p)}${icon("right",13)}</button>
@@ -1560,7 +1844,7 @@ function ideaMatches(i) {
     `<button class="plain" data-related="${i.id}">${icon("box",14)}${projectCount(related(i.id).length)}${i.error?` · ${tr("检索失败")}`:""}</button>
     <button class="plain" data-papers="${i.id}">${icon("book",14)}${paperCount(relatedPapers(i.id).length)}${i.paper_error?` · ${tr("检索失败")}`:""}</button>`;
 }
-function recordLinks(items,compact=false) {
+function recordLinks(items,id,compact=false) {
   // Distinct DOIs can share a title. Disambiguate their labels without merging them.
   const titles=new Map();
   for(const p of items) if(p.doi) titles.set(p.title,(titles.get(p.title)||0)+1);
@@ -1569,7 +1853,7 @@ function recordLinks(items,compact=false) {
     const key=p.doi?`data-paper="${esc(p.doi)}"`:`data-name="${title}"`;
     const doi=p.doi && titles.get(p.title)>1?`<small>DOI · ${esc(p.doi)}</small>`:"";
     return `<button class="plain ${compact?"ideaLink":"rowlink"}" ${key} title="${title}">
-      <span><span class="recordTitle">${title}</span>${doi}</span>${compact?"":icon("right")}</button>`;
+      <span><span class="recordTitle">${title}</span>${searchScore(p,id)}${doi}</span>${compact?"":icon("right")}</button>`;
   });
 }
 function ideaGroup(i,kind,q) {
@@ -1577,7 +1861,7 @@ function ideaGroup(i,kind,q) {
   const label=papers?t("相关研究","Related research"):t("相关项目","Related projects");
   const items=papers?relatedPapers(i.id):related(i.id);
   const error=papers?i.paper_error:i.error;
-  const rows=recordLinks(items,true);
+  const rows=recordLinks(items,i.id,true);
   const limit=3, more=rows.length-limit;
   const key=`${i.id}:${kind}`;
   const reveal=expandedIdeaGroups.has(key) || (q && !collapsedSearchGroups.has(key) &&
@@ -1760,7 +2044,7 @@ function drawer(title,html) {
   $("drawer").scrollTop=0;
 }
 function linkedIdeas(p) {
-  const rows=p.ideas.map(idea).map(i=>`<button class="rowlink plain" data-idea="${i.id}">${esc(i.title)}${icon("right")}</button>`);
+  const rows=p.ideas.map(idea).map(i=>`<button class="rowlink plain" data-idea="${i.id}"><span>${esc(i.title)}</span>${searchScore(p,i.id)}${icon("right")}</button>`);
   return `<h4>${tr("关联灵感")} · ${rows.length}</h4>${rows.join("")||tr("尚无关联灵感")}`;
 }
 function projectDetail(p) {
@@ -1776,7 +2060,7 @@ function projectDetail(p) {
 }
 function paperDetail(p){
   const events=p.events||[];
-  drawer(tr("文献详情"),`<div style="--color:#55d6de">${tag(paperTypes[p.type]||p.type,"#55d6de")}
+  drawer(tr("文献详情"),`<div style="--color:var(--cyan)">${tag(paperTypes[p.type]||p.type,"var(--cyan)")}
     <h3>${esc(p.title)}</h3>
     <div class="links"><span>${esc(p.authors)}</span><span>${esc(p.venue)}</span>${link(p.url,"DOI · "+p.doi)}</div>
     <div class="paperFacts"><span>${tr("文献发表")} · ${esc(p.published)}</span><span>Crossref · ${citationCount(p.citations)}</span>
@@ -1802,12 +2086,12 @@ function ideaDetail(i){
     <button data-related="${i.id}">${icon("board")}${tr("查看关联项目")}</button>
     <button data-papers="${i.id}">${icon("book")}${tr("查看关联文献")}</button>${projects.length?`<button data-compare="${i.id}">${tr("部署比较")}</button>`:""}</div>
     <h4>${tr("关联项目")} · ${projects.length}</h4>
-    ${recordLinks(projects).join("")||tr("尚无匹配记录")}
+    ${recordLinks(projects,i.id).join("")||tr("尚无匹配记录")}
     <h4>${tr("关联文献")} · ${papers.length}</h4>
     ${i.paper_searched?`<p class="hint">Crossref · ${esc(conversationDate(i.paper_searched))}</p>`:""}
     ${i.paper_error?`<p class="warning">${esc(feedback(i.paper_error))}</p>`:""}
     ${!local&&(!i.paper_searched||i.paper_error||!papers.length)?`<button data-retry-papers="${i.id}" ${active(i.id)?"disabled":""}>${icon("sync")}${t("用已保存的关键词查文献","Search papers with saved terms")}</button>`:""}
-    ${recordLinks(papers).join("")||tr("尚无匹配记录")}`);
+    ${recordLinks(papers,i.id).join("")||tr("尚无匹配记录")}`);
 }
 async function sync(id=null,papersOnly=!id&&section==="papers") {
   try{
@@ -2052,6 +2336,7 @@ copyPrompt.onclick=async()=>{
 };
 $("add").onclick=()=>{
   $("formError").textContent="";
+  $("rankNotice").textContent=rankingNotice();
   $("editor").showModal();
   $("form").elements.title.focus();
 };
@@ -2179,6 +2464,7 @@ document.addEventListener("click",e=>{
       history.replaceState(null,"",views[section]==="agentero"?`#${section}/agentero`:`#${section}`);
     }
     results();
+    scheduleGuide();
   }
   if(d.group){
     grouping[section]=d.group;
@@ -2207,6 +2493,7 @@ document.querySelectorAll("dialog").forEach(dialog=>dialog.addEventListener("cli
   const r=dialog.getBoundingClientRect();
   if(e.target===dialog&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))dialog.close();
 }));
+document.querySelectorAll("dialog").forEach(dialog=>dialog.addEventListener("close",()=>setTimeout(scheduleGuide,80)));
 window.addEventListener("hashchange",()=>navigate());
 document.querySelectorAll('a[href^="#"]').forEach(a=>a.addEventListener("click",()=>{
   if(a.hash===location.hash)navigate();

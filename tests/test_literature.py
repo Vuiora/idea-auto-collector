@@ -9,7 +9,7 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.parse import parse_qs, urlsplit
 
-from idea_collector import literature
+from idea_collector import literature, reposim
 
 
 def work(**changes):
@@ -34,9 +34,32 @@ def work(**changes):
 
 class LiteratureTests(unittest.TestCase):
     def setUp(self):
+        # The source adapter's fallback order and fields must work without a model.
+        encoder = patch.object(reposim, "embed", side_effect=reposim.RepoSimUnavailable)
+        encoder.start()
+        self.addCleanup(encoder.stop)
         pacing = patch.dict(literature._NEXT_REQUEST, search=0.0, lookup=0.0)
         pacing.start()
         self.addCleanup(pacing.stop)
+
+    @patch.object(literature, "_get")
+    @patch.object(reposim, "embed")
+    def test_public_papers_are_scored_before_truncation(self, embed, get):
+        get.return_value = {"message": {"items": [
+            work(),
+            work(DOI="10.1234/other", title=["Drone inspection at scale"], abstract=None),
+            work(DOI="10.1234/excluded", title=["Other topic"], abstract=None),
+        ]}}
+        embed.return_value = [[1, 0], [0, 1], [1, 0]]
+        (result,) = literature.search_papers("drone inspection language:python", limit=1)
+        texts = embed.call_args.args[0]
+        self.assertEqual(len(texts), 3)
+        self.assertEqual(texts[0], "drone inspection")
+        self.assertIn("Inspect & map infrastructure.", texts[1])
+        self.assertEqual(texts[2], "Drone inspection at scale")
+        self.assertEqual(result["doi"], "10.1234/other")
+        self.assertEqual(result["similarity"]["basis"], "title")
+        self.assertEqual(result["similarity"]["score"], 1.0)
 
     def test_normalize_doi_and_url_handle_common_forms_and_special_suffix(self):
         self.assertEqual(

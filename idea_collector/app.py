@@ -37,6 +37,9 @@ ASSETS = {
     "/": ("ideas.html", "text/html"),
     "/prompts.md": ("prompts.md", "text/plain"),
     "/ideas.css": ("ideas.css", "text/css"),
+    "/usage.css": ("usage.css", "text/css"),
+    "/usage.js": ("usage.js", "text/javascript"),
+    "/usage.html": ("usage.html", "text/html"),
     "/driver.css": ("driver.css", "text/css"),
     "/ideas.js": ("ideas.js", "text/javascript"),
     "/agentero.mjs": ("agentero.mjs", "text/javascript"),
@@ -58,6 +61,7 @@ def collect(
     run, idea_id = job
     errors, added = [], []
     matched, paper_matches = set(), set()
+    unranked = set()
     updated = paper_updates = completed = 0
 
     paper_outage = None
@@ -71,17 +75,19 @@ def collect(
             search, save, hits, key = search_projects, store.save_search, matched, "full_name"
         for idea in ideas:
             if papers and paper_outage:
-                save(idea["id"], [], paper_outage)
+                save(idea["id"], [], paper_outage, query=idea["query"])
                 continue
             try:
                 found = search(idea["query"], limit=3)
-                save(idea["id"], found)
+                save(idea["id"], found, query=idea["query"])
+                if found and not any("similarity" in item for item in found):
+                    unranked.add("Crossref" if papers else "GitHub")
                 hits.update(p[key].casefold() for p in found)
             except (RuntimeError, ValueError, OSError, HTTPException) as exc:
                 message = str(exc)[:500]
                 if isinstance(exc, CrossrefUnavailable):
                     paper_outage = message
-                save(idea["id"], [], message)
+                save(idea["id"], [], message, query=idea["query"])
                 title = "对话灵感" if idea["origin"] == "对话采集" else idea["title"]
                 errors.append(f"{'Crossref' if papers else 'GitHub'} · {title}：{message}")
 
@@ -197,6 +203,8 @@ def collect(
         if source != "papers":
             refresh = f"刷新 {updated} 个项目，新增 {len(added)} 条灵感，" + refresh
         summary = rounds_text + refresh + summary
+    if unranked:
+        summary += f" · {' / '.join(sorted(unranked))} 未使用 RepoSim4Py，保留原排序"
     error = "；".join(errors[:3])
     if len(errors) > 3:
         error += f"（共 {len(errors)} 项异常）"
@@ -342,6 +350,10 @@ def make_server(store, port=0, *, fallback=False, instance=None):
                     from .model import public_model_config
 
                     return self.send(200, public_model_config(self.server.router_key))
+                if self.path == "/api/reposim":
+                    from .reposim import configured
+
+                    return self.send(200, {"configured": configured()})
                 if self.path in ("/api/conversations", "/api/conversations/board"):
                     from .conversations.reports import board_key
 
@@ -610,6 +622,7 @@ def main():
     opt.add_argument("--open", action="store_true", help="启动并用默认浏览器打开雷达")
     opt.add_argument("--brief", action="store_true", help="导出选题范围和近期进展")
     opt.add_argument("--sync", action="store_true", help="更新项目、文献与匹配结果")
+    opt.add_argument("--rank-existing", action="store_true", help="仅在本机补算已收录项目和文献缺少的检索相似度")
     opt.add_argument(
         "--scan-local", action="store_true", help="仅扫描已授权的本地对话来源"
     )
@@ -667,6 +680,11 @@ def main():
             print(json.dumps(result, ensure_ascii=False))
             return 0
         store = Radar(args.db)
+        if args.rank_existing:
+            from .association import score_saved
+
+            print(json.dumps(store.fill_missing_similarities(score_saved)))
+            return
         if args.add_source:
             source = store.save_conversation_source(*args.add_source)
             print(json.dumps({"id": source["id"], "provider": source["provider"]}))

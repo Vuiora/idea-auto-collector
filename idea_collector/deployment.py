@@ -214,7 +214,8 @@ class AlreadyRunning(Exception):
 def verify(info):
     port = info["port"]
     for asset in (
-        "ideas.html", "prompts.md", "ideas.css", "driver.css", "ideas.js",
+        "ideas.html", "prompts.md", "ideas.css", "usage.css", "usage.js", "usage.html",
+        "driver.css", "ideas.js",
         "agentero.mjs", "driver.mjs", "radar.svg",
     ):
         path = "/" if asset == "ideas.html" else "/" + asset

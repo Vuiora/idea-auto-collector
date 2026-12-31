@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import os
 import re
@@ -54,6 +55,7 @@ _KEYWORDS = {
 # Match whole phrases first so a compound contributes its terms only once.
 _PHRASES = re.compile("|".join(sorted(_KEYWORDS, key=len, reverse=True)))
 _NETWORK_LIMIT = 12
+_SNAPSHOT_FILE_BYTES = 128 * 1024
 
 
 def _keywords(query):
@@ -217,6 +219,8 @@ def _project(item, *, history=True):
     )
     if history:
         project["events"] = []
+        if isinstance(item.get("similarity"), dict):
+            project["similarity"] = item["similarity"]
     # pushed_at covers all branches. Only label an actual default-branch
     # commit as a commit, using its own timestamp and immutable permalink.
     try:
@@ -231,7 +235,9 @@ def _project(item, *, history=True):
 
 
 def search_projects(query: str, limit: int = 5) -> list[dict]:
-    """Find public projects, preferring recent pushes within GitHub's best matches."""
+    """Rank public candidates locally before fetching the selected commit histories."""
+    from .association import rerank
+
     if not isinstance(limit, int) or not 1 <= limit <= 10:
         raise RuntimeError("每次检索可返回 1 到 10 个项目")
     terms = _keywords(query)
@@ -264,10 +270,95 @@ def search_projects(query: str, limit: int = 5) -> list[dict]:
         and not item.get("private")
         and not item.get("archived")
         and item.get("visibility") == "public"
+        and _repo_name(item.get("full_name"))
     ]
-    candidates = [item for _, item in sorted(enumerate(items), key=score)[:limit]]
+    if not items:
+        return []
+    # Keep GitHub relevance and recency as the fallback and tie-breaker.
+    candidates = [item for _, item in sorted(enumerate(items), key=score)[:limit * 3]]
+    candidates = rerank(terms, candidates)
     with ThreadPoolExecutor(max_workers=3) as executor:
-        return list(executor.map(_project, candidates))
+        return list(executor.map(_project, candidates[:limit]))
+
+
+def public_snapshot(name: str, sha: str) -> dict[str, str]:
+    """Read a bounded, commit-pinned sample, rechecking visibility even on cache hits."""
+    _validate_name(name)
+    if not isinstance(sha, str) or not re.fullmatch("[0-9a-f]{40}", sha):
+        raise RuntimeError("GitHub 提交标识无效")
+    repo = _network_node(_get(f"repos/{name}"))
+    if not repo or repo["id"] != name.lower():
+        raise RuntimeError("只支持公开 GitHub 项目")
+    return _snapshot_files(name, sha).copy()
+
+
+@lru_cache(maxsize=16)
+def _snapshot_files(name, sha):
+    listing = _get(f"repos/{name}/git/trees/{sha}?recursive=1")
+    if not isinstance(listing, dict) or not isinstance(listing.get("tree"), list):
+        raise RuntimeError("GitHub 文件列表无效")
+    readmes, requirements, sources = [], [], []
+    for entry in listing["tree"]:
+        if not isinstance(entry, dict) or entry.get("type") != "blob":
+            continue
+        path, size = entry.get("path"), entry.get("size")
+        if (
+            entry.get("mode") not in ("100644", "100755")
+            or not isinstance(path, str) or len(path) > 512 or "\\" in path
+            or any(not part or part.startswith(".") for part in path.split("/"))
+            or type(size) is not int or not 0 < size <= _SNAPSHOT_FILE_BYTES
+        ):
+            continue
+        parts = path.lower().split("/")
+        if parts[-1] in ("readme.md", "readme.rst"):
+            readmes.append(entry)
+        elif parts[-1] == "requirements.txt":
+            requirements.append(entry)
+        elif parts[-1].endswith(".py") and not {"venv", "vendor", "node_modules"} & set(parts):
+            sources.append(entry)
+
+    def priority(entry):
+        path = entry["path"].lower()
+        parts = path.split("/")
+        secondary = parts[-1] in ("__init__.py", "setup.py") or any(
+            folder in ("docs", "examples", "tests", "test") for folder in parts[:-1]
+        )
+        return secondary, len(parts), path
+
+    # Reserve both text views even when there are thousands of Python files.
+    sample = (
+        sorted(readmes, key=priority)[:1]
+        + sorted(requirements, key=priority)[:1]
+        + sorted(sources, key=priority)[:6]
+    )
+
+    def fetch(entry):
+        # Never pass API credentials, use a URL from the tree, or write a file to disk.
+        path = entry["path"]
+        request = Request(
+            f"https://raw.githubusercontent.com/{name}/{sha}/" + quote(path),
+            headers={"User-Agent": "Idea-Auto-Collector"},
+        )
+        try:
+            with urlopen(request, timeout=5) as response:
+                data = response.read(entry["size"] + 1)
+            if len(data) != entry["size"] or b"\x00" in data:
+                return None
+            blob = f"blob {len(data)}\0".encode() + data
+            if hashlib.sha1(blob, usedforsecurity=False).hexdigest() != entry.get("sha"):
+                return None
+            return path, data.decode("utf-8-sig")
+        except HTTPError as exc:
+            exc.close()
+        except (HTTPException, OSError, UnicodeError):
+            pass
+        return None
+
+    with ThreadPoolExecutor(max_workers=4) as executor:
+        files = dict(result for result in executor.map(fetch, sample) if result)
+    if sample and not files:
+        raise RuntimeError("无法读取公开提交的文件")
+    return files
 
 
 def refresh_project(full_name: str) -> dict:

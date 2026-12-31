@@ -341,7 +341,8 @@ def _get(params: str, *, doi: str | None = None) -> dict:
 
 
 def search_papers(query: str, limit: int = 3) -> list[dict]:
-    """Search relevant public Crossref works, preferring relevance and recency."""
+    """Rank validated, topical Crossref works before truncating the result."""
+    from .association import rerank
 
     if type(limit) is not int or not 1 <= limit <= 10:
         raise ValueError("文献数量应为 1 至 10")
@@ -389,7 +390,7 @@ def search_papers(query: str, limit: int = 3) -> list[dict]:
         rank = index + min(8, age) - 2 * len(title_hits)
         candidates.append(((len(hits), -rank, paper["published"]), paper))
     candidates.sort(key=lambda row: row[0], reverse=True)
-    return [paper for _, paper in candidates[:limit]]
+    return rerank(terms, [paper for _, paper in candidates], papers=True)[:limit]
 
 
 def refresh_paper(doi: str) -> dict:

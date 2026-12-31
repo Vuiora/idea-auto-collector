@@ -4,11 +4,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
 <title data-zh="项目灵感看板 · Idea Auto Collector">Project board · Idea Auto Collector</title>
 <link rel="stylesheet" href="/driver.css">
 <link rel="stylesheet" href="/ideas.css">
 <link rel="icon" href="/radar.svg">
-<script defer src="/ideas.js"></script>
+<script defer blocking="render" src="/ideas.js"></script>
 </head>
 <body>
 <header><div class="frame top">
@@ -28,6 +29,17 @@
     <a href="#deployments"><i data-i="box"></i><span data-zh="部署比较">Deployments</span></a>
   </nav>
   <a id="schedule" href="#runs"></a>
+  <div id="themePicker" class="themePicker">
+    <button id="themeToggle" type="button" aria-haspopup="menu" aria-controls="themeMenu" aria-expanded="false" aria-label="Change theme" data-zh-aria-label="切换主题">
+      <i data-i="sun"></i><span data-zh="主题">Theme</span>
+    </button>
+    <div id="themeMenu" class="themeMenu" role="menu" aria-labelledby="themeToggle" hidden>
+      <button type="button" role="menuitemradio" data-mode="system" aria-checked="false"><i data-i="monitor"></i><span data-zh="跟随系统">System</span></button>
+      <button type="button" role="menuitemradio" data-mode="light" aria-checked="false"><i data-i="sun"></i><span data-zh="浅色">Light</span></button>
+      <button type="button" role="menuitemradio" data-mode="dark" aria-checked="false"><i data-i="moon"></i><span data-zh="深色">Dark</span></button>
+      <button type="button" role="menuitemradio" data-mode="dimmed" aria-checked="false"><i data-i="contrast"></i><span data-zh="柔和深色">Dimmed</span></button>
+    </div>
+  </div>
   <button id="language" type="button" aria-label="Switch to Chinese" lang="zh-CN">中文</button>
   <button id="add" class="primary"><i data-i="plus"></i><span data-zh="录入灵感">Add idea</span></button>
 </div></header>
@@ -37,7 +49,8 @@
     <div class="eyebrow"><b></b> IDEA AUTO COLLECTOR &nbsp;/&nbsp; PROJECT RADAR</div>
     <div class="heroTitle">
       <h1 data-zh="项目看板">Project board</h1>
-      <button id="guide" aria-label="Show page guide" data-zh-aria-label="查看本页使用引导" title="Show page guide" data-zh-title="查看本页使用引导"><i data-i="help"></i><span data-zh="使用引导">Guide</span></button>
+      <button id="guide" hidden aria-label="Show page guide" data-zh-aria-label="查看本页使用引导" title="Show page guide" data-zh-title="查看本页使用引导"><i data-i="help"></i><span data-zh="使用引导">Guide</span></button>
+      <a id="manual" href="/usage.html" target="_blank" rel="noopener noreferrer" aria-label="Open user guide" data-zh-aria-label="打开使用文档" title="Open user guide" data-zh-title="打开使用文档"><i data-i="book"></i><span data-zh="使用文档">User guide</span></a>
       <button id="prompts" aria-haspopup="dialog" aria-controls="promptDialog"><i data-i="spark"></i><span data-zh="GPT 提示词">GPT prompts</span></button>
       <button id="modelSetup" aria-haspopup="dialog" aria-controls="modelSetupDialog" hidden><i data-i="key"></i><span>Set up OpenRouter</span></button>
     </div>
@@ -141,13 +154,14 @@
 <dialog id="moduleDialog" aria-labelledby="moduleTitle">
   <form id="moduleForm">
     <div class="dialog-head"><h2 id="moduleTitle" data-zh="本项目的模块">Project modules</h2><button type="button" class="plain" data-close aria-label="Close" data-zh-aria-label="关闭"><i data-i="x"></i></button></div>
-    <p data-zh="每行一个模块，名称后用冒号分隔，关键词用逗号分隔。默认按灵感收集器的功能划分，可替换为自己的模块。">Enter one module per line. Follow its name with a colon and comma-separated keywords. Replace the example modules with your own.</p>
-    <label><span data-zh="模块名称与关键词">Module names and keywords</span><textarea id="moduleText" rows="10" required maxlength="4000" placeholder="Rate limiting: rate limit, quota" data-zh-placeholder="请求限流：rate limit, quota, 限流"></textarea></label>
-    <label><span data-zh="本项目主要功能">What does your project do?</span><textarea id="projectBrief" rows="3" maxlength="1500" placeholder="Describe its purpose, inputs, workflow and outputs, or leave blank to use the modules." data-zh-placeholder="填写用途、输入、处理流程和输出，留空时按模块说明总结"></textarea></label>
+    <div class="moduleTools"><select id="moduleProvider" aria-label="Comparison engine" data-zh-aria-label="关联分析引擎"><option value="RepoSim4Py" data-zh="RepoSim4Py · 本机">RepoSim4Py · Local</option><option>OpenRouter</option><option>OpenAI</option></select><select id="moduleReference" aria-label="Reference repository" data-zh-aria-label="比较基准"></select><button type="button" class="plain" id="moduleSearch"><i data-i="search"></i><span data-zh="搜索公开仓库和文献">Find repositories and papers</span></button></div>
+    <label><span data-zh="本项目主要功能">What does your project do?</span><textarea id="projectBrief" rows="2" maxlength="1500" placeholder="Leave blank to use your modules." data-zh-placeholder="填写用途、处理流程和输出，留空时使用模块说明"></textarea></label>
+    <label><span data-zh="模块名称与关键词">Module names and keywords</span><textarea id="moduleText" rows="6" required maxlength="4000" placeholder="Rate limiting: rate limit, quota" data-zh-placeholder="请求限流：rate limit, quota, 限流"></textarea></label>
+    <p data-zh="每行一个模块，名称和关键词之间用冒号分隔，多个关键词用逗号分隔。">Enter one module per line. Follow its name with a colon and comma-separated keywords.</p>
     <p id="moduleNotice"></p>
     <div id="moduleError" role="alert"></div>
     <div class="actions" id="moduleSettingsActions"><button type="button" id="moduleDefaults"><span data-zh="填入默认值">Use defaults</span></button><button type="submit" class="primary"><span data-zh="保存并重新匹配">Save and match</span></button></div>
-    <div class="actions module-ai"><select id="moduleProvider" aria-label="Comparison provider" data-zh-aria-label="模块关联分析服务"><option>OpenRouter</option><option>OpenAI</option></select><button type="button" id="moduleAnalyze"><span data-zh="使用大模型分析关联">Compare with AI</span></button></div>
+    <div class="actions module-ai"><button type="button" id="moduleAnalyze" data-zh="开始关联分析">Start comparison</button></div>
     <p id="moduleStatus" role="status"></p>
   </form>
 </dialog>
@@ -224,7 +238,7 @@
       <button id="setupLanguage" type="button" class="plain">中文</button>
       <button type="button" class="plain" data-close aria-label="Close" data-zh-aria-label="关闭"><i data-i="x"></i></button>
     </div>
-    <p id="modelSetupIntro" data-zh="用 AI 搜集灵感、比较项目和文献。跳过这一步，仍可记录灵感、搜索 GitHub 和 Crossref。">Use AI to find ideas and compare projects and papers. You can skip this step and still save ideas and search GitHub and Crossref.</p>
+    <p id="modelSetupIntro" data-zh="可选用 OpenRouter 搜集灵感或进行云端对比。搜索 GitHub 和 Crossref、使用本机 RepoSim4Py 均无需模型密钥。">OpenRouter is optional for idea discovery and cloud comparisons. Searches on GitHub and Crossref and local RepoSim4Py scoring work without a model key.</p>
     <div id="modelSetupStatus" role="status" hidden></div>
     <ol class="setupSteps">
       <li>
@@ -241,7 +255,7 @@
       </li>
     </ol>
     <p id="setupPrivacy" data-zh="密钥仅保存在本机看板服务的内存中，移除或重启服务后清除。每日定时任务需单独设置环境变量。">The key stays in this dashboard’s memory until you remove it or restart the service. Set the environment variable separately for scheduled jobs.</p>
-    <p data-zh="设置时仅在本机检查格式和服务地址。使用 AI 搜集或分析时可能产生费用。">Setup checks the format and endpoint locally. AI searches and comparisons may incur charges.</p>
+    <p data-zh="设置时仅在本机检查格式和服务地址。云端搜集或分析可能产生费用。">Setup checks the format and endpoint locally. Cloud searches and comparisons may incur charges.</p>
     <div class="actions">
       <button type="button" class="plain" id="removeRouterKey" data-zh="移除临时密钥" hidden>Remove session key</button>
       <button type="button" data-close id="skipModelSetup">Set up later</button>
@@ -257,6 +271,7 @@
     <label><span data-zh="想法描述">Description</span> <small data-zh="选填">Optional</small><textarea name="detail" rows="3" maxlength="500" placeholder="What problem would you solve? How would you test it?" data-zh-placeholder="希望解决的问题和验证方式…"></textarea></label>
     <label><span data-zh="检索关键词">Search keywords</span> <small data-zh="选填">Optional</small><input name="query" placeholder="e.g. product research automation" data-zh-placeholder="例如 product research automation" maxlength="100"></label>
     <p data-zh="提交后用公开关键词搜索 GitHub 项目和 Crossref 文献，留空时使用灵感名称。详细描述保留在本机。">GitHub and Crossref receive your public search terms, or the idea title if you leave them blank. Your description stays on this device.</p>
+    <p id="rankNotice" class="hint" role="status"></p>
     <div id="formError" role="alert"></div>
     <div class="actions"><button type="button" data-close><span data-zh="取消">Cancel</span></button><button class="primary" type="submit"><i data-i="search"></i><span data-zh="保存并检索">Save and search</span></button></div>
   </form>

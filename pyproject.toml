@@ -12,6 +12,22 @@ license = {text = "Apache-2.0"}
 authors = [{name = "Idea Auto Collector contributors"}]
 dependencies = []
 
+[project.optional-dependencies]
+reposim = [
+    "numpy>=1.24",
+    "onnxruntime>=1.17",
+    "tokenizers>=0.19",
+]
+reposim-setup = [
+    "numpy>=1.24",
+    "onnxruntime>=1.17",
+    "onnx>=1.16",
+    "safetensors>=0.4",
+    "tokenizers>=0.19",
+    "torch>=2.5",
+    "transformers>=4.38",
+]
+
 [project.scripts]
 idea-auto-collector = "idea_collector.app:main"
 

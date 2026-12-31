@@ -169,7 +169,8 @@ export function mount(root, filtered, stored, ui) {
   const first = Math.min(...years), last = Math.max(...years);
   const colors = years.map(y => {
     const age = first === last ? 1 : (y - first)/(last - first);
-    return `hsl(${250 - age * 81} 79% ${74 - age * 12}%)`;
+    // Keep the year scale live when the palette changes without resetting the viewport.
+    return `color-mix(in hsl,var(--purple),var(--green) ${age * 100}%)`;
   });
   const find = doi => papers.findIndex(p => p.doi === doi);
   const centerIndex = find(originDoi);
@@ -179,7 +180,7 @@ export function mount(root, filtered, stored, ui) {
   const count = papers.length;
   for (const doi of extra.slice(0, EXTERNAL_LIMIT)) {
     papers.push({doi,title:doi,url:doiUrl(doi),external:true});
-    colors.push("#98a9bf");
+    colors.push("var(--neutral)");
   }
   const graph = network(papers, refs, direct, includeIdeas);
   const {edges, adjacent, hub} = graph;
@@ -238,7 +239,7 @@ export function mount(root, filtered, stored, ui) {
     return esc((name.length > 12 ? name.slice(0,11)+"…" : name)+" · "+years[i]);
   };
   svg.innerHTML = `<defs><marker id="mapArrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-    <path d="M0 0 8 4 0 8Z" fill="#83c8e3"/></marker></defs>
+    <path d="M0 0 8 4 0 8Z" fill="var(--cyan)"/></marker></defs>
     <g class="mapViewport">
       ${edges.map(e => `<line class="mapEdge${e.local?" local":""}" ${direct?'marker-end="url(#mapArrow)"':""} ${e.both?'marker-start="url(#mapArrow)"':""}/>`).join("")}
       ${papers.map((p,i) => {
@@ -393,7 +394,8 @@ function mapControls(root, points, edges, select, redraw) {
 }
 
 const projectColors = {
-  project:"#ffab67", fork:"#73b9ff", reference:"#c1a2ff", dependency:"#57daca", idea:"#96a7bf"
+  project:"var(--orange)", fork:"var(--blue)", reference:"var(--purple)",
+  dependency:"var(--green)", idea:"var(--neutral)"
 };
 let projectMode = "all", referenceDirection = "both", projectIncludeIdeas = true;
 let analyzedId, projectOriginId, projectSelectedId;

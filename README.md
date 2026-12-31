@@ -2,7 +2,7 @@
 
 Idea Auto Collector finds public GitHub repositories and research papers related to your ideas. Use a local Kanban board to follow commits, releases and changes to Crossref records alongside your own research decisions.
 
-[Watch the 45-second video](https://vuiora.github.io/idea-auto-collector/) · [Try the Kanban demo](https://vuiora.github.io/idea-auto-collector/demo/) · [Get started with GPT](#get-started-with-gpt) · [Manual setup](#manual-setup) · [Follow related papers](#follow-related-papers) · [Screenshots](#screenshots) · [Deployment checks](docs/deployment-reliability.md)
+[Watch the 45-second video](https://vuiora.github.io/idea-auto-collector/) · [Try the Kanban demo](https://vuiora.github.io/idea-auto-collector/demo/) · [Get started with GPT](#get-started-with-gpt) · [User guide](idea_collector/static/usage.html) · [Manual setup](#manual-setup) · [Follow related papers](#follow-related-papers) · [Screenshots](#screenshots) · [Deployment checks](docs/deployment-reliability.md)
 
 ![Project board grouping eight repositories by their last update, with relevance and follow-up stages on each card](docs/screenshots/project-board.png)
 
@@ -52,9 +52,30 @@ Choose **GPT prompts** on the dashboard or open the [English prompt library](ide
 
 Manual entry, GitHub and Crossref searches, and activity updates work without a model API key.
 
+### Enable local RepoSim4Py ranking
+
+The default engine adapts [RepoSim4Py](https://github.com/RepoMining/RepoSim4Py) for local comparisons. GitHub and Crossref find public candidates. The collector uses RepoSim4Py's UniXCoder-AdvTest encoder to rerank repository names and descriptions or paper titles and available abstracts against your search terms. This text ranking extends the original repository comparison method.
+
+Run these commands from the checkout to install the optional dependencies and prepare the local encoder.
+
+```powershell
+python -m pip install -e ".[reposim-setup]"
+python tools/setup_reposim.py
+```
+
+Setup downloads about 506 MB of pinned inputs, verifies their SHA-256 checksums and checks the exported ONNX model against PyTorch. For an offline export, pass `--source PATH` to the setup script with the pinned `config.json`, `tokenizer.json` and `model.safetensors` in that folder. The exact revisions and checksums are in [the setup script](tools/setup_reposim.py).
+
+If you already have `roberta.onnx` and `tokenizer.json` in `data/reposim/encoder`, install just the runtime with `python -m pip install -e ".[reposim]"`. For a different location, set `IDEA_COLLECTOR_REPOSIM_ROOT` to the parent of `encoder` for both setup and the dashboard. Restart any running dashboard after upgrading. Without a working encoder, searches keep their usual order and add no new scores. The collector never switches to a cloud model automatically for comparisons.
+
+For an existing board, run `python -m idea_collector --rank-existing` to fill missing scores using the saved search terms and public metadata. This step works offline, preserves prior scores and leaves the collection history and Kanban stages unchanged. Append `--db PATH` when using a separate database.
+
+1. In **Projects** or **Papers**, select **关联分析 / Compare features** at the start of the toolbar. Choose **Find repositories and papers** to add an idea and search both sources. Each idea stores its own search scores.
+2. To compare tracked records, enter your project description and modules and select **Start local comparison**. In Projects, you can instead select a tracked repository with a pinned commit as the reference. This compares it with every other tracked repository, even when the board is filtered.
+3. Open a card to inspect the evidence and the three closest modules. **Search similarity** orders results by the idea's query. **Feature relevance** uses the latest comparison. Kanban sorting applies within each column. Cosines range from −1 to 1 and measure similarity. Check the evidence before deciding what to reuse.
+
 ## Manual setup
 
-Requires Python 3.10 or newer. The runtime has no third-party dependencies.
+Requires Python 3.10 or newer. The base application has no third-party runtime dependencies.
 
 ```powershell
 git clone https://github.com/Vuiora/idea-auto-collector.git
@@ -66,9 +87,13 @@ Open [http://127.0.0.1:8766/](http://127.0.0.1:8766/) if the browser does not op
 
 The dashboard opens in English by default. Select **中文** in the header to switch to Simplified Chinese or **English** to switch back. Your browser remembers the choice. Saved ideas, public records and model responses keep their original language.
 
+Use **Theme** in the header to choose **System**, **Light**, **Dark** or **Dimmed**. System follows the operating system preference. The selected mode is saved in the current browser and can be changed without reloading the board.
+
 ### Use the page guides
 
-Select **Guide** beside the page title to open a step-by-step walkthrough for the current page and view. The guide explains the available controls without starting a collection, scanning conversations or deployment. It covers Projects, Papers, Ideas, Inbox, Runs and Deployments, including the timeline, table and Agentero views. Close it at any time and select **Guide** again to replay it. The tour UI is bundled locally with Driver.js, so the dashboard does not need a third-party CDN.
+The guide opens automatically **once per browser** on the first visit to any of Projects, Papers, Ideas or Inbox. Switching pages or views, refreshing or reopening the dashboard won’t trigger it again. Select **Guide** beside the page title to replay the numbered steps for the current view. Use Back/Next to move between steps or close the guide to skip it. Runs and Deployments do not show the guide. The tour explains controls without starting a collection, conversation scan or deployment. Driver.js is bundled locally, so the dashboard does not need a third-party CDN.
+
+Select **User guide** beside the page title at any time for the full bilingual manual. It covers the four guided tabs, the `+ Add idea` entry, Agentero maps, local RepoSim4Py analysis and the optional documentation workflow.
 
 If no model provider is configured, the dashboard offers an optional [OpenRouter setup guide](#optional-model-configuration). Choose **Set up later** to go straight to the board. You can still find repositories and papers, refresh activity and manage your Kanban cards.
 
@@ -163,7 +188,7 @@ python -m idea_collector --daily
 python -m idea_collector --import-report output/ideas/2026-12-30.json
 ```
 
-- `--sync` repeats pending GitHub and Crossref searches and refreshes tracked repositories and papers without using a model.
+- `--sync` repeats pending GitHub and Crossref searches and refreshes tracked repositories and papers without a cloud model. Local ranking runs when the encoder is available.
 - `--collect --rounds k` starts a manual collection of 1 to 10 rounds. Each round rereads current titles and public evidence, then skips duplicate ideas before matching.
 - `--brief` prints local research topics, categories, titles and recent public GitHub activity. The `titles` field includes manual entries for local duplicate detection. Remove it before sharing the brief externally.
 - `--daily --rounds k` runs the same collection for a scheduler. The default is one round. Both sources still refresh if model discovery fails.
@@ -173,7 +198,7 @@ python -m idea_collector --import-report output/ideas/2026-12-30.json
 
 1. Choose **Set up OpenRouter** next to the board title. The guide also opens when you try an AI action that needs a key.
 2. [Create an OpenRouter key](https://openrouter.ai/settings/keys) or copy an existing one. Paste the complete value starting with `sk-or-v1-` into **OPENROUTER_API_KEY** and select **Use this key**.
-3. Choose **Collect ideas** or **Compare features** when you want to make a model request. Setup only checks the format and endpoint locally. OpenRouter checks access when you run an AI action.
+3. Choose **Collect ideas** for model-driven discovery, or select OpenRouter/OpenAI inside **Compare features** when you want a cloud comparison. Setup only checks the format and endpoint locally. OpenRouter checks access when you run a cloud action.
 
 The key is shared by tabs using this local dashboard server. It stays in server memory across page reloads. To remove it, select **OpenRouter configured** → **Remove session key** or restart the service. This restores any previous environment or local profile settings. The dashboard never saves the key to browser storage, SQLite or project files.
 
@@ -194,11 +219,11 @@ The discovery model receives topics, categories, public activity and titles from
 
 ### Feature comparison
 
-**Compare features** runs separately from daily research. Use the dashboard guide for OpenRouter or set `OPENROUTER_API_KEY` for OpenRouter or `OPENAI_API_KEY` for OpenAI before starting the dashboard. You can override the comparison model with `IDEA_COLLECTOR_MODULE_MODEL`.
+**Compare features** runs separately from daily research. RepoSim4Py is selected by default and keeps project descriptions, module names and keywords on the local machine. OpenRouter and OpenAI remain optional cloud alternatives. Set `OPENROUTER_API_KEY` or `OPENAI_API_KEY` before selecting one of those providers. You can override the comparison model with `IDEA_COLLECTOR_MODULE_MODEL`.
 
-Review your project description, module names and keywords before starting. **Compare features** sends these fields to the selected provider with public repository details in **Projects** or only the public title and available abstract of each work in **Papers**. The collector does not download full papers.
+Local analysis samples Python functions, docstrings, `requirements.txt` and README text at fixed public GitHub commits. It never executes repository code. A description or module comparison can fall back to the repository name and description if the sample is unavailable. A repository pair needs at least one shared view to receive a score. Paper comparisons use titles and available abstracts without downloading full text.
 
-Each batch of up to ten records uses two model requests. The first summarizes your project and each repository or paper separately in one sentence of up to 1,000 characters each. The second compares the summaries and identifies relevant modules. Results stay in this browser's local storage. Keyword screening works locally without an API key.
+Review your project description, module names and keywords before selecting OpenRouter or OpenAI. These fields and public evidence are sent to the chosen service. Each cloud batch of up to ten records uses two model requests. The first summarizes your project and each repository or paper separately in one sentence of up to 1,000 characters each. The second compares the summaries and identifies relevant modules. Comparison results stay in this browser's local storage. Keyword screening works locally without an API key.
 
 ## Daily automation
 
@@ -254,6 +279,7 @@ The local server serves the dashboard and JSON endpoints. Keep it on loopback. T
 | POST | `/api/deploy/cancel` | Stop scheduling further checks for a running batch by ID |
 | GET | `/api/health` | Read the local process PID and instance identity |
 | GET | `/api/model-config` | Read only the flags `configured`, `openrouter_configured` and `session` |
+| GET | `/api/reposim` | Read whether the local RepoSim4Py encoder files and runtime packages are available |
 | POST | `/api/model-config` | Set the current dashboard’s OpenRouter key from the same-origin setup form or remove it with `{"action":"clear"}` |
 | GET | `/api/state/assistant` | Read projects, papers, stages and run status with conversation titles, all idea descriptions and search queries omitted |
 | GET | `/api/conversations` | Read local conversation sources, pending candidates and the board fingerprint |
@@ -266,7 +292,7 @@ The local server serves the dashboard and JSON endpoints. Keep it on loopback. T
 | POST | `/api/conversations/candidates` | Accept, edit, merge, ignore or delete one pending candidate |
 | CLI | `--import-conversations CLIENT REPORT --expect-board BOARD` | Import a client JSON report from a file or standard input |
 | CLI | `--scan-local --source SOURCE --expect-board BOARD` | Scan enabled folders for `codex`, `claude`, `antigravity`, `json` or `jsonl` |
-| POST | `/api/module-comparisons` | Send `provider`, `brief`, `modules` and up to ten `projects` by repository name. For papers, use `"kind": "paper"` and `papers` containing up to ten stored DOIs in place of `projects`. |
+| POST | `/api/module-comparisons` | Send `modules`, optional `brief` and up to ten tracked `projects` by repository name. `provider` defaults to `RepoSim4Py`. An optional tracked `reference` sets the baseline for repository comparisons. For papers, use `"kind": "paper"` and `papers` containing up to ten stored DOIs in place of `projects`. |
 | POST | `/api/sync` | Send `{}` to refresh both sources or `{"source":"papers"}` for Crossref only. Add `"id":1` to repeat a single saved search. `{"id":1,"query":"workflow automation"}` saves public terms and searches both sources once. |
 | POST | `/api/stage` | Save a stage with `{"kind":"idea","id":1,"stage":"调研中"}`. Use `project` with an `owner/repo` ID or `paper` with the stored DOI for other cards. |
 
@@ -278,7 +304,18 @@ A successful `POST /api/ideas` returns HTTP 202 with `idea` and `run` IDs. Find 
 
 ## Project layout
 
-`idea_collector/app.py` contains the loopback server and collection workflow. `store.py` manages SQLite migrations, validation, evidence history and Kanban stages. `config.py` defines the default topics and categories. `github.py` handles public repositories and `literature.py` handles Crossref searches and DOI updates. `model.py` handles web search and comparisons through OpenAI and OpenRouter. `static/` contains the dashboard. The optional seed file `examples.json` is empty by default and is read on first initialization.
+`idea_collector/app.py` contains the loopback server and collection workflow. `store.py` manages SQLite migrations, validation, evidence history, similarity scores and Kanban stages. `config.py` defines the default topics and categories. `github.py` handles public repositories and `literature.py` handles Crossref searches and DOI updates. `reposim.py` loads the optional local encoder and extracts the four RepoSim4Py views. `association.py` performs local reranking and module comparisons. `model.py` handles web search and optional cloud comparisons through OpenAI and OpenRouter. `tools/setup_reposim.py` prepares the pinned ONNX encoder. `tools/generate_user_guide.py` is an optional wrapper around the open-source MIT-licensed OpenWiki generator; it writes source-grounded Markdown to `docs/openwiki/` and is not required at runtime. `static/` contains the dashboard, including the always-available bilingual `usage.html` entry. The optional seed file `examples.json` is empty by default and is read on first initialization.
+
+### Optional AI documentation generation
+
+The dashboard's **User guide** is maintained in the repository and does not require an AI service. For a generated, source-grounded developer wiki, install [OpenWiki](https://github.com/langchain-ai/openwiki) separately and run:
+
+```powershell
+npm install -g openwiki
+python tools/generate_user_guide.py
+```
+
+The helper uses `--init` for a new `docs/openwiki/` directory and `--update` automatically when an existing OpenWiki index is present. Use `--init` to regenerate or `--update` to force an incremental refresh. OpenWiki credentials remain in its own local configuration; review generated Markdown and source claims before committing them. The collector itself still runs without Node.js, OpenWiki or a model API key.
 
 ## Tests
 

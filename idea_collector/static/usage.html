@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>使用文档 · Idea Auto Collector</title>
+<link rel="stylesheet" href="/ideas.css">
+<link rel="stylesheet" href="/usage.css">
+<script defer src="/usage.js"></script>
+</head>
+<body class="manualPage">
+<header class="manualHeader">
+  <div class="manualTop">
+    <a class="manualBrand" href="/" aria-label="Back to Idea Auto Collector">
+      <span class="manualLogo">IA</span><span>Idea Auto Collector</span>
+    </a>
+    <div class="manualActions">
+      <button id="manualLanguage" type="button">English</button>
+    <a href="/" class="manualBack" data-zh="返回看板">Back to dashboard</a>
+    </div>
+  </div>
+</header>
+<main class="manualWrap">
+  <section class="manualHero">
+    <p class="manualEyebrow">IDEA AUTO COLLECTOR / USER GUIDE</p>
+    <div class="manualLanguage" data-language="zh">
+      <h1>使用文档</h1>
+      <p>从录入灵感开始，查找相关开源项目和文献，再用看板、Agentero 关系图和跟进阶段管理研究。</p>
+    </div>
+    <div class="manualLanguage" data-language="en" hidden>
+      <h1>User guide</h1>
+      <p>Start with an idea, find related open-source projects and papers, then manage research with the board, Agentero maps and follow-up stages.</p>
+    </div>
+  </section>
+  <div class="manualLayout">
+    <aside class="manualToc" aria-label="Document sections">
+      <strong data-zh="快速导航">On this page</strong>
+      <a href="#quickstart" data-zh-href="#quickstart" data-en-href="#quickstart-en" data-zh="快速开始">Quick start</a>
+      <a href="#projects" data-zh-href="#projects" data-en-href="#projects-en" data-zh="项目全景">Projects</a>
+      <a href="#papers" data-zh-href="#papers" data-en-href="#papers-en" data-zh="相关文献">Papers</a>
+      <a href="#ideas" data-zh-href="#ideas" data-en-href="#ideas-en" data-zh="灵感库">Ideas</a>
+      <a href="#inbox" data-zh-href="#inbox" data-en-href="#inbox-en" data-zh="对话候选">Inbox</a>
+      <a href="#ai" data-zh-href="#ai" data-en-href="#ai-en" data-zh="AI 与本机分析">AI and local analysis</a>
+      <a href="#privacy" data-zh-href="#privacy" data-en-href="#privacy-en" data-zh="数据与隐私">Data and privacy</a>
+    </aside>
+    <article class="manualContent">
+      <div class="manualLanguage" data-language="zh">
+        <section id="quickstart">
+          <h2>1. 快速开始</h2>
+          <ol>
+            <li>点击顶部的<strong>录入灵感</strong>，填写标题、描述和公开检索关键词。</li>
+            <li>点击<strong>保存并检索</strong>。系统会在本机保存灵感，并检索 GitHub 项目与 Crossref 文献。</li>
+            <li>打开<strong>项目全景</strong>或<strong>相关文献</strong>查看结果；点击卡片名称查看详情。</li>
+            <li>第一次进入项目全景、相关文献、灵感库或对话候选时，会自动显示一次分步引导。之后可点击<strong>使用引导</strong>手动重播。</li>
+          </ol>
+          <p class="manualNote">采集记录和部署比较不显示页面引导；顶部的使用文档入口始终可用。</p>
+        </section>
+        <section id="projects">
+          <h2>2. 项目全景</h2>
+          <p>项目全景用于查看匹配到的 GitHub 仓库、活跃状态、Star 数、最近活动和关联灵感。</p>
+          <ul>
+            <li><strong>看板</strong>：按更新时间或跟进阶段浏览项目。</li>
+            <li><strong>时间轴</strong>：查看提交、发布和元数据变化。</li>
+            <li><strong>表格</strong>：快速比较活跃度、Star、最近更新和功能关联度。</li>
+            <li><strong>Agentero</strong>：选择一个仓库，查看 Fork、引用仓库和直接依赖。箭头表示关系方向，虚线只表示同一条灵感的本地关联。</li>
+            <li><strong>更新关系</strong>：按需从 GitHub 刷新关系；网络受限时会保留缓存并标出不可用来源。</li>
+          </ul>
+          <p>项目详情中可以查看固定提交、README、活动记录、关联灵感和模块关联证据。</p>
+        </section>
+        <section id="papers">
+          <h2>3. 相关文献</h2>
+          <p>文献页保存 Crossref 元数据、DOI、作者、期刊、发表时间和引用次数。</p>
+          <ul>
+            <li>使用搜索框、作者、期刊、DOI、文献类型、引用次数和发表时间筛选。</li>
+            <li>使用<strong>更新文献</strong>检索已有灵感的公开关键词，并刷新已保存 DOI 的元数据。</li>
+            <li>在<strong>Agentero</strong>中切换相似文献和直接引用；点击节点可查看摘要、邻居和 DOI。</li>
+            <li>文献地图只使用已缓存的引用关系，不会下载全文。</li>
+          </ul>
+        </section>
+        <section id="ideas">
+          <h2>4. 灵感库</h2>
+          <p>灵感库是研究决策的本地记录。可以按来源筛选，也可以切换到<strong>按跟进阶段</strong>并拖动卡片。</p>
+          <ul>
+            <li>点击灵感名称查看描述、公开关键词、关联项目和关联文献。</li>
+            <li>修改关键词后点击重新检索，已有的关联记录会保留。</li>
+            <li>对话候选接受后不会自动联网；需要联网时，在灵感详情中填写公开关键词再检索。</li>
+          </ul>
+        </section>
+        <section id="inbox">
+          <h2>5. 对话候选</h2>
+          <p>Inbox 用于审核从 Codex、Claude、Antigravity 或授权本地目录中提炼的候选灵感。</p>
+          <ul>
+            <li>客户端直接提炼不需要授权目录；目录扫描只读取明确授权的文件夹。</li>
+            <li>候选可以接受、编辑后收录、合并、忽略或删除。</li>
+            <li>扫描过程会在本机筛选用户消息、脱敏和去重，原始对话不会发送到 GitHub、Crossref 或模型服务。</li>
+          </ul>
+        </section>
+        <section id="ai">
+          <h2>6. AI 与本机分析</h2>
+          <p><strong>RepoSim4Py</strong>是默认的本机关联分析引擎。它比较仓库代码、文档字符串、依赖和 README，也可以用文献标题与可用摘要进行本机评分。</p>
+          <p>需要云端搜集或云端功能对比时，在顶部设置 OpenRouter。密钥只保存在本机看板服务的内存中，移除密钥或重启服务后清除。</p>
+          <p>点击<strong>GPT 提示词</strong>可以复制适用于 Codex、Claude 或 Antigravity 的任务提示词。复制提示词不会自动执行任务。</p>
+        </section>
+        <section id="privacy">
+          <h2>7. 数据与隐私</h2>
+          <ul>
+            <li>看板数据库和分析结果默认保存在本机。</li>
+            <li>GitHub 只接收公开检索词；Crossref 只接收公开主题词。</li>
+            <li>选择云端分析前，请检查项目描述、模块名称和关键词，不要填写密钥或私密内容。</li>
+            <li>部署比较会在临时 Docker 容器中运行第三方代码，只批准你信任的固定提交。</li>
+          </ul>
+        </section>
+        <section>
+          <h2>8. 文档生成</h2>
+          <p>本项目提供基于 <a href="https://github.com/langchain-ai/openwiki" target="_blank" rel="noopener noreferrer">OpenWiki</a> 的可选文档生成流程。它会读取代码和测试，生成带来源依据、可持续更新的 Markdown 文档；运行看板本身不需要安装 Node 或 OpenWiki。</p>
+          <p>在项目根目录执行 <code>python tools/generate_user_guide.py</code> 可生成或更新文档。首次运行前需要按 OpenWiki 的说明配置模型提供商；生成结果仍应人工审核后提交。</p>
+        </section>
+      </div>
+      <div class="manualLanguage" data-language="en" hidden>
+        <section id="quickstart-en">
+          <h2>1. Quick start</h2>
+          <ol>
+            <li>Select <strong>Add idea</strong> and enter a title, description and public search terms.</li>
+            <li>Select <strong>Save and search</strong>. The idea is stored locally, then GitHub and Crossref are searched.</li>
+            <li>Open <strong>Projects</strong> or <strong>Papers</strong> and select a card name for details.</li>
+            <li>The step-by-step guide opens once on the first visit to Projects, Papers, Ideas or Inbox. Select <strong>Guide</strong> later to replay it.</li>
+          </ol>
+          <p class="manualNote">Runs and Deployments do not show the page guide. The user-guide entry remains available in the header.</p>
+        </section>
+        <section id="projects-en">
+          <h2>2. Projects</h2>
+          <p>Projects shows matched GitHub repositories, activity, stars, recent changes and linked ideas.</p>
+          <ul>
+            <li><strong>Board</strong>: browse by activity or follow-up stage.</li>
+            <li><strong>Timeline</strong>: review commits, releases and metadata changes.</li>
+            <li><strong>Table</strong>: compare activity, stars, latest updates and feature relevance.</li>
+            <li><strong>Agentero</strong>: choose a repository and inspect forks, referenced repositories and direct dependencies. Arrows show direction; dashed links are local same-idea context only.</li>
+            <li><strong>Refresh graph</strong>: refresh GitHub relationships on demand while keeping cached evidence when a source is unavailable.</li>
+          </ul>
+        </section>
+        <section id="papers-en">
+          <h2>3. Papers</h2>
+          <p>Papers stores Crossref metadata, DOI, authors, venue, publication date and citation counts.</p>
+          <ul>
+            <li>Filter by title, author, venue, DOI, type, citations or publication date.</li>
+            <li>Use <strong>Refresh papers</strong> to search saved public terms and refresh stored DOI metadata.</li>
+            <li>Use <strong>Agentero</strong> to switch between similar papers and direct citations. Select a node for its abstract, neighbors and DOI.</li>
+            <li>The paper map uses cached citation evidence and does not download full text.</li>
+          </ul>
+        </section>
+        <section id="ideas-en">
+          <h2>4. Ideas</h2>
+          <p>Ideas is the local record of research decisions. Filter by source or switch to <strong>By stage</strong> and drag cards.</p>
+          <ul>
+            <li>Select an idea to see its description, public terms, projects and papers.</li>
+            <li>Edit public terms and select retry to search again; existing matches stay linked.</li>
+            <li>Conversation candidates do not go online automatically. Add public terms in the idea drawer before searching.</li>
+          </ul>
+        </section>
+        <section id="inbox-en">
+          <h2>5. Inbox</h2>
+          <p>Inbox reviews ideas extracted from Codex, Claude, Antigravity or explicitly approved local folders.</p>
+          <ul>
+            <li>Client summaries do not need folder access; folder scans read only approved directories.</li>
+            <li>Accept, edit and save, merge, ignore or delete candidates.</li>
+            <li>Local scans filter user messages, redact and deduplicate. Raw conversations are not sent to GitHub, Crossref or model providers.</li>
+          </ul>
+        </section>
+        <section id="ai-en">
+          <h2>6. AI and local analysis</h2>
+          <p><strong>RepoSim4Py</strong> is the default local association engine. It compares repository code, docstrings, dependencies and README text, and can score papers using titles and available abstracts.</p>
+          <p>Set up OpenRouter when you want cloud discovery or cloud comparisons. The key stays in the local dashboard server's memory and is removed when you clear it or restart the service.</p>
+          <p>Select <strong>GPT prompts</strong> to copy task prompts for Codex, Claude or Antigravity. Copying a prompt does not run it.</p>
+        </section>
+        <section id="privacy-en">
+          <h2>7. Data and privacy</h2>
+          <ul>
+            <li>The database and comparison results stay local by default.</li>
+            <li>GitHub receives public search terms; Crossref receives public topic terms.</li>
+            <li>Review project descriptions, module names and keywords before cloud analysis. Do not enter secrets or private data.</li>
+            <li>Deployment comparisons run third-party code in temporary Docker containers. Approve only pinned revisions you trust.</li>
+          </ul>
+        </section>
+        <section>
+          <h2>8. Documentation generation</h2>
+          <p>This project provides an optional documentation workflow based on <a href="https://github.com/langchain-ai/openwiki" target="_blank" rel="noopener noreferrer">OpenWiki</a>. It reads source code and tests to generate source-grounded, maintainable Markdown; the dashboard itself does not need Node or OpenWiki at runtime.</p>
+          <p>Run <code>python tools/generate_user_guide.py</code> from the repository root to generate or update the docs. Configure a model provider as described by OpenWiki first, and review generated content before committing it.</p>
+        </section>
+      </div>
+    </article>
+  </div>
+</main>
+</body>
+</html>

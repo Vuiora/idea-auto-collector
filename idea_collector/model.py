@@ -370,11 +370,11 @@ def analyze_modules(data, projects, *, router_key=None):
     subject = "文献" if papers else "外部项目"
     output_language = "英文" if language == "en" else "中文"
     unknown = "Insufficient information" if language == "en" else "主要功能资料不足"
-    provider = data.get("provider")
+    provider = data.get("provider", "RepoSim4Py")
     names = data.get(field)
     rules = data.get("modules")
     if (
-        provider not in ("OpenRouter", "OpenAI")
+        provider not in ("RepoSim4Py", "OpenRouter", "OpenAI")
         or not isinstance(names, list)
         or not 1 <= len(names) <= 10
         or not all(isinstance(n, str) for n in names)
@@ -395,10 +395,25 @@ def analyze_modules(data, projects, *, router_key=None):
         ):
             raise ValueError("请检查模块名称与关键词")
     index = {p["doi" if papers else "full_name"]: p for p in projects}
+    brief = data.get("brief", "")
+    if not isinstance(brief, str) or len(brief) > 1500:
+        raise ValueError("本项目功能说明最多 1500 字")
+    if any(name not in index for name in names):
+        raise ValueError("文献不存在" if papers else "项目不存在")
+    reference = data.get("reference")
+    if reference is not None and (
+        provider != "RepoSim4Py" or papers or not isinstance(reference, str) or reference not in index
+    ):
+        raise ValueError("请选择已收录的参考仓库")
+    if provider == "RepoSim4Py":
+        from .association import compare
+
+        return compare(
+            brief.strip(), rules, [index[name] for name in names],
+            papers=papers, language=language, reference=index.get(reference),
+        )
     records = []
     for name in names:
-        if name not in index:
-            raise ValueError("文献不存在" if papers else "项目不存在")
         p = index[name]
         if papers:
             records.append(dict(title=p["title"][:1000], abstract=(p["abstract"] or "")[:2000]))
@@ -431,9 +446,6 @@ def analyze_modules(data, projects, *, router_key=None):
         model = "openai/" + model
     if not router and "/" in model:
         raise RuntimeError("请为 OpenAI 配置不含服务商前缀的模型名")
-    brief = data.get("brief", "")
-    if not isinstance(brief, str) or len(brief) > 1500:
-        raise ValueError("本项目功能说明最多 1500 字")
 
     def ask(prompt, inputs):
         payload = dict(

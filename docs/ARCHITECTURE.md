@@ -7,7 +7,7 @@ form / report / model discovery ----> ideas <---- reviewed inbox candidates
                                         |
                           +-------------+-------------+
                           |                           |
-                       matches                  paper_matches
+                matches + project_similarities  paper_matches + paper_similarities
                           |                           |
             GitHub -> projects + events    Crossref -> papers + paper_events
                           |                           |
@@ -20,19 +20,27 @@ form / report / model discovery ----> ideas <---- reviewed inbox candidates
 
 `Radar.start` opens a run. `app.collect` searches GitHub and Crossref independently for up to three matches per source per idea. Saving a manual idea starts both searches for that idea. Report imports prioritize newly added ideas. Manual and daily model runs match each round's new ideas immediately, then rotate through pending searches and refresh repositories and DOIs known at the start of the run. Searches and updates commit independently. A failure in one source preserves earlier matches and the other source's results.
 
-`--sync` and **Refresh all** run both sources without a model. **Papers → Refresh papers** sends `{"source":"papers"}` to `POST /api/sync` and skips GitHub. Adding an `id` retries one manual, imported or featured idea and skips the full refresh. `searched` and `error` track GitHub searches, while `paper_searched` and `paper_error` track Crossref.
+`--sync` and **Refresh all** query both sources without a cloud model. Local ranking runs when the encoder is available. **Papers → Refresh papers** sends `{"source":"papers"}` to `POST /api/sync` and skips GitHub. Adding an `id` retries one manual, imported or featured idea and skips the full refresh. `searched` and `error` track GitHub searches, while `paper_searched` and `paper_error` track Crossref.
 
-`github.py` accepts public `owner/repository` names only. Search results are filtered for public, unarchived repositories. A result can contain a default-branch commit, an immutable URL, and a small set of dated history events. Refresh uses the latest commit and published release when available.
+`github.py` accepts public `owner/repository` names only. Search results are filtered for public, unarchived repositories, then reranked by `association.py` with the local RepoSim4Py encoder when configured. A result can contain a default-branch commit, an immutable URL, and a small set of dated history events. Refresh uses the latest commit and published release when available.
 
-`literature.py` removes GitHub qualifiers from public topic terms and searches Crossref anonymously. It checks dates and title or abstract matches, deduplicates candidates, and refreshes tracked metadata by DOI. The adapter serializes Crossref requests. A normalized DOI identifies one `papers` row across many `paper_matches`. `paper_events` records publication, metadata deposits and observed citation-count changes separately. Partial publication dates retain their original precision. No full text is fetched.
+`literature.py` removes GitHub qualifiers from public topic terms and searches Crossref anonymously. It checks dates and title or abstract matches, deduplicates candidates by DOI and title, then reranks them with the local encoder before applying the result limit. The adapter serializes Crossref requests and refreshes tracked metadata by DOI. A normalized DOI identifies one `papers` row across many `paper_matches`. `paper_events` records publication, metadata deposits and observed citation-count changes separately. Partial publication dates retain their original precision. No full text is fetched.
+
+Search scores belong to an idea and one repository or DOI. A keyword change clears that idea's scores and a late response for older keywords is discarded. Historical matches and Kanban stages survive. Without a new score, an unchanged query keeps its most recent successful score.
 
 The Agentero map loads `static/agentero.mjs` and `GET /api/paper-references` on demand. `paper_references` stores citing and cited DOIs separately from the board state. Targets outside the library can contribute to similarity without creating tracked papers. The browser averages normalized overlaps of reference lists and in-library citing works across available channels. Direct citation arrows come only from DOI evidence. Optional local idea links are dashed, never shown as direct citations.
 
 The Projects Agentero view uses `POST /api/project-network` for one tracked repository at a time. `github.project_network` keeps forks, references and direct dependencies as separate directed edge types. Forks are sampled from GitHub's fork endpoint; references come from code/README search or outbound README links; dependencies are restricted to direct SBOM relationships whose package metadata identifies a GitHub repository. Missing sources are returned as errors rather than converted into inferred edges. SQLite snapshots in `project_networks` are reused for six hours without errors or ten minutes after a partial failure. The UI permits a dashed same-idea link only as local context.
 
-The dashboard loads the local Driver.js stylesheet (`static/driver.css`) with the page and imports `static/driver.mjs` when the user selects **Guide**. `ideas.js` builds steps for the current page and view and skips missing targets. Replaying the guide never starts collection, model requests, conversation scans or deployments.
+The dashboard loads the local Driver.js stylesheet (`static/driver.css`) with the page and imports `static/driver.mjs` when a guide is opened. `ideas.js` builds numbered steps for Projects, Papers, Ideas and Inbox, including the shared **Add idea** entry, and skips missing targets. All four pages and their views share one `localStorage` flag (`ideaCollector.guide.seen`), set when the first popover renders so reloading mid-tour does not restart it. Older per-page and per-view completion or dismissal records also count. If storage is unavailable, the in-memory flag prevents repeats until reload. The **Guide** button replays the current tour on demand and is hidden on Runs and Deployments. Replaying the guide never starts collection, model requests, conversation scans or deployments.
 
-## Model requests
+The heading area also exposes a permanent **User guide** link to `static/usage.html`. It is a static bilingual manual rather than a tour, so it remains available after the one-time popover has been dismissed. `usage.js` switches the table-of-contents anchors together with the language so English links target the English sections. `tools/generate_user_guide.py` optionally invokes the MIT-licensed OpenWiki CLI to generate source-grounded Markdown under `docs/openwiki/`; the dashboard has no runtime dependency on Node.js or OpenWiki.
+
+## Association and model requests
+
+`reposim.py` loads a UniXCoder-AdvTest ONNX encoder from `data/reposim/encoder` or the `encoder` directory under `IDEA_COLLECTOR_REPOSIM_ROOT`. The collector extends RepoSim4Py with text comparisons for discovery. `association.rerank` compares the query with repository names and descriptions or with paper titles and available abstracts. Missing encoder assets leave ordinary source ordering intact and never produce placeholder scores. The local path never executes repository code or sends the project brief, module rules or private notes to a cloud service.
+
+For repository comparisons, `github.public_snapshot` rechecks public visibility and reads up to six Python files, one requirements file and one README from a pinned commit. Each file must be at most 128 KiB and match its Git blob ID. `association.py` averages vectors for up to 12 functions, 12 docstrings, 12 requirements and 24 README lines. For a `reference` repository it concatenates the four mean vectors, fills missing views with zeroes and computes the cosine against each candidate. Two repositories with no views in common receive no score. For a text comparison, the brief or mean module vector is repeated across the available views. If no sample is available the response identifies the fallback to repository metadata. Each individual module is also scored against the candidate.
 
 The optional OpenRouter guide submits a key to the loopback server via same-origin `POST /api/model-config`. The server checks its format and endpoint locally. `GET /api/model-config` returns only configuration flags. The browser can remember that the user skipped the guide. It never saves the key in browser storage.
 
@@ -42,11 +50,13 @@ Each `DashboardServer` keeps its own temporary key in memory. Manual collection 
 
 Discovery requires evidence of a completed web search. An idea must cite a search result or an inline URL citation. On OpenRouter, GitHub links come from references to dated public commits and releases in the local brief. The adapter resolves those references locally and checks their dates. It accepts up to three distinct ideas dated within the last 14 calendar days. Related papers can predate this window. External JSON reports bypass the model, so the report author must verify their source links and publication dates before import.
 
-**Compare features** calls `POST /api/module-comparisons` with a provider, project brief, module rules and up to ten tracked identifiers. A paper batch uses `kind` set to `paper` and a `papers` array of DOIs. The server resolves these IDs locally and includes only each paper's title and available abstract as external evidence. The first request summarizes each item and the user's project separately in one sentence each, up to 1,000 characters. The second compares the summaries and maps overlap to module names. The dashboard caches results in browser storage.
+**Compare features** calls `POST /api/module-comparisons` with a provider, project brief, module rules and up to ten tracked identifiers. RepoSim4Py is the default provider. A local paper batch uses `kind` set to `paper` and a `papers` array of DOIs. The server resolves these IDs locally and includes only each paper's title and available abstract as external evidence. A local repository comparison uses a fixed public commit and the four bounded RepoSim4Py views. OpenRouter and OpenAI retain the two-step summary and module comparison path, with cloud requests made only after the user selects a cloud provider. The dashboard caches results in browser storage.
 
 ## Local storage
 
 `store.py` validates local input, uses SQLite transactions, migrates existing databases, and stores user-owned Kanban stages separately from public activity. The default seed is empty. The dashboard binds to `127.0.0.1` and disables address reuse on Windows so reopening the default launcher can reuse the existing dashboard.
+
+The browser stores language, board grouping, guide completion and theme preference separately from the SQLite database. `ideaCollector.theme` accepts `system`, `light`, `dark` and `dimmed`. System resolves through `prefers-color-scheme`; explicit modes set `html[data-theme]` and update CSS custom properties without rebuilding records or maps. A storage failure leaves the theme switch usable for the current page.
 
 ## Conversation collection
 

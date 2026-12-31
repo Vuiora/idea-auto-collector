@@ -120,6 +120,20 @@ CREATE TABLE IF NOT EXISTS paper_references(
     cited_doi TEXT COLLATE NOCASE NOT NULL,
     PRIMARY KEY(doi,cited_doi)
 ) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS project_similarities(
+    idea_id INTEGER NOT NULL, full_name TEXT COLLATE NOCASE NOT NULL,
+    score REAL NOT NULL CHECK(score BETWEEN -1 AND 1),
+    basis TEXT NOT NULL CHECK(basis='repository'),
+    PRIMARY KEY(idea_id,full_name),
+    FOREIGN KEY(idea_id,full_name) REFERENCES matches(idea_id,full_name) ON DELETE CASCADE
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS paper_similarities(
+    idea_id INTEGER NOT NULL, doi TEXT COLLATE NOCASE NOT NULL,
+    score REAL NOT NULL CHECK(score BETWEEN -1 AND 1),
+    basis TEXT NOT NULL CHECK(basis IN ('title','abstract')),
+    PRIMARY KEY(idea_id,doi),
+    FOREIGN KEY(idea_id,doi) REFERENCES paper_matches(idea_id,doi) ON DELETE CASCADE
+) WITHOUT ROWID;
 """
 
 
@@ -234,6 +248,38 @@ def _project(db, p, idea_id=None):
             "INSERT OR IGNORE INTO events VALUES(?,?,?,?,?)",
             (name, day, kind, event["text"][:300], url),
         )
+
+
+def _save_similarity(db, kind, idea_id, identifier, value):
+    """Keep the last successful score per idea and result, independently of syncs."""
+    if value is None:
+        return
+    allowed = ("repository",) if kind == "project" else ("title", "abstract")
+    if not isinstance(value, dict) or value.get("basis") not in allowed:
+        raise ValueError("关联评分格式无效")
+    score = value.get("score")
+    if type(score) not in (int, float) or not -1 <= score <= 1:
+        raise ValueError("关联评分格式无效")
+    db.execute(
+        f"INSERT OR REPLACE INTO {kind}_similarities VALUES(?,?,?,?)",
+        (idea_id, identifier, score, value["basis"]),
+    )
+
+
+def _attach_match(item, row):
+    item["ideas"].append(row["idea_id"])
+    if row["score"] is not None:
+        item.setdefault("similarities", {})[str(row["idea_id"])] = {
+            "score": row["score"],
+            "basis": row["basis"],
+        }
+
+
+def _current_search(db, idea_id, query):
+    """A scheduled sync may finish after a manual change of search terms."""
+    return query is None or db.execute(
+        "SELECT 1 FROM ideas WHERE id=? AND query=?", (idea_id, query)
+    ).fetchone() is not None
 
 
 def _paper_date(value):
@@ -504,7 +550,7 @@ class Radar:
                 if type(idea_id) is not int or not 1 <= idea_id < 2**63:
                     raise ValueError("找不到这条灵感")
                 idea = db.execute(
-                    "SELECT origin FROM ideas WHERE id=?", (idea_id,)
+                    "SELECT origin,query FROM ideas WHERE id=?", (idea_id,)
                 ).fetchone()
                 if not idea:
                     raise ValueError("找不到这条灵感")
@@ -518,7 +564,10 @@ class Radar:
                 query = _field({"query": query}, "query", 100)
                 if not query or not idea_id:
                     raise ValueError("请填写检索关键词")
-                db.execute("UPDATE ideas SET query=? WHERE id=?", (query, idea_id))
+                if query != idea["query"]:
+                    db.execute("UPDATE ideas SET query=? WHERE id=?", (query, idea_id))
+                    db.execute("DELETE FROM project_similarities WHERE idea_id=?", (idea_id,))
+                    db.execute("DELETE FROM paper_similarities WHERE idea_id=?", (idea_id,))
             run = db.execute(
                 "INSERT INTO runs(label,idea_id,started) VALUES(?,?,?)",
                 (label, idea_id, now()),
@@ -557,10 +606,47 @@ class Radar:
                     )
             return added
 
-    def save_search(self, idea_id, projects, error=None):
+    def fill_missing_similarities(self, scorer):
+        """Backfill only unscored public links. Never hold a write lock during inference."""
+        counts = {"project": 0, "paper": 0}
+        pending = []
         with self.connect() as db:
+            version = db.execute("PRAGMA data_version").fetchone()[0]
+            for kind, links, key, fields in (
+                ("project", "matches", "full_name", "r.description"),
+                ("paper", "paper_matches", "doi", "r.title,r.abstract"),
+            ):
+                groups = {}
+                for row in db.execute(
+                    f"""SELECT m.idea_id,i.query,r.{key},{fields} FROM {links} m
+                        JOIN ideas i ON i.id=m.idea_id JOIN {kind}s r USING({key})
+                        LEFT JOIN {kind}_similarities s USING(idea_id,{key})
+                        WHERE s.score IS NULL AND i.query!=''"""
+                ):
+                    item = dict(row)
+                    group = item.pop("idea_id"), item.pop("query")
+                    groups.setdefault(group, []).append(item)
+                for (idea_id, query), records in groups.items():
+                    for scored in scorer(query, records, papers=kind == "paper"):
+                        pending.append((kind, idea_id, scored[key], scored["similarity"]))
+                        counts[kind] += 1
+            if pending:
+                db.execute("BEGIN IMMEDIATE")
+                if db.execute("PRAGMA data_version").fetchone()[0] != version:
+                    raise RuntimeError("评分期间看板数据有更新，请重试")
+                for args in pending:
+                    _save_similarity(db, *args)
+                db.execute("UPDATE config SET value=value+1 WHERE key='board_revision'")
+        return counts
+
+    def save_search(self, idea_id, projects, error=None, *, query=None):
+        with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            if not _current_search(db, idea_id, query):
+                return
             for p in projects:
                 _project(db, p, idea_id)
+                _save_similarity(db, "project", idea_id, p["full_name"], p.get("similarity"))
             db.execute(
                 "UPDATE ideas SET searched=?,error=? WHERE id=?",
                 (now(), error, idea_id),
@@ -592,7 +678,7 @@ class Radar:
                 (name, json.dumps(data, ensure_ascii=False)),
             )
 
-    def save_paper_search(self, idea_id, papers, error=None):
+    def save_paper_search(self, idea_id, papers, error=None, *, query=None):
         """Keep past matches on empty results or failure, independently of GitHub."""
         if type(idea_id) is not int or not 1 <= idea_id < 2**63:
             raise ValueError("找不到这条灵感")
@@ -604,6 +690,8 @@ class Radar:
             raise ValueError("文献检索错误无效")
         with self.connect() as db:
             db.execute("BEGIN IMMEDIATE")
+            if not _current_search(db, idea_id, query):
+                return
             stamp = now()
             if not db.execute(
                 "UPDATE ideas SET paper_searched=?,paper_error=? WHERE id=?",
@@ -616,6 +704,7 @@ class Radar:
                     "INSERT OR IGNORE INTO paper_matches(idea_id,doi) VALUES(?,?)",
                     (idea_id, doi),
                 )
+                _save_similarity(db, "paper", idea_id, doi, paper.get("similarity"))
 
     def save_paper(self, paper):
         with self.connect() as db:
@@ -1260,8 +1349,11 @@ class Radar:
                 p["full_name"].lower(): dict(p, ideas=[], events=[])
                 for p in db.execute("SELECT * FROM projects ORDER BY rowid")
             }
-            for row in db.execute("SELECT * FROM matches ORDER BY idea_id DESC"):
-                projects[row["full_name"].lower()]["ideas"].append(row["idea_id"])
+            for row in db.execute(
+                """SELECT * FROM matches LEFT JOIN project_similarities
+                   USING(idea_id,full_name) ORDER BY idea_id DESC"""
+            ):
+                _attach_match(projects[row["full_name"].lower()], row)
             for e in db.execute("SELECT * FROM events ORDER BY at DESC,rowid DESC"):
                 projects[e["full_name"].lower()]["events"].append(
                     {k: e[k] for k in ("at", "kind", "text", "url")}
@@ -1270,8 +1362,11 @@ class Radar:
                 p["doi"]: dict(p, ideas=[], events=[])
                 for p in db.execute("SELECT * FROM papers ORDER BY rowid")
             }
-            for row in db.execute("SELECT * FROM paper_matches ORDER BY idea_id DESC"):
-                papers[row["doi"]]["ideas"].append(row["idea_id"])
+            for row in db.execute(
+                """SELECT * FROM paper_matches LEFT JOIN paper_similarities
+                   USING(idea_id,doi) ORDER BY idea_id DESC"""
+            ):
+                _attach_match(papers[row["doi"]], row)
             for e in db.execute("SELECT * FROM paper_events ORDER BY at DESC,rowid DESC"):
                 papers[e["doi"]]["events"].append(
                     {k: e[k] for k in ("at", "kind", "text", "url")}
@@ -1311,6 +1406,9 @@ class Radar:
                 item.pop("title")
         for run in state["runs"]:
             run["error"] = bool(run["error"])
+        for records in (state["projects"], state["papers"]):
+            for record in records:
+                record.pop("similarities", None)
         return {
             key: state[key]
             for key in ("categories", "stages", "ideas", "projects", "papers", "runs", "today")

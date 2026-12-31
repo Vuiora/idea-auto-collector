@@ -10,7 +10,7 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.parse import parse_qs, urlsplit
 
-from idea_collector import github
+from idea_collector import github, reposim
 
 REPO = {
     "full_name": "example/collector",
@@ -32,6 +32,12 @@ COMMITS = [
 
 
 class ProjectTests(unittest.TestCase):
+    def setUp(self):
+        # Test GitHub's fallback order independently of any locally installed model.
+        encoder = patch.object(reposim, "embed", side_effect=reposim.RepoSimUnavailable)
+        encoder.start()
+        self.addCleanup(encoder.stop)
+
     def test_generic_phrases_keep_specific_search_terms(self):
         for source, expected in (
             ("工作流自动化", "workflow automation"),
