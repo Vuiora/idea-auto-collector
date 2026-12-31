@@ -114,6 +114,23 @@ class ComparisonTests(unittest.TestCase):
         for call in send.call_args_list:
             self.assertEqual(call.args[-1]["reasoning"], {"effort": result["effort"]})
 
+    @patch.dict(os.environ, OPENAI_API_KEY="openai-test", OPENROUTER_API_KEY="sk-or-env",
+                IDEA_COLLECTOR_MODULE_MODEL="")
+    @patch("idea_collector.model._responses")
+    def test_dashboard_override_only_applies_to_openrouter(self, send):
+        for provider, key in (("OpenRouter", "sk-or-dashboard"), ("OpenAI", "openai-test")):
+            send.reset_mock()
+            send.side_effect = [
+                reply(self.summary),
+                reply(dict(results=[dict(id=0, level=2, reason="任务跟踪", matches=[])])),
+            ]
+            analyze_modules(
+                dict(self.data, provider=provider), self.projects, router_key="sk-or-dashboard"
+            )
+            for call in send.call_args_list:
+                self.assertEqual(call.args[1], key)
+                self.assertNotIn("sk-or-dashboard", str(call.args[-1]))
+
     @patch("idea_collector.model._responses")
     def test_english_output_is_requested_and_keeps_one_sentence_summaries(self, send):
         send.side_effect = [

@@ -2,6 +2,7 @@
 
 import io
 import json
+import os
 import sqlite3
 import tempfile
 import unittest
@@ -75,6 +76,9 @@ class ConversationJobTests(unittest.TestCase):
             "relative",
             ".",
             "//server/share",
+            self.root.anchor,
+            str(self.chat),
+            str(self.root / ".."),
             str(self.root.parent / "missing-folder"),
         ):
             with self.assertRaises(ValueError):
@@ -104,6 +108,72 @@ class ConversationJobTests(unittest.TestCase):
             self.assertFalse(
                 db.execute("SELECT * FROM conversation_cursors").fetchall()
             )
+
+    @unittest.skipUnless(os.name == "nt", "Windows junctions")
+    def test_codex_junction_pins_the_authorized_folder(self):
+        from _winapi import CreateJunction
+
+        target = self.root / "exports"
+        sessions = target / "sessions"
+        sessions.mkdir(parents=True)
+        record = dict(
+            type="event_msg",
+            payload=dict(type="user_message", message="建议增加一个离线看板。"),
+        )
+        (sessions / "rollout-test.jsonl").write_text(
+            json.dumps(record) + "\n", encoding="utf-8"
+        )
+        alias = self.root / "对话目录"
+        CreateJunction(str(target), str(alias))
+
+        source = self.store.save_conversation_source("codex", str(alias))
+        self.assertEqual(Path(source["root"]), target)
+        again = self.store.save_conversation_source("codex", str(target))
+        self.assertEqual(again["id"], source["id"])
+        child = self.store.save_conversation_source("json", str(alias / "sessions"))
+        self.assertEqual(Path(child["root"]), sessions)
+
+        alias.rmdir()
+        result = scan_local(self.store, source="codex")
+        self.assertEqual(
+            (result["files"], result["candidates"], result["issues"]), (1, 1, 0)
+        )
+
+    @unittest.skipUnless(os.name == "nt", "Windows junctions")
+    def test_replacement_junction_cannot_redirect_a_scan(self):
+        from _winapi import CreateJunction
+
+        target = self.root / "approved"
+        target.mkdir()
+        other = self.root / "unapproved"
+        other.mkdir()
+        (other / "messages.jsonl").write_bytes(self.chat.read_bytes())
+        self.store.save_conversation_source("jsonl", str(target))
+        target.rmdir()
+        CreateJunction(str(other), str(target))
+        self.addCleanup(target.rmdir)
+
+        result = scan_local(self.store)
+        self.assertEqual((result["files"], result["issues"]), (0, 1))
+        self.assertFalse(self.store.conversation_candidates())
+
+    @unittest.skipUnless(os.name == "nt", "Windows junctions")
+    def test_junction_cannot_authorize_an_entire_drive_or_share(self):
+        from _winapi import CreateJunction
+
+        alias = self.root / "volume"
+        target = self.root / "exports"
+        target.mkdir()
+        CreateJunction(str(target), str(alias))
+        self.addCleanup(alias.rmdir)
+        for destination in (self.root.anchor, r"\\server\share\chats"):
+            with (
+                self.subTest(destination=destination),
+                patch("os.readlink", return_value=destination),
+                self.assertRaises(ValueError),
+            ):
+                self.store.save_conversation_source("codex", str(alias))
+        self.assertFalse(self.store.conversation_sources())
 
     def test_scheduled_scan_respects_selected_export_format_and_board(self):
         (self.root / "export.json").write_text(

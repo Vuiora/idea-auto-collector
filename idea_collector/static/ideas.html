@@ -5,6 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title data-zh="项目灵感看板 · Idea Auto Collector">Project board · Idea Auto Collector</title>
+<link rel="stylesheet" href="/driver.css">
 <link rel="stylesheet" href="/ideas.css">
 <link rel="icon" href="/radar.svg">
 <script defer src="/ideas.js"></script>
@@ -36,7 +37,9 @@
     <div class="eyebrow"><b></b> IDEA AUTO COLLECTOR &nbsp;/&nbsp; PROJECT RADAR</div>
     <div class="heroTitle">
       <h1 data-zh="项目看板">Project board</h1>
+      <button id="guide" aria-label="Show page guide" data-zh-aria-label="查看本页使用引导" title="Show page guide" data-zh-title="查看本页使用引导"><i data-i="help"></i><span data-zh="使用引导">Guide</span></button>
       <button id="prompts" aria-haspopup="dialog" aria-controls="promptDialog"><i data-i="spark"></i><span data-zh="GPT 提示词">GPT prompts</span></button>
+      <button id="modelSetup" aria-haspopup="dialog" aria-controls="modelSetupDialog" hidden><i data-i="key"></i><span>Set up OpenRouter</span></button>
     </div>
     <div id="meta" data-zh="正在读取本地记录…">Loading local data…</div>
     <div id="metrics"></div>
@@ -52,6 +55,7 @@
             <button data-view="board"><i data-i="board"></i><span data-zh="看板">Board</span></button>
             <button data-view="timeline"><i data-i="gantt"></i><span data-zh="时间轴">Timeline</span></button>
             <button data-view="table"><i data-i="list"></i><span data-zh="表格">Table</span></button>
+            <button data-view="agentero" title="Agentero · Project / paper map" data-zh-title="Agentero · 项目 / 文献地图" hidden><i data-i="graph"></i>Agentero</button>
           </div>
           <button id="sync"><i data-i="sync"></i>Refresh all</button>
           <button id="collect"><i data-i="spark"></i>Collect ideas</button>
@@ -182,7 +186,7 @@
     <label><span data-zh="对话目录的绝对路径">Full folder path</span>
       <input name="root" required placeholder="D:\exports\chats" spellcheck="false">
     </label>
-    <p data-zh="请选择仅含授权对话的目录。扫描会读取其中的对话文件，把脱敏后的候选和摘录保存在本机。添加目录后可手动扫描，也可以让客户端定时扫描。">Choose a folder containing only approved conversations. Scans read its files and save redacted candidates and excerpts locally. You can scan manually or schedule a scan in your client.</p>
+    <p data-zh="请选择仅含已授权对话的目录。使用 Codex 时，请选含 rollout-*.jsonl 或 rollout-*.jsonl.zst 的会话目录，而非项目代码目录。Windows 目录联接按实际路径保存。脱敏后的候选和摘录仅保存在本机。">Choose a folder containing only approved conversations. For Codex, select the folder with rollout-*.jsonl or rollout-*.jsonl.zst files, not the project code folder. Windows junctions are saved as their target paths. Redacted candidates and excerpts stay on this device.</p>
     <label class="sourceConsent"><input name="consented" type="checkbox" required><span data-zh="允许以只读方式扫描此目录">Allow read-only scans of this folder</span></label>
     <div id="conversationSourceError" class="warning" role="alert"></div>
     <div class="actions"><button type="button" data-close><span data-zh="取消">Cancel</span></button><button class="primary" type="submit"><span data-zh="添加并启用">Add and enable</span></button></div>
@@ -210,6 +214,39 @@
     </fieldset>
     <div id="conversationMergeError" class="warning" role="alert"></div>
     <div class="actions"><button type="button" data-close><span data-zh="取消">Cancel</span></button><button class="primary" type="submit"><span data-zh="确认合并">Merge candidate</span></button></div>
+  </form>
+</dialog>
+<dialog id="modelSetupDialog" aria-labelledby="modelSetupTitle" aria-describedby="modelSetupIntro">
+  <form id="modelSetupForm" method="dialog" autocomplete="off">
+    <div class="dialog-head">
+      <span class="setupIcon"><i data-i="key"></i></span>
+      <h2 id="modelSetupTitle" data-zh="设置 OpenRouter">Set up OpenRouter</h2>
+      <button id="setupLanguage" type="button" class="plain">中文</button>
+      <button type="button" class="plain" data-close aria-label="Close" data-zh-aria-label="关闭"><i data-i="x"></i></button>
+    </div>
+    <p id="modelSetupIntro" data-zh="用 AI 搜集灵感、比较项目和文献。跳过这一步，仍可记录灵感、搜索 GitHub 和 Crossref。">Use AI to find ideas and compare projects and papers. You can skip this step and still save ideas and search GitHub and Crossref.</p>
+    <div id="modelSetupStatus" role="status" hidden></div>
+    <ol class="setupSteps">
+      <li>
+        <a href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener noreferrer"><span data-zh="在 OpenRouter 创建密钥">Create a key on OpenRouter</span> <i data-i="open"></i></a>
+        <small data-zh="复制以 sk-or-v1- 开头的完整密钥。已有密钥可直接粘贴。">Copy the full key starting with sk-or-v1- or use an existing key.</small>
+      </li>
+      <li>
+        <label for="openrouterKey"><span data-zh="粘贴密钥">Paste your key</span> <code>OPENROUTER_API_KEY</code></label>
+        <div class="setupInput">
+          <input id="openrouterKey" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="setupPrivacy modelSetupError" placeholder="sk-or-v1-…" required>
+          <button type="button" class="plain" id="showOpenrouterKey" aria-controls="openrouterKey">Show</button>
+        </div>
+        <div id="modelSetupError" class="warning" role="alert"></div>
+      </li>
+    </ol>
+    <p id="setupPrivacy" data-zh="密钥仅保存在本机看板服务的内存中，移除或重启服务后清除。每日定时任务需单独设置环境变量。">The key stays in this dashboard’s memory until you remove it or restart the service. Set the environment variable separately for scheduled jobs.</p>
+    <p data-zh="设置时仅在本机检查格式和服务地址。使用 AI 搜集或分析时可能产生费用。">Setup checks the format and endpoint locally. AI searches and comparisons may incur charges.</p>
+    <div class="actions">
+      <button type="button" class="plain" id="removeRouterKey" data-zh="移除临时密钥" hidden>Remove session key</button>
+      <button type="button" data-close id="skipModelSetup">Set up later</button>
+      <button class="primary" type="submit"><i data-i="check"></i><span data-zh="使用此密钥">Use this key</span></button>
+    </div>
   </form>
 </dialog>
 <dialog id="editor">

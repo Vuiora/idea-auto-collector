@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import re
@@ -12,7 +13,7 @@ from datetime import datetime, timezone
 from functools import lru_cache
 from http.client import HTTPException
 from urllib.error import HTTPError
-from urllib.parse import quote, urlencode
+from urllib.parse import quote, unquote, urlencode
 from urllib.request import Request, urlopen
 
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -52,6 +53,7 @@ _KEYWORDS = {
 }
 # Match whole phrases first so a compound contributes its terms only once.
 _PHRASES = re.compile("|".join(sorted(_KEYWORDS, key=len, reverse=True)))
+_NETWORK_LIMIT = 12
 
 
 def _keywords(query):
@@ -95,13 +97,16 @@ def _logged_in_cli():
     return None
 
 
-def _http_error(code):
+def _http_error(code, path):
     if code in (403, 429):
         return RuntimeError("GitHub 访问受限，请稍后重试或配置 GITHUB_TOKEN")
     if code == 401:
         return RuntimeError("GitHub 凭据无效，请检查 GITHUB_TOKEN 或 gh 登录状态")
     if code == 404:
-        return RuntimeError("找不到此公开 GitHub 项目")
+        # A missing README or SBOM does not mean the repository is missing.
+        if path.startswith("repos/") and _REPOSITORY.fullmatch(path[6:]):
+            return RuntimeError("找不到此公开 GitHub 项目")
+        return RuntimeError("此数据源暂不可用")
     if code == 422:
         return RuntimeError("GitHub 无法解析检索条件，请精简关键词")
     return RuntimeError(f"GitHub 请求失败（HTTP {code}）")
@@ -124,7 +129,7 @@ def _get(path):
             if result.returncode:
                 error = json.loads(result.stdout or b"{}")
                 if isinstance(error, dict) and str(error.get("status")).isdigit():
-                    raise _http_error(int(error["status"]))
+                    raise _http_error(int(error["status"]), path)
                 raise RuntimeError("GitHub CLI 请求失败，请检查网络和 gh 登录状态")
             return json.loads(result.stdout)
         request = Request(
@@ -141,7 +146,7 @@ def _get(path):
             return json.load(response)
     except HTTPError as exc:
         exc.close()
-        raise _http_error(exc.code) from None
+        raise _http_error(exc.code, path) from None
     except (OSError, HTTPException, subprocess.TimeoutExpired):
         raise RuntimeError("无法连接 GitHub，请检查网络后重试") from None
     except ValueError:
@@ -234,7 +239,11 @@ def search_projects(query: str, limit: int = 5) -> list[dict]:
         {"q": terms + " is:public archived:false", "per_page": limit * 3}
     )
     result = _get("search/repositories?" + params)
-    if not isinstance(result, dict) or not isinstance(result.get("items"), list):
+    if (
+        not isinstance(result, dict)
+        or result.get("incomplete_results") is True
+        or not isinstance(result.get("items"), list)
+    ):
         raise RuntimeError("GitHub 搜索结果不完整")
     now = datetime.now(timezone.utc)
 
@@ -281,3 +290,213 @@ def refresh_project(full_name: str) -> dict:
         # GitHub also returns 404 for repositories without a published release.
         pass
     return project
+
+
+def _repo_name(value):
+    if not isinstance(value, str) or len(value) > 160:
+        return None
+    try:
+        _validate_name(value)
+    except RuntimeError:
+        return None
+    return value
+
+
+def _network_node(item, kind="project"):
+    """GitHub code results are compact and omit both visibility and counts."""
+    if not isinstance(item, dict) or not (name := _repo_name(item.get("full_name"))):
+        return None
+    if item.get("private") or item.get("visibility") != "public":
+        return None
+
+    def count(field):
+        n = item.get(field)
+        return n if type(n) is int and 0 <= n < 2**53 else None
+
+    def text(field):
+        value = item.get(field)
+        return value[:500] if isinstance(value, str) else ""
+
+    license_info = item.get("license")
+    license_id = license_info.get("spdx_id") if isinstance(license_info, dict) else None
+    return dict(
+        id=name.lower(), full_name=name, kind=kind, url="https://github.com/" + name,
+        description=text("description"), language=text("language"),
+        pushed_at=text("pushed_at"), archived=item.get("archived") is True,
+        fork=item.get("fork") is True, stars=count("stargazers_count"),
+        forks=count("forks_count"), open_issues=count("open_issues_count"),
+        # watchers_count is a legacy alias for stars, not subscribers.
+        watchers=count("subscribers_count"),
+        license=license_id if isinstance(license_id, str) and license_id != "NOASSERTION" else "",
+    )
+
+
+def _readme_links(payload):
+    """Extract outbound GitHub URLs without following or storing their contents."""
+    if not isinstance(payload, dict) or payload.get("encoding") != "base64":
+        raise ValueError
+    content = payload.get("content")
+    if not isinstance(content, str) or len(content) > 1_600_000:
+        raise ValueError
+    text = base64.b64decode("".join(content.split()), validate=True).decode(errors="replace")
+    links = {}
+    for match in re.finditer(r"https?://github\.com/([a-z0-9-]+/[\w.-]+)", text, re.I | re.ASCII):
+        name = _repo_name(match[1].rstrip(".").removesuffix(".git"))
+        if not name or name.split("/")[0].lower() in {
+            "orgs", "users", "sponsors", "topics", "settings", "features", "marketplace",
+            "collections", "search", "apps", "organizations", "login", "site", "about",
+            "user-attachments",
+        }:
+            continue
+        links.setdefault(name.lower(), name)
+    return links.values()
+
+
+def _direct_dependencies(payload):
+    """Use only explicit root DEPENDS_ON edges with an identifiable GitHub origin."""
+    doc = payload.get("sbom") if isinstance(payload, dict) else None
+    if not isinstance(doc, dict) or not isinstance(doc.get("packages"), list):
+        raise ValueError
+    relations = doc.get("relationships")
+    if not isinstance(relations, list):
+        raise ValueError
+    roots = {
+        r["relatedSpdxElement"] for r in relations
+        if r.get("relationshipType") == "DESCRIBES"
+        and r.get("spdxElementId") == doc.get("SPDXID", "SPDXRef-DOCUMENT")
+    }
+    if not roots:
+        raise ValueError
+    direct = {
+        r["relatedSpdxElement"] for r in relations
+        if r.get("relationshipType") == "DEPENDS_ON" and r.get("spdxElementId") in roots
+    }
+    repos = {}
+    for package in doc["packages"]:
+        if package.get("SPDXID") not in direct:
+            continue
+        locators = [package.get("downloadLocation", "")]
+        locators.extend(
+            ref.get("referenceLocator", "") for ref in package.get("externalRefs", [])
+            if ref.get("referenceType") == "purl"
+        )
+        for locator in locators:
+            match = re.match(
+                r"(?:pkg:(?:github|githubactions|golang/github\.com)/|(?:git\+)?https://github\.com/)"
+                r"([a-z0-9-]+/[a-z0-9_.-]+)(?:[@/#?]|$)",
+                unquote(locator), re.I | re.ASCII,
+            )
+            if match and (name := _repo_name(match[1].removesuffix(".git"))):
+                repos.setdefault(name.lower(), (name, str(package.get("name") or name)[:150]))
+                break
+    return len(direct), list(repos.values())
+
+
+def _search_references(name, code):
+    # Only search an already confirmed public identifier, never local idea text.
+    scope = "file" if code else "readme"
+    params = urlencode({"q": f'"github.com/{name}" in:{scope} is:public', "per_page": 24})
+    result = _get(("search/code?" if code else "search/repositories?") + params)
+    if (
+        not isinstance(result, dict)
+        or result.get("incomplete_results") is True
+        or not isinstance(result.get("items"), list)
+    ):
+        raise RuntimeError("GitHub 搜索结果不完整")
+    found = []
+    for item in result["items"]:
+        if not isinstance(item, dict):
+            continue
+        repo = item.get("repository") if code else item
+        if not isinstance(repo, dict) or repo.get("fork"):
+            continue  # Forks frequently inherit a copy of the original README.
+        if code and "visibility" not in repo and repo.get("private") is False:
+            repo = dict(repo, visibility="public")  # is:public, compact code response
+        node = _network_node(repo, "reference")
+        if not node or node["id"] == name.lower():
+            continue
+        if code:
+            url = item.get("html_url")
+            if not isinstance(url, str) or not url.startswith(node["url"] + "/blob/"):
+                continue
+            found.append((node, url, str(item.get("path") or "Code")[:150]))
+        else:
+            found.append((node, node["url"] + "#readme", "README"))
+    return found
+
+
+def project_network(name):
+    """Sample a single tracked project's GitHub neighborhood. No recursive crawls."""
+    _validate_name(name)
+    snapshot = _get(f"repos/{name}")
+    center = _network_node(snapshot)
+    if not center or center["id"] != name.lower():
+        raise RuntimeError("只支持公开 GitHub 项目")
+    center_id = center["id"]
+    nodes = {center_id: center}
+    edges, errors = {}, []
+
+    def connect(other, kind, outbound, via, url, text=""):
+        if not other or other["id"] == center_id:
+            return
+        key = other["id"]
+        if key not in nodes or (nodes[key].get("stars") is None and other.get("stars") is not None):
+            nodes[key] = other
+        a, b = (center_id, key) if outbound else (key, center_id)
+        edges.setdefault((a, b, kind), dict(
+            source=a, target=b, kind=kind, via=via, url=url, text=text,
+        ))
+
+    def linked(repo, kind):
+        # These are links in public metadata, not verified live repositories.
+        return dict(id=repo.lower(), full_name=repo, url="https://github.com/" + repo, kind=kind)
+
+    parent = _network_node(snapshot.get("parent"), "parent")
+    connect(parent, "fork", False, "fork", center["url"])
+    jobs = {
+        "readme": lambda: _get(f"repos/{name}/readme"),
+        "dependencies": lambda: _get(f"repos/{name}/dependency-graph/sbom"),
+    }
+    if center["forks"] != 0:
+        jobs["forks"] = lambda: _get(f"repos/{name}/forks?per_page={_NETWORK_LIMIT}&sort=stargazers")
+    if os.getenv("GITHUB_TOKEN", "").strip() or _logged_in_cli():
+        jobs["code"] = lambda: _search_references(name, True)
+    jobs["mentions"] = lambda: _search_references(name, False)
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        requests = {key: pool.submit(job) for key, job in jobs.items()}
+        for key, future in requests.items():
+            try:
+                result = future.result()
+                if key == "forks":
+                    if not isinstance(result, list):
+                        raise ValueError
+                    for item in result[:_NETWORK_LIMIT]:
+                        node = _network_node(item, "fork")
+                        if node:
+                            connect(node, "fork", True, "fork", node["url"])
+                elif key == "readme":
+                    names = [n for n in _readme_links(result) if n.lower() != center_id]
+                    center["readme_repos"] = len(names)
+                    for repo in names[:_NETWORK_LIMIT]:
+                        connect(linked(repo, "reference"), "reference", True,
+                                "link", center["url"] + "#readme", "README")
+                elif key == "dependencies":
+                    total, repos = _direct_dependencies(result)
+                    center["direct_packages"] = total
+                    center["dependency_repos"] = len(repos)
+                    for repo, package in repos[:_NETWORK_LIMIT]:
+                        connect(linked(repo, "dependency"), "dependency", True,
+                                "sbom", center["url"] + "/network/dependencies", package)
+                else:
+                    for node, url, path in result:
+                        if sum(k == "reference" and b == center_id for _, b, k in edges) >= _NETWORK_LIMIT:
+                            break
+                        connect(node, "reference", False, key, url, path)
+            except (RuntimeError, ValueError, KeyError, AttributeError, TypeError) as exc:
+                message = str(exc) if isinstance(exc, RuntimeError) else "GitHub 项目数据不完整"
+                errors.append({"source": key, "error": message})
+    return {
+        "nodes": list(nodes.values()), "edges": list(edges.values()), "errors": errors,
+        "fetched_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "limit": _NETWORK_LIMIT, "code_search": "code" in jobs,
+    }

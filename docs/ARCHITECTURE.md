@@ -13,7 +13,7 @@ form / report / model discovery ----> ideas <---- reviewed inbox candidates
                           |                           |
                           +--------- local API -------+
                                         |
-                              Kanban / timeline / table
+                       Kanban / timeline / table / paper map
 ```
 
 ## Runtime flow
@@ -26,7 +26,17 @@ form / report / model discovery ----> ideas <---- reviewed inbox candidates
 
 `literature.py` removes GitHub qualifiers from public topic terms and searches Crossref anonymously. It checks dates and title or abstract matches, deduplicates candidates, and refreshes tracked metadata by DOI. The adapter serializes Crossref requests. A normalized DOI identifies one `papers` row across many `paper_matches`. `paper_events` records publication, metadata deposits and observed citation-count changes separately. Partial publication dates retain their original precision. No full text is fetched.
 
+The Agentero map loads `static/agentero.mjs` and `GET /api/paper-references` on demand. `paper_references` stores citing and cited DOIs separately from the board state. Targets outside the library can contribute to similarity without creating tracked papers. The browser averages normalized overlaps of reference lists and in-library citing works across available channels. Direct citation arrows come only from DOI evidence. Optional local idea links are dashed, never shown as direct citations.
+
+The Projects Agentero view uses `POST /api/project-network` for one tracked repository at a time. `github.project_network` keeps forks, references and direct dependencies as separate directed edge types. Forks are sampled from GitHub's fork endpoint; references come from code/README search or outbound README links; dependencies are restricted to direct SBOM relationships whose package metadata identifies a GitHub repository. Missing sources are returned as errors rather than converted into inferred edges. SQLite snapshots in `project_networks` are reused for six hours without errors or ten minutes after a partial failure. The UI permits a dashed same-idea link only as local context.
+
+The dashboard loads the local Driver.js stylesheet (`static/driver.css`) with the page and imports `static/driver.mjs` when the user selects **Guide**. `ideas.js` builds steps for the current page and view and skips missing targets. Replaying the guide never starts collection, model requests, conversation scans or deployments.
+
 ## Model requests
+
+The optional OpenRouter guide submits a key to the loopback server via same-origin `POST /api/model-config`. The server checks its format and endpoint locally. `GET /api/model-config` returns only configuration flags. The browser can remember that the user skipped the guide. It never saves the key in browser storage.
+
+Each `DashboardServer` keeps its own temporary key in memory. Manual collection and OpenRouter comparisons use the active key when a job starts. Clearing it or closing the server restores the previous configuration for future requests. Independent command-line jobs and child processes never inherit this temporary key.
 
 `model.py` sends an optional Responses API request to the official OpenAI or OpenRouter endpoint selected by the key. A conflicting base URL stops the request. The key is sent only in the Authorization header. Model discovery uses public titles from the brief. All titles, including manual ones, participate in local duplicate detection. Both public searches use the query field, which defaults to the title for a manual idea.
 

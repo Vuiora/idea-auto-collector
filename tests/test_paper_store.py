@@ -83,6 +83,31 @@ class PaperStoreTests(unittest.TestCase):
         self.assertTrue(saved_idea["paper_searched"])
         self.assertIsNone(saved_idea["paper_error"])
 
+    def test_reference_snapshots_are_replaced_without_creating_external_papers(self):
+        self.store.save_paper(
+            paper_item(
+                reference_dois=[
+                    "10.1234/Referenced.B",
+                    "10.1234/EXAMPLE.A",
+                    "10.1234/Referenced.B",
+                ]
+            )
+        )
+        self.assertEqual(
+            self.store.paper_references(),
+            {"10.1234/example.a": ["10.1234/referenced.b"]},
+        )
+        self.assertEqual(len(self.store.state()["papers"]), 1)
+        self.store.save_paper_search(self.idea_id, [paper_item()])
+        self.store.save_paper(paper_item(deposited="2024-04-01", reference_dois=[]))
+        self.assertEqual(
+            Radar(self.path).paper_references(),
+            {"10.1234/example.a": ["10.1234/referenced.b"]},
+        )
+
+        self.store.save_paper(paper_item(reference_dois=[]))
+        self.assertEqual(self.store.paper_references(), {})
+
     def test_add_ai_links_existing_paper_and_preserves_source_urls(self):
         self.store.save_paper(paper_item())
         (ai_id,) = self.store.add_ai([ai_item()])

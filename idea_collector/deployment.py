@@ -213,7 +213,10 @@ class AlreadyRunning(Exception):
 
 def verify(info):
     port = info["port"]
-    for asset in ("ideas.html", "prompts.md", "ideas.css", "ideas.js", "radar.svg"):
+    for asset in (
+        "ideas.html", "prompts.md", "ideas.css", "driver.css", "ideas.js",
+        "agentero.mjs", "driver.mjs", "radar.svg",
+    ):
         path = "/" if asset == "ideas.html" else "/" + asset
         expected = (STATIC / asset).read_bytes()
         if not expected or _get(port, path) != expected:

@@ -113,6 +113,40 @@ class LiteratureTests(unittest.TestCase):
         self.assertEqual(papers[0]["abstract"], "Inspect & map infrastructure.")
 
     @patch.object(literature, "urlopen")
+    def test_search_keeps_structured_reference_dois_only(self, urlopen):
+        payload = {
+            "message": {
+                "items": [
+                    work(
+                        reference=[
+                            {"DOI": "10.1234/Referenced.Work"},
+                            {"DOI": "not-a-doi"},
+                            {"DOI": "10.1234/EXAMPLE.DOI"},
+                            {"first-page": "12"},
+                        ],
+                        **{"reference-count": 4},
+                    ),
+                    work(
+                        DOI="10.1234/empty-references",
+                        title=["Drone inspection with no references"],
+                        reference=[],
+                        **{"references-count": 0},
+                    ),
+                ]
+            }
+        }
+        urlopen.return_value = io.BytesIO(json.dumps(payload).encode())
+
+        result = literature.search_papers("drone inspection", 2)
+
+        fields = parse_qs(urlsplit(urlopen.call_args.args[0].full_url).query)["select"][0].split(",")
+        self.assertIn("reference", fields)
+        self.assertIn("references-count", fields)
+        self.assertNotIn("reference-count", fields)
+        self.assertEqual(result[0]["reference_dois"], ["10.1234/referenced.work"])
+        self.assertEqual(result[1]["reference_dois"], [])
+
+    @patch.object(literature, "urlopen")
     def test_private_github_qualifiers_are_rejected_before_network(self, urlopen):
         for qualifier in (
             "is:private",

@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import sqlite3
+import stat
 from contextlib import closing, contextmanager
 from datetime import date, datetime, timedelta
 from html import unescape
@@ -30,6 +32,10 @@ CREATE TABLE IF NOT EXISTS projects(
     full_name TEXT COLLATE NOCASE PRIMARY KEY, url TEXT NOT NULL,
     description TEXT, stars INTEGER, language TEXT, pushed_at TEXT, archived INTEGER,
     checked TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS project_networks(
+    full_name TEXT COLLATE NOCASE PRIMARY KEY REFERENCES projects(full_name) ON DELETE CASCADE,
+    snapshot TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS matches(
     idea_id INTEGER REFERENCES ideas(id),
@@ -109,6 +115,11 @@ CREATE TABLE IF NOT EXISTS paper_events(
 CREATE INDEX IF NOT EXISTS paper_history ON paper_events(doi,at DESC);
 CREATE UNIQUE INDEX IF NOT EXISTS paper_event_once
     ON paper_events(doi,at,kind,text,url);
+CREATE TABLE IF NOT EXISTS paper_references(
+    doi TEXT COLLATE NOCASE NOT NULL REFERENCES papers(doi) ON DELETE CASCADE,
+    cited_doi TEXT COLLATE NOCASE NOT NULL,
+    PRIMARY KEY(doi,cited_doi)
+) WITHOUT ROWID;
 """
 
 
@@ -317,6 +328,19 @@ def _paper(db, paper, checked_at):
             checked_at,
         ),
     )
+
+    # Targets need not be in the library: two papers can cite the same
+    # external work. Replace a snapshot atomically with its parent record.
+    if "reference_dois" in paper:
+        if not isinstance(paper["reference_dois"], list):
+            raise ValueError("文献参考 DOI 列表无效")
+        refs = {normalize_doi(ref) for ref in paper["reference_dois"]}
+        refs.discard(doi)
+        db.execute("DELETE FROM paper_references WHERE doi=?", (doi,))
+        db.executemany(
+            "INSERT INTO paper_references(doi,cited_doi) VALUES(?,?)",
+            ((doi, ref) for ref in refs),
+        )
 
     def event(at, kind, text):
         # A count can oscillate within one day. Keep the most recent occurrence
@@ -546,6 +570,28 @@ class Radar:
         with self.connect() as db:
             _project(db, p)
 
+    def project_snapshot(self, name):
+        """Resolve the canonical tracked name before any GitHub request."""
+        if not isinstance(name, str) or not name.isascii():
+            raise ValueError("无效的公开项目名称")
+        with self.connect() as db:
+            row = db.execute(
+                """SELECT p.full_name, n.snapshot FROM projects p
+                   LEFT JOIN project_networks n ON n.full_name=p.full_name
+                   WHERE p.full_name=?""",
+                (name,),
+            ).fetchone()
+        if not row:
+            raise ValueError("项目全景只能分析当前看板中的公开项目")
+        return row[0], json.loads(row[1]) if row[1] else None
+
+    def save_project_snapshot(self, name, data):
+        with self.connect() as db:
+            db.execute(
+                "INSERT OR REPLACE INTO project_networks(full_name,snapshot) VALUES(?,?)",
+                (name, json.dumps(data, ensure_ascii=False)),
+            )
+
     def save_paper_search(self, idea_id, papers, error=None):
         """Keep past matches on empty results or failure, independently of GitHub."""
         if type(idea_id) is not int or not 1 <= idea_id < 2**63:
@@ -577,7 +623,23 @@ class Radar:
             _paper(db, paper, now())
 
     @staticmethod
-    def _conversation_path(root):
+    def _expand_windows_junctions(path):
+        """Expand junctions only, including a junction above an export folder."""
+        current = Path(path.anchor)
+        for name in path.parts[1:]:
+            current /= name
+            # st_reparse_tag also works on Python 3.10/3.11 without is_junction().
+            tag = current.lstat().st_reparse_tag
+            if tag == stat.IO_REPARSE_TAG_SYMLINK:
+                raise ValueError("请选择真实的本地目录，不能使用符号链接")
+            if tag == stat.IO_REPARSE_TAG_MOUNT_POINT:
+                current = Path(os.readlink(current).removeprefix("\\\\?\\"))
+                if not current.is_absolute() or current.drive.startswith("\\\\"):
+                    raise ValueError("对话来源目录无效")
+        return current
+
+    @staticmethod
+    def _conversation_path(root, *, allow_junctions=False):
         if (
             not isinstance(root, str)
             or not root.strip()
@@ -587,10 +649,16 @@ class Radar:
             raise ValueError("对话来源目录无效")
         try:
             path = Path(root.strip()).expanduser()
-            if not path.is_absolute() or path == path.parent:
+            if not path.is_absolute() or path == path.parent or ".." in path.parts:
                 raise ValueError("请选择本地目录的绝对路径")
+            # Pin the physical folder at registration. A later scan must never
+            # follow a replacement junction at the previously authorized path.
+            if allow_junctions and os.name == "nt":
+                path = Radar._expand_windows_junctions(path)
             resolved = path.resolve(strict=True)
-            if not resolved.is_dir() or path != resolved:
+            if resolved == resolved.parent or resolved.drive.startswith("\\\\"):
+                raise ValueError("对话来源目录无效")
+            if path != resolved or not resolved.is_dir():
                 raise ValueError("请选择真实的本地目录，不能使用符号链接")
         except (OSError, RuntimeError) as exc:
             raise ValueError("无法解析对话来源目录") from exc
@@ -621,7 +689,7 @@ class Radar:
             raise ValueError("不支持的对话来源")
         if type(enabled) is not bool or type(consented) is not bool:
             raise ValueError("对话来源开关无效")
-        canonical_root = self._conversation_path(root)
+        canonical_root = self._conversation_path(root, allow_junctions=True)
         if config is None:
             config = {}
         if not isinstance(config, dict):
@@ -1166,6 +1234,16 @@ class Radar:
                     item_id,
                 ),
             )
+
+    def paper_references(self):
+        """Read graph evidence on demand, not on every board poll."""
+        refs = {}
+        with self.connect() as db:
+            for doi, cited in db.execute(
+                "SELECT doi,cited_doi FROM paper_references ORDER BY doi,cited_doi"
+            ):
+                refs.setdefault(doi, []).append(cited)
+        return refs
 
     def state(self):
         with self.connect() as db:

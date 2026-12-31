@@ -10,12 +10,13 @@ import threading
 import time
 import webbrowser
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime, timedelta, timezone
 from http.client import HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from . import deployment, sandbox
-from .github import refresh_project, search_projects
+from .github import project_network, refresh_project, search_projects
 from .literature import CrossrefUnavailable, refresh_paper, search_papers
 from .paths import STATIC
 from .store import DATABASE, Radar
@@ -24,13 +25,22 @@ from .store import DATABASE, Radar
 class DashboardServer(ThreadingHTTPServer):
     # Windows otherwise lets two processes listen on the same dashboard port.
     allow_reuse_address = sys.platform != "win32"
+    # Scope a key entered in the UI to this server, never to child processes.
+    router_key: str | None = None
+
+    def server_close(self):
+        self.router_key = None
+        super().server_close()
 
 
 ASSETS = {
     "/": ("ideas.html", "text/html"),
     "/prompts.md": ("prompts.md", "text/plain"),
     "/ideas.css": ("ideas.css", "text/css"),
+    "/driver.css": ("driver.css", "text/css"),
     "/ideas.js": ("ideas.js", "text/javascript"),
+    "/agentero.mjs": ("agentero.mjs", "text/javascript"),
+    "/driver.mjs": ("driver.mjs", "text/javascript"),
     "/radar.svg": ("radar.svg", "image/svg+xml"),
 }
 
@@ -42,7 +52,7 @@ def check_rounds(rounds):
 
 def collect(
     store, job, *, report=None, model=False, rounds=1, manual=False, language="zh",
-    source="all",
+    source="all", router_key=None,
 ):
     """Run outside request threads. Each successful fetch is committed individually."""
     run, idea_id = job
@@ -143,7 +153,8 @@ def collect(
                 if rounds > 1:
                     brief["round"] = turn
                 try:
-                    ids = store.add_ai(discover(brief, manual=manual))
+                    items = discover(brief, manual=manual, router_key=router_key)
+                    ids = store.add_ai(items)
                 except (ValueError, OSError, RuntimeError) as exc:
                     errors.append(f"{label}搜集失败：{exc}")
                     continue
@@ -273,6 +284,7 @@ def run_deployment_batch(store, batch_id, cancel=None):
 
 def make_server(store, port=0, *, fallback=False, instance=None):
     analysis_lock = threading.Lock()
+    network_slots = threading.BoundedSemaphore(2)
     deploy_lock = threading.Lock()
     stops = {}
 
@@ -322,8 +334,14 @@ def make_server(store, port=0, *, fallback=False, instance=None):
                     return self.send(200, store.state())
                 if self.path == "/api/state/assistant":
                     return self.send(200, store.assistant_state())
+                if self.path == "/api/paper-references":
+                    return self.send(200, store.paper_references())
                 if self.path == "/api/health":
                     return self.send(200, self.server.identity)
+                if self.path == "/api/model-config":
+                    from .model import public_model_config
+
+                    return self.send(200, public_model_config(self.server.router_key))
                 if self.path in ("/api/conversations", "/api/conversations/board"):
                     from .conversations.reports import board_key
 
@@ -344,6 +362,8 @@ def make_server(store, port=0, *, fallback=False, instance=None):
                 "/api/conversations/scan",
                 "/api/conversations/sources",
                 "/api/conversations/candidates",
+                "/api/model-config",
+                "/api/project-network",
             ):
                 limit = (
                     32768 if self.path in ("/api/modules", "/api/module-comparisons", "/api/deploy/plan") else 8192
@@ -362,6 +382,43 @@ def make_server(store, port=0, *, fallback=False, instance=None):
                 data = json.loads(self.rfile.read(int(sizes[0])).decode())
                 if not isinstance(data, dict):
                     raise ValueError("缺少表单数据")
+                if self.path == "/api/model-config":
+                    if self.headers.get("Origin") != "http://" + host:
+                        return self.send(403, {"error": "仅支持本机同源访问"})
+                    from .model import public_model_config, validate_openrouter_key
+
+                    if data == {"action": "clear"}:
+                        key = None
+                    elif set(data) == {"provider", "key"} and data["provider"] == "OpenRouter":
+                        key = validate_openrouter_key(data["key"])
+                    else:
+                        raise ValueError("请求字段无效")
+                    self.server.router_key = key
+                    return self.send(200, public_model_config(key))
+                if self.path == "/api/project-network":
+                    if self.headers.get("Origin") != "http://" + host:
+                        return self.send(403, {"error": "请从本机看板发起分析"})
+                    refresh = data.get("refresh", False)
+                    if set(data) - {"project", "refresh"} or type(refresh) is not bool:
+                        raise ValueError("请求字段无效")
+                    name, cached = store.project_snapshot(data.get("project"))
+                    if cached and not refresh:
+                        stamp = datetime.fromisoformat(cached["fetched_at"])
+                        ttl = timedelta(minutes=10) if cached["errors"] else timedelta(hours=6)
+                        if datetime.now(timezone.utc) - stamp < ttl:
+                            return self.send(200, cached)
+                    if not network_slots.acquire(blocking=False):
+                        return self.send(409, {"error": "已有分析正在进行"})
+                    try:
+                        graph = project_network(name)
+                        store.save_project_snapshot(name, graph)
+                    except RuntimeError as exc:
+                        if cached:
+                            return self.send(200, dict(cached, stale=str(exc)))
+                        return self.send(502, {"error": str(exc)})
+                    finally:
+                        network_slots.release()
+                    return self.send(200, graph)
                 if self.path.startswith("/api/conversations/"):
                     if self.headers.get("Origin") != "http://" + host:
                         return self.send(403, {"error": "请从本机看板操作对话候选"})
@@ -378,7 +435,9 @@ def make_server(store, port=0, *, fallback=False, instance=None):
                         return self.send(409, {"error": "已有分析正在进行"})
                     try:
                         collection = "papers" if data.get("kind") == "paper" else "projects"
-                        result = analyze_modules(data, store.state()[collection])
+                        result = analyze_modules(
+                            data, store.state()[collection], router_key=self.server.router_key
+                        )
                     except RuntimeError as exc:
                         return self.send(502, {"error": str(exc)})
                     finally:
@@ -471,7 +530,10 @@ def make_server(store, port=0, *, fallback=False, instance=None):
                         threading.Thread(
                             target=collect,
                             args=(store, job),
-                            kwargs=dict(model=True, rounds=rounds, manual=True, language=language),
+                            kwargs=dict(
+                                model=True, rounds=rounds, manual=True,
+                                language=language, router_key=self.server.router_key,
+                            ),
                             daemon=True,
                         ).start()
                     except RuntimeError:

@@ -29,17 +29,17 @@ _QUERY = re.compile(
 )
 
 
-def _settings():
+def _settings(router_key=None):
     """Keep each credential on its own provider's official endpoint."""
-    router_key = os.environ.get("OPENROUTER_API_KEY", "").strip()
-    if router_key and not router_key.startswith("sk-or-"):
-        raise RuntimeError("请检查 OPENROUTER_API_KEY 的格式")
+    router_key = router_key or os.environ.get("OPENROUTER_API_KEY", "").strip()
     key = router_key or os.environ.get("OPENAI_API_KEY", "").strip()
     if not key:
         raise RuntimeError(
             "请先设置 OPENROUTER_API_KEY 或 OPENAI_API_KEY 再运行每日联网搜集"
         )
     base = OPENROUTER if key.startswith("sk-or-") else OPENAI
+    if (router_key or base == OPENROUTER) and not re.fullmatch(r"sk-or-[A-Za-z0-9_-]+", key):
+        raise RuntimeError("请检查 OPENROUTER_API_KEY 的格式")
     override = os.environ.get("OPENAI_BASE_URL", "").strip()
     if override and override not in (base, base + "/"):
         raise RuntimeError("OPENAI_BASE_URL 与密钥所属服务不匹配，已停止发送请求")
@@ -47,6 +47,38 @@ def _settings():
     if base == OPENROUTER and "/" not in model:
         model = "openai/" + model
     return base, key, model
+
+
+def validate_openrouter_key(value):
+    """Check format and endpoint locally before replacing a dashboard key."""
+    key = value.strip() if isinstance(value, str) else ""
+    if not re.fullmatch(r"sk-or-v1-[0-9a-f]{64}", key):
+        raise ValueError("请粘贴以 sk-or-v1- 开头的完整密钥，不要包含变量名或引号。")
+    try:
+        _settings(key)
+    except RuntimeError as exc:
+        raise ValueError(str(exc)) from None
+    return key
+
+
+def _discovery_settings(manual, router_key):
+    profile = _router_profile() if manual and not router_key else None
+    settings = (OPENROUTER, profile[0], profile[1]) if profile else _settings(router_key)
+    effort = _router_effort(profile) if settings[0] == OPENROUTER else None
+    return settings, effort
+
+
+def public_model_config(router_key=None):
+    """Describe the effective dashboard settings without returning credentials."""
+    try:
+        (base, _, _), _ = _discovery_settings(True, router_key)
+    except RuntimeError:
+        base = None
+    return {
+        "configured": base is not None,
+        "openrouter_configured": base == OPENROUTER,
+        "session": bool(router_key),
+    }
 
 
 def _router_effort(profile):
@@ -133,8 +165,9 @@ def _responses(base, key, service, payload):
     except HTTPError as exc:
         exc.close()
         if exc.code in (401, 403):
+            variable = "OPENROUTER_API_KEY" if base == OPENROUTER else "OPENAI_API_KEY"
             raise RuntimeError(
-                f"{service} 授权失败，请检查 OPENAI_API_KEY 和模型权限"
+                f"{service} 授权失败，请检查 {variable} 和模型权限"
             ) from None
         if exc.code in (402, 429):
             raise RuntimeError(f"{service} 限流或额度不足，请检查用量后重试") from None
@@ -210,7 +243,7 @@ def _valid(idea, sources, today, categories):
     )
 
 
-def discover(context: dict, *, manual=False) -> list[dict]:
+def discover(context: dict, *, manual=False, router_key=None) -> list[dict]:
     """Return up to three recent, source-linked ideas. Never fetch generated URLs."""
     try:
         today = date.fromisoformat(context["today"])
@@ -247,10 +280,8 @@ def discover(context: dict, *, manual=False) -> list[dict]:
         }
     except (ValueError, TypeError, KeyError):
         raise RuntimeError("请提供有效的搜集日期和已有想法标题") from None
-    profile = _router_profile() if manual else None
-    settings = (OPENROUTER, profile[0], profile[1]) if profile else _settings()
+    settings, effort = _discovery_settings(manual, router_key)
     router = settings[0] == OPENROUTER
-    effort = _router_effort(profile) if router else None
     references = {}
     if router:
         # Send only eligible records. Resolve short references from exactly this
@@ -328,7 +359,7 @@ def _router_profile():
         raise RuntimeError("请检查 OpenRouter 本机配置和密钥文件标签") from None
 
 
-def analyze_modules(data, projects):
+def analyze_modules(data, projects, *, router_key=None):
     """Compare public evidence only. No search tools or private idea fields."""
     language = data.get("language", "zh")
     kind = data.get("kind", "project")
@@ -380,13 +411,13 @@ def analyze_modules(data, projects):
             )
         )
     router = provider == "OpenRouter"
-    profile = _router_profile() if router else None
+    profile = _router_profile() if router and not router_key else None
     key = os.getenv("OPENAI_API_KEY", "").strip()
     if router:
         key = (
             profile[0]
             if profile
-            else os.getenv("OPENROUTER_API_KEY", "").strip() or key
+            else router_key or os.getenv("OPENROUTER_API_KEY", "").strip() or key
         )
     if not key or key.startswith("sk-or-") != router:
         var = "OPENROUTER_API_KEY" if router else "OPENAI_API_KEY"

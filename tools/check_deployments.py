@@ -204,7 +204,10 @@ def exercise(root, case, number, records, argv):
             for name in (
                 "ideas.html",
                 "ideas.css",
+                "driver.css",
                 "ideas.js",
+                "agentero.mjs",
+                "driver.mjs",
                 "prompts.md",
                 "radar.svg",
             ):

@@ -1,6 +1,7 @@
 """Exercise the local radar with a temporary database and no external requests."""
 
 import json
+import os
 import re
 import sqlite3
 import tempfile
@@ -142,6 +143,29 @@ class RadarTests(unittest.TestCase):
         self.assertEqual(len(state["projects"][0]["events"]), 1)
         self.assertEqual(len(state["papers"]), 1)
         self.assertCountEqual(state["papers"][0]["ideas"], [first, second])
+
+    def test_state_keeps_shared_and_distinct_matches_and_unlinked_ideas(self):
+        # Same repository basename and paper title, but different owners and DOIs.
+        self.search.side_effect = [
+            [project(), project(), project("other/collector")], [project()], []
+        ]
+        self.papers.side_effect = [
+            [paper()], [paper(), paper(), dict(paper(), doi="10.1234/other")], []
+        ]
+        first = self.submit("Workflow A")
+        second = self.submit("Workflow B")
+        isolated = self.submit("Workflow C")
+        request, _ = self.http_client()
+        state = request("/api/state")
+        self.assertCountEqual([i["id"] for i in state["ideas"]], [first, second, isolated])
+        self.assertCountEqual(
+            [(p["full_name"], sorted(p["ideas"])) for p in state["projects"]],
+            [("demo/collector", [first, second]), ("other/collector", [first])],
+        )
+        self.assertCountEqual(
+            [(p["doi"], sorted(p["ideas"])) for p in state["papers"]],
+            [("10.1234/workflow", [first, second]), ("10.1234/other", [second])],
+        )
 
     def test_paper_search_and_refresh_failures_leave_github_and_saved_records_intact(self):
         idea_id = self.submit("持续跟踪")
@@ -422,6 +446,54 @@ class RadarTests(unittest.TestCase):
 
         return request, f"http://127.0.0.1:{server.server_port}"
 
+    @patch.dict(os.environ, OPENAI_API_KEY="", OPENROUTER_API_KEY="", OPENAI_BASE_URL="")
+    @patch("idea_collector.model._router_profile", return_value=None)
+    def test_model_setup_is_local_and_confined_to_one_server(self, profile):
+        request, origin = self.http_client()
+        path = "/api/model-config"
+        payload = dict(provider="OpenRouter", key="sk-or-v1-" + "0" * 64)
+        empty = dict(configured=False, openrouter_configured=False, session=False)
+        active = dict(configured=True, openrouter_configured=True, session=True)
+        request(path, payload, 403)
+        request(path, payload, 403, Origin="https://example.org")
+        request(path, dict(payload, provider="OpenAI"), 400, Origin=origin)
+        request(path, dict(payload, extra=True), 400, Origin=origin)
+        self.assertEqual(request(path), empty)
+        self.assertEqual(request(path, payload, Origin=origin), active)
+        error = request(path, dict(payload, key="wrong-secret"), 400, Origin=origin)
+        self.assertNotIn("wrong-secret", str(error))
+        self.assertEqual(request(path), active)
+        self.assertFalse(os.environ["OPENROUTER_API_KEY"])
+        self.assertNotIn(payload["key"], str(request("/api/state")))
+        self.assertNotIn(payload["key"].encode(), self.db.read_bytes())
+        self.store = Radar(self.db.with_name("other.sqlite3"), seed=False)
+        other, _ = self.http_client()
+        self.assertEqual(other(path), empty)
+        request(path, {"action": "clear"}, 403)
+        self.assertEqual(request(path), active)
+        self.assertEqual(request(path, {"action": "clear"}, Origin=origin), empty)
+
+    @patch.dict(os.environ, OPENAI_BASE_URL="")
+    def test_dashboard_key_reaches_manual_rounds_and_module_comparison(self):
+        request, origin = self.http_client()
+        key = "sk-or-v1-" + "1" * 64
+        request("/api/model-config", dict(provider="OpenRouter", key=key), Origin=origin)
+        finished = Event()
+        finish = self.store.finish
+
+        def record(*args):
+            finish(*args)
+            finished.set()
+
+        with patch.object(self.store, "finish", record):
+            request("/api/collect", {"rounds": 2}, 202, Origin=origin)
+            self.assertTrue(finished.wait(5))
+        self.assertEqual([c.kwargs["router_key"] for c in self.discover.call_args_list], [key, key])
+        with patch("idea_collector.model.analyze_modules", return_value={}) as compare:
+            request("/api/module-comparisons", {"provider": "OpenRouter"}, Origin=origin)
+            self.assertEqual(compare.call_args.kwargs["router_key"], key)
+        self.assertNotIn(key, str(request("/api/state")))
+
     def test_english_prompt_library_is_static_and_separate_from_saved_ideas(self):
         self.submit("Private backlog entry")
         before = self.store.state()
@@ -440,6 +512,44 @@ class RadarTests(unittest.TestCase):
             "https://github.com/Vuiora/idea-auto-collector",
             prompts["Deploy in this project"],
         )
+        self.assertEqual(self.store.state(), before)
+
+    def test_paper_map_references_are_local_and_separate_from_board_state(self):
+        request, origin = self.http_client()
+        self.assertEqual(request("/api/paper-references"), {})
+        self.store.save_paper(dict(paper(), reference_dois=["10.1234/Other"]))
+        request("/api/paper-references", status=403, Origin="https://example.org")
+        self.assertEqual(
+            request("/api/paper-references", Origin=origin),
+            {"10.1234/workflow": ["10.1234/other"]},
+        )
+        self.assertNotIn("10.1234/other", str(request("/api/state")))
+        self.papers.assert_not_called()
+        self.refresh_paper.assert_not_called()
+
+    def test_project_map_is_scoped_to_tracked_repos_and_preserves_cache(self):
+        self.submit("项目全景")
+        before = self.store.state()
+        request, origin = self.http_client()
+        path = "/api/project-network"
+        payload = {"project": "Demo/Collector"}
+        from idea_collector.store import now
+        snapshot = dict(fetched_at=now(), nodes=[dict(id="demo/collector")], edges=[], errors=[])
+        with patch("idea_collector.app.project_network", return_value=snapshot) as network:
+            request(path, payload, 403)
+            request(path, payload, 403, Origin="https://example.org")
+            for bad in ({}, {"project": "demo/missing"}, {"project": []},
+                        dict(payload, refresh=1), dict(payload, url="https://example.org")):
+                request(path, bad, 400, Origin=origin)
+            network.assert_not_called()
+            self.assertEqual(request(path, payload, Origin=origin), snapshot)
+            self.assertEqual(request(path, payload, Origin=origin), snapshot)
+            network.assert_called_once_with("demo/collector")
+            self.assertEqual(Radar(self.db).project_snapshot("demo/collector")[1], snapshot)
+            network.side_effect = RuntimeError("offline")
+            result = request(path, dict(payload, refresh=True), Origin=origin)
+            self.assertEqual(result, dict(snapshot, stale="offline"))
+            self.assertEqual(self.store.project_snapshot("demo/collector")[1], snapshot)
         self.assertEqual(self.store.state(), before)
 
     def test_http_moves_cards_without_triggering_collection(self):

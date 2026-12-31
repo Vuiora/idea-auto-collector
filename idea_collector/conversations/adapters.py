@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import re
+import stat
 from abc import ABC, abstractmethod
 from collections.abc import Iterable, Mapping
 from contextlib import contextmanager
@@ -224,6 +225,14 @@ class ConversationAdapter(ABC):
     ) -> tuple[list[RawTurn], Cursor, list[ScanIssue]]: ...
 
 
+def _directory_link(path: Path) -> bool:
+    # A junction can lead back into the approved tree, even to an ancestor.
+    info = path.lstat()
+    return stat.S_ISLNK(info.st_mode) or (
+        os.name == "nt" and info.st_reparse_tag == stat.IO_REPARSE_TAG_MOUNT_POINT
+    )
+
+
 def _files(root: Path, accepted):
     if root.is_file():
         if accepted(root):
@@ -236,7 +245,7 @@ def _files(root: Path, accepted):
             name
             for name in folders
             if not name.startswith(".")
-            and not (base / name).is_symlink()
+            and not _directory_link(base / name)
             and (base / name).resolve().is_relative_to(root.resolve())
         ]
         for name in sorted(files):
@@ -432,7 +441,7 @@ class CodexAdapter(JsonlAdapter):
                         if identifier:
                             ids.add(identifier)
         if sessions.is_dir():
-            if sessions.is_symlink() or not sessions.resolve().is_relative_to(root):
+            if _directory_link(sessions) or not sessions.resolve().is_relative_to(root):
                 raise ValueError("会话目录不在授权范围内")
             root = sessions
         result = []

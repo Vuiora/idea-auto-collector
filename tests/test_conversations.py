@@ -222,6 +222,24 @@ class ConversationTests(unittest.TestCase):
         self.assertFalse(interrupted.candidates)
         self.assertEqual(len(self._scan(cursors=interrupted.cursors).candidates), 1)
 
+    @unittest.skipUnless(os.name == "nt", "Windows junctions")
+    def test_discovery_does_not_follow_nested_junctions(self):
+        from _winapi import CreateJunction
+
+        actual = self.root / "original"
+        actual.mkdir()
+        self._write(
+            [dict(role="user", text="建议增加一个审核页面")], "original/rollout-1.jsonl"
+        )
+        alias = self.root / "sessions"
+        CreateJunction(str(actual), str(alias))
+        self.addCleanup(alias.rmdir)
+
+        self.assertEqual(self._scan("jsonl").source_files, 1)
+        codex = self._scan("codex")
+        self.assertTrue(codex.issues)
+        self.assertEqual(codex.source_files, 0)
+
     def test_file_symlink_cannot_escape_approved_root(self):
         folder = self.root / "approved"
         folder.mkdir()

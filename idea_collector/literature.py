@@ -45,6 +45,8 @@ _SELECT = ",".join(
         "issued",
         "deposited",
         "is-referenced-by-count",
+        "references-count",
+        "reference",
     )
 )
 
@@ -263,7 +265,7 @@ def _paper(item: dict) -> dict | None:
     citations = item.get("is-referenced-by-count")
     if type(citations) is not int or not 0 <= citations < 2**63:
         citations = None
-    return {
+    paper = {
         "doi": doi,
         "title": title,
         "authors": ", ".join(authors)[:1000],
@@ -275,6 +277,26 @@ def _paper(item: dict) -> dict | None:
         "citations": citations,
         "url": doi_url(doi),
     }
+    # A citation count is not a list of edges. Only accept structured DOI
+    # evidence; an omitted or unresolvable list must not erase cached links.
+    references = item.get("reference")
+    if isinstance(references, list):
+        unique = set()
+        for entry in references:
+            if not isinstance(entry, dict) or not entry.get("DOI"):
+                continue
+            try:
+                ref = normalize_doi(entry["DOI"])
+            except ValueError:
+                continue
+            if ref != doi:
+                unique.add(ref)
+        # The list endpoint calls this select "references-count"; singleton
+        # responses can use the singular form instead.
+        count = item.get("references-count", item.get("reference-count"))
+        if unique or (not references and type(count) is int and count == 0):
+            paper["reference_dois"] = sorted(unique)
+    return paper
 
 
 def _get(params: str, *, doi: str | None = None) -> dict:

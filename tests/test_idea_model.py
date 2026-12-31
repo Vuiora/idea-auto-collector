@@ -8,7 +8,7 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 
 from idea_collector.config import CATEGORIES, TOPICS
-from idea_collector.model import discover
+from idea_collector.model import discover, public_model_config, validate_openrouter_key
 
 CONTEXT = {"today": "2026-01-05", "topics": ["技术研究"], "titles": ["自动化流程"]}
 IDEA = {
@@ -37,6 +37,44 @@ def response(ideas, urls=(), citations=()):
     }
     message = {"type": "message", "content": [output]}
     return {"status": "completed", "output": [search, message]}
+
+
+@patch.dict(os.environ, {}, clear=True)
+class ModelSetupTests(unittest.TestCase):
+    @patch("idea_collector.model._router_profile", return_value=None)
+    def test_status_matches_manual_collection_without_returning_secrets(self, profile):
+        self.assertFalse(public_model_config()["configured"])
+        os.environ["OPENAI_API_KEY"] = "other-provider"
+        self.assertEqual(
+            public_model_config(),
+            dict(configured=True, openrouter_configured=False, session=False),
+        )
+        expected = dict(configured=True, openrouter_configured=True, session=False)
+        for name in ("OPENAI_API_KEY", "OPENROUTER_API_KEY"):
+            with patch.dict(os.environ, {name: "sk-or-test"}):
+                self.assertEqual(public_model_config(), expected)
+        profile.return_value = ("sk-or-profile", "openai/example", "low")
+        self.assertEqual(public_model_config(), expected)
+        profile.side_effect = RuntimeError("Bad profile")
+        self.assertFalse(public_model_config()["configured"])
+        self.assertEqual(public_model_config("sk-or-temporary"), dict(expected, session=True))
+
+    @patch("idea_collector.model.urlopen")
+    def test_validation_is_local_and_keeps_keys_out_of_environment(self, send):
+        key = "sk-or-v1-" + "a0" * 32
+        self.assertEqual(validate_openrouter_key(f"  {key}\n"), key)
+        for invalid in (
+            None, 7, {}, " ", "sk-or-", "sk-invalid", "sk-or-" + "x" * 510,
+            "sk-or-a b", "sk-or-x\ny", "sk-or-abc\x00", "sk-or-密钥",
+            key[:-1], key + "0", key[:-1] + "z", "OPENROUTER_API_KEY=" + key,
+        ):
+            with self.subTest(value=invalid), self.assertRaisesRegex(ValueError, "完整密钥"):
+                validate_openrouter_key(invalid)
+        os.environ["OPENAI_BASE_URL"] = "https://api.openai.com/v1"
+        with self.assertRaisesRegex(ValueError, "OPENAI_BASE_URL"):
+            validate_openrouter_key(key)
+        self.assertNotIn("OPENROUTER_API_KEY", os.environ)
+        send.assert_not_called()
 
 
 class DiscoveryTests(unittest.TestCase):
@@ -165,6 +203,18 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(payload["model"], "openai/gpt-6.3-astra")
         self.assertIn("第 2 轮", payload["instructions"])
         self.assertNotIn("sk-or-test", str(payload))
+
+    @patch("idea_collector.model._router_profile")
+    def test_dashboard_key_overrides_profile_for_manual_discovery_only(self, profile):
+        self.open.return_value = io.BytesIO(json.dumps(response([])).encode())
+        discover(CONTEXT, manual=True, router_key="sk-or-dashboard")
+        request = self.open.call_args.args[0]
+        self.assertEqual(request.full_url, "https://openrouter.ai/api/v1/responses")
+        self.assertEqual(request.get_header("Authorization"), "Bearer sk-or-dashboard")
+        self.assertNotIn(b"sk-or-dashboard", request.data)
+        self.run_response(response([]))
+        self.assertEqual(self.open.call_args.args[0].get_header("Authorization"), "Bearer test-key")
+        profile.assert_not_called()
 
     def test_defaults_and_private_titles(self):
         duplicate = dict(IDEA, title="未发布的标题")

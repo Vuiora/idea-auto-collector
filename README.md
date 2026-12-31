@@ -66,7 +66,15 @@ Open [http://127.0.0.1:8766/](http://127.0.0.1:8766/) if the browser does not op
 
 The dashboard opens in English by default. Select **中文** in the header to switch to Simplified Chinese or **English** to switch back. Your browser remembers the choice. Saved ideas, public records and model responses keep their original language.
 
+### Use the page guides
+
+Select **Guide** beside the page title to open a step-by-step walkthrough for the current page and view. The guide explains the available controls without starting a collection, scanning conversations or deployment. It covers Projects, Papers, Ideas, Inbox, Runs and Deployments, including the timeline, table and Agentero views. Close it at any time and select **Guide** again to replay it. The tour UI is bundled locally with Driver.js, so the dashboard does not need a third-party CDN.
+
+If no model provider is configured, the dashboard offers an optional [OpenRouter setup guide](#optional-model-configuration). Choose **Set up later** to go straight to the board. You can still find repositories and papers, refresh activity and manage your Kanban cards.
+
 New databases start with an empty Kanban board. Select **Add your first idea** to add an idea. The six categories cover product design, technical research, market research, user experience, growth, and other work. Switch to **By stage** to drag cards between stages. The timeline and table show public activity for the same projects.
+
+In **Ideas → Board**, each card lists **Related projects** and **Related research** with totals. Select a repository name or paper title to open its details, then choose any of its **Related ideas** to follow the link back. Expand a group to see more than three matches, or select its heading to browse that idea’s matches in **Projects** or **Papers**. A shared record appears on every idea it belongs to.
 
 The default database in a source checkout is `data/ideas.sqlite3`. Upgrading preserves existing records. To keep a separate collection, pass the same `--db` path to the dashboard and each scheduled command. On Windows, `start.cmd` opens the default dashboard and reuses it if it is already running.
 
@@ -79,6 +87,25 @@ Enter two or three public topic words when adding an idea. Each search can link 
 1. Open an idea to see its related papers, or select **Papers** to browse the full collection. Search by title, author, venue or DOI. Open a card for the abstract when available, the DOI link and related ideas.
 2. Choose **By stage** to move a card, **Table** to compare records or **Timeline** to review publication dates, Crossref metadata updates and changes in citation counts. A metadata update alone does not establish that the paper was revised. Citation changes use the date the collector observed them.
 3. Choose **Refresh papers** in **Papers** to search Crossref and refresh tracked DOIs. **Refresh all** in **Projects** also updates GitHub. Both preserve earlier matches and stages. Check **Runs** for results from each source.
+
+## Agentero project panorama
+
+In **Projects**, choose **Agentero** next to **Table** or open `/#projects/agentero`. The map starts with the most-starred tracked repository matching your filters. Use the picker to switch projects, or open Agentero from a project’s details.
+
+- **Forks**: the upstream repository, if available, and a sample of forks sorted by stars. The summary counts sampled forks with recent pushes, not how many have diverged from upstream.
+- **References**: filter by direction to see who mentions the project (GitHub README search, plus code search with GitHub credentials) or which repositories its README links to. Search hits are not proof of a dependency.
+- **Dependencies**: direct dependencies whose GitHub repositories can be identified from the project's software bill of materials (SBOM).
+- **Same idea**: a dashed local link between tracked repositories matched to the same idea. It is never presented as GitHub evidence.
+
+Select a node to inspect its metadata and source links. The graph samples up to 12 forks, 12 references in each direction and 12 dependency repositories. Hollow nodes have unknown star counts. The graph is fetched on demand and cached locally. If GitHub limits one source, the graph keeps the other sources and reports which source was unavailable. Use **Refresh graph** to bypass the cache.
+
+## Agentero paper map
+
+Choose **Agentero** next to **Table** or open `/#papers/agentero`. This local view adapts [Agentero](https://github.com/poco-ai/Agentero)'s graph algorithms. It works without installing the desktop app or configuring a model. It shows the first 120 papers in the current filter and sort order. Select a node to inspect its neighbors, open the full record or recenter the map. Drag to pan, drag nodes to reposition them, and use the wheel or zoom buttons to change scale.
+
+**Similar papers** connects papers sharing reference DOIs or citing works in your library. The optional dashed links mean **Same idea**, not citation evidence. **Direct citations** uses arrows from citing to cited papers. Color indicates publication year; size reflects the Crossref citation count. For older records, use **Refresh papers** to collect reference DOIs where available. Opening the map itself does not contact Crossref.
+
+Select **Explore references** on a paper with external references to see up to 12 of its out-of-library DOIs as hollow nodes. Select one to open its DOI or expand **Reference DOIs** on the original paper to see the full cached list. This does not add papers to the library.
 
 ## Screenshots
 
@@ -126,7 +153,7 @@ The [walkthrough notes](docs/demo/video-storyboard.md) include the transcript, c
 
 Select **Collect ideas** on the dashboard, enter the number of rounds and select **Start collection**. Track progress under **Runs**. Each round can add up to three ideas and searches both sources for each new idea immediately. Later rounds see earlier results. A failed round is recorded and the next round can still run. Previously tracked repositories and papers refresh once at the end.
 
-Manual collection uses the local OpenRouter comparison profile if configured, then `OPENROUTER_API_KEY`, then the regular daily settings. Each round makes a separate model request and can incur search charges. The existing schedule is unchanged.
+Manual collection on the dashboard uses the session key first. Without it, manual collection uses the local OpenRouter comparison profile if configured, then `OPENROUTER_API_KEY`, then the regular daily settings. Each round makes a separate model request and can incur search charges. The existing schedule is unchanged.
 
 ```powershell
 python -m idea_collector --sync
@@ -144,6 +171,16 @@ python -m idea_collector --import-report output/ideas/2026-12-30.json
 
 ## Optional model configuration
 
+1. Choose **Set up OpenRouter** next to the board title. The guide also opens when you try an AI action that needs a key.
+2. [Create an OpenRouter key](https://openrouter.ai/settings/keys) or copy an existing one. Paste the complete value starting with `sk-or-v1-` into **OPENROUTER_API_KEY** and select **Use this key**.
+3. Choose **Collect ideas** or **Compare features** when you want to make a model request. Setup only checks the format and endpoint locally. OpenRouter checks access when you run an AI action.
+
+The key is shared by tabs using this local dashboard server. It stays in server memory across page reloads. To remove it, select **OpenRouter configured** → **Remove session key** or restart the service. This restores any previous environment or local profile settings. The dashboard never saves the key to browser storage, SQLite or project files.
+
+### Command line and scheduled jobs
+
+Separate processes cannot use the dashboard session key.
+
 Set `OPENROUTER_API_KEY` or `OPENAI_API_KEY` in the environment of the process running `--daily`. OpenRouter is preferred when both are set. Keep credentials out of project files. The collector selects the provider by key prefix.
 
 | Provider | Key | Official base URL | Default model |
@@ -157,7 +194,7 @@ The discovery model receives topics, categories, public activity and titles from
 
 ### Feature comparison
 
-**Compare features** runs separately from daily research. Set `OPENROUTER_API_KEY` for OpenRouter or `OPENAI_API_KEY` for OpenAI before starting the dashboard. You can override the comparison model with `IDEA_COLLECTOR_MODULE_MODEL`.
+**Compare features** runs separately from daily research. Use the dashboard guide for OpenRouter or set `OPENROUTER_API_KEY` for OpenRouter or `OPENAI_API_KEY` for OpenAI before starting the dashboard. You can override the comparison model with `IDEA_COLLECTOR_MODULE_MODEL`.
 
 Review your project description, module names and keywords before starting. **Compare features** sends these fields to the selected provider with public repository details in **Projects** or only the public title and available abstract of each work in **Papers**. The collector does not download full papers.
 
@@ -210,10 +247,14 @@ The local server serves the dashboard and JSON endpoints. Keep it on loopback. T
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | `/api/state` | Read ideas, projects, papers, evidence, stages, runs and the latest 50 comparison batches |
+| GET | `/api/paper-references` | Read cached reference DOIs by citing DOI for the Agentero map |
+| POST | `/api/project-network` | Read or refresh one tracked repository's Agentero graph with `{"project":"owner/repo","refresh":true}` |
 | POST | `/api/deploy/plan` | Preview selected tracked repositories with `{ "projects": ["owner/repo"] }` |
 | POST | `/api/deploy/approve` | Approve the reviewed batch once with its ID and explicit confirmation |
 | POST | `/api/deploy/cancel` | Stop scheduling further checks for a running batch by ID |
 | GET | `/api/health` | Read the local process PID and instance identity |
+| GET | `/api/model-config` | Read only the flags `configured`, `openrouter_configured` and `session` |
+| POST | `/api/model-config` | Set the current dashboard’s OpenRouter key from the same-origin setup form or remove it with `{"action":"clear"}` |
 | GET | `/api/state/assistant` | Read projects, papers, stages and run status with conversation titles, all idea descriptions and search queries omitted |
 | GET | `/api/conversations` | Read local conversation sources, pending candidates and the board fingerprint |
 | GET | `/api/conversations/board` | Read only the board fingerprint used by client task prompts |
