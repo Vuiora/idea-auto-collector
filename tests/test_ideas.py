@@ -588,6 +588,51 @@ class RadarTests(unittest.TestCase):
         self.search.assert_called_once()
         self.refresh.assert_not_called()
 
+    def test_preview_and_manual_search_use_the_same_description_keywords(self):
+        request, origin = self.http_client()
+        form = dict(title="工具计划", detail="用时间序列预测销量，监测传感器数据。")
+        before = self.store.state()
+        request("/api/keywords", form, 403, Origin="https://example.org")
+        for bad in (
+            {}, {"query": "foo"}, {"title": None}, {"detail": []},
+            {"detail": "a" * 501}, {"title": "a" * 61}, {"detail": "bad\0text"},
+        ):
+            request("/api/keywords", bad, 400)
+        result = request("/api/keywords", form, Origin=origin)
+        self.assertEqual(set(result), {"query", "terms"})
+        self.assertEqual(result["query"], "time series forecasting")
+        self.assertIn("sales", result["terms"])
+        self.assertEqual(request("/api/keywords", {"title": form["title"]}), {"query": "", "terms": []})
+        self.assertEqual(before, self.store.state())
+        for service in (self.search, self.papers, self.discover):
+            service.assert_not_called()
+
+        for index, (fields, expected) in enumerate((
+            ({}, result["query"]), ({"query": "  "}, result["query"]),
+            ({"query": "custom +terms -example"}, "custom +terms -example"),
+            ({"detail": "希望实现这个功能。"}, "工具计划3"),
+        )):
+            job = self.store.start("录入", manual={**form, "title": f"工具计划{index}", **fields})
+            self.assertIsNone(collect(self.store, job)["error"])
+            self.search.assert_called_with(expected, limit=3)
+            self.papers.assert_called_with(expected, limit=3)
+            self.assertEqual(self.store.state()["ideas"][0]["query"], expected)
+        self.assertNotIn(form["detail"], str(self.store.assistant_state()))
+        self.assertNotIn(result["query"], str(self.store.assistant_state()))
+
+    def test_invalid_rules_do_not_start_a_run_or_change_an_existing_idea(self):
+        request, _ = self.http_client()
+        idea = self.submit("工具检索")
+        before = self.store.state()
+        for query in ('"open', "foo|", "a|b c|d|e", "-tutorial", "+nlp -NLP",
+                      "topic IS : PRIVATE", "topic token=fake_value", "a@example.org"):
+            with self.subTest(query=query):
+                request("/api/ideas", dict(title="新想法", query=query), 400)
+                request("/api/sync", dict(id=idea, query=query), 400)
+        self.assertEqual(before, self.store.state())
+        self.search.assert_called_once()
+        self.papers.assert_called_once()
+
     def test_http_accepts_only_valid_local_requests_and_starts_a_search(self):
         request, origin = self.http_client()
         form = {"title": "流程偏差", "query": "workflow review", "category": "用户体验"}

@@ -23,9 +23,9 @@ with tempfile.TemporaryDirectory() as folder:
         app.shutdown()
 `;
 
-test("theme follows the OS, persists, syncs tabs and tolerates unavailable storage", {
-  skip: !chromium && "Requires optional Playwright", timeout: 45000
-}, async t => {
+const options = {skip: !chromium && "Requires optional Playwright", timeout: 45000};
+
+async function launchBrowser(t) {
   let browser;
   try { browser = await chromium.launch({channel: process.env.THEME_CHROME_CHANNEL}); }
   catch (error) {
@@ -33,6 +33,24 @@ test("theme follows the OS, persists, syncs tabs and tolerates unavailable stora
     return t.skip("Install the Playwright browser or set THEME_CHROME_CHANNEL");
   }
   t.after(() => browser.close());
+  return browser;
+}
+
+async function openMobileMenu(page, width, lang = "en") {
+  await page.setViewportSize({width, height: 800});
+  await page.click("#themeToggle");
+  const menu = page.locator("#themeMenu");
+  assert.match(await menu.innerText(), lang === "en" ? /System/ : /跟随系统/);
+  assert.ok(await menu.evaluate(el => {
+    const box = el.getBoundingClientRect();
+    return box.width > 0 && box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight
+      && document.documentElement.scrollWidth <= innerWidth;
+  }), `Theme picker overflows at ${width}px in ${lang}`);
+}
+
+test("theme follows the OS, persists, syncs tabs and tolerates unavailable storage", options, async t => {
+  const browser = await launchBrowser(t);
+  if (!browser) return;
   const child = spawn(process.env.IDEA_COLLECTOR_PYTHON || "python", ["-B", "-X", "utf8", "-c", server], {
     cwd: new URL("../", import.meta.url), stdio: ["pipe", "pipe", "inherit"], windowsHide: true
   });
@@ -89,7 +107,7 @@ test("theme follows the OS, persists, syncs tabs and tolerates unavailable stora
   await check(page, "light");
   await page.reload();
   await check(page, "light");
-  for (const [key, target] of [["Escape", "#themeToggle"], ["Tab", "#language"]]) {
+  for (const [key, target] of [["Escape", "#themeToggle"], ["Tab", "#language"], ["Shift+Tab", "#themeToggle"]]) {
     await toggle.press("Enter");
     await focus('[data-mode="light"]');
     if (key === "Tab") {
@@ -117,15 +135,7 @@ test("theme follows the OS, persists, syncs tabs and tolerates unavailable stora
   for (const lang of ["en", "zh-CN"]) {
     if (lang !== "en") await page.click("#language");
     for (const width of [320, 390]) {
-      await page.setViewportSize({width, height: 800});
-      await toggle.click();
-      const menu = page.locator("#themeMenu");
-      assert.match(await menu.innerText(), lang === "en" ? /System/ : /跟随系统/);
-      assert.ok(await menu.evaluate(el => {
-        const box = el.getBoundingClientRect();
-        return box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight
-          && document.documentElement.scrollWidth <= innerWidth;
-      }), `Theme picker overflows at ${width}px in ${lang}`);
+      await openMobileMenu(page, width, lang);
       await page.keyboard.press("Escape");
       await check(page, "system", "light");
     }
@@ -137,3 +147,47 @@ test("theme follows the OS, persists, syncs tabs and tolerates unavailable stora
   await choose("dark");
   assert.deepEqual(errors, []);
 });
+
+for (const file of ["index.html", "Idea-Auto-Collector-Demo.html"]) {
+  test(`${file} keeps the chosen theme after Reset demo and reload`, options, async t => {
+    const browser = await launchBrowser(t);
+    if (!browser) return;
+    const page = await browser.newPage({colorScheme: "light", offline: true});
+    page.setDefaultTimeout(5000);
+    await page.goto(new URL(`../docs/demo/${file}`, import.meta.url).href);
+    const check = async mode => {
+      assert.equal(await page.getAttribute("html", "data-theme"), mode === "system" ? "light" : mode);
+      assert.equal(await page.getAttribute('#themeMenu [aria-checked="true"]', "data-mode"), mode);
+      assert.equal(await page.getAttribute("#themeToggle", "aria-expanded"), "false");
+      assert.equal(await page.isVisible("#themeMenu"), false);
+      assert.equal(await page.evaluate(() => localStorage.getItem("ideaCollector.theme")), mode);
+    };
+    const backgrounds = new Set();
+    for (const [width, mode] of [[320, "dark"], [390, "system"], [390, "light"], [320, "dimmed"]]) {
+      await openMobileMenu(page, width);
+      await page.click(`#themeMenu [data-mode="${mode}"]`);
+      await check(mode);
+      backgrounds.add(await page.evaluate(() => getComputedStyle(document.body).backgroundColor));
+    }
+    assert.equal(backgrounds.size, 3);
+    for (const [key, target] of [["Tab", "#reset"], ["Shift+Tab", "#themeToggle"], ["Control+k", "#keyword"]]) {
+      await page.press("#themeToggle", "Enter");
+      await page.waitForSelector('#themeMenu [data-mode="dimmed"]:focus');
+      await page.keyboard.press(key);
+      await page.waitForSelector(`${target}:focus`);
+      await check("dimmed");
+    }
+    await page.click("#themeToggle");
+    await page.locator(".kanbanCard .project-name").first().click();
+    await page.waitForSelector("#drawer[open]");
+    await check("dimmed");
+    await page.keyboard.press("Escape");
+    await page.fill("#keyword", "test");
+    await page.click("#reset");
+    await page.click("#restore");
+    assert.equal(await page.inputValue("#keyword"), "");
+    await check("dimmed");
+    await page.reload();
+    await check("dimmed");
+  });
+}

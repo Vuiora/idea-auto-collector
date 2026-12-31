@@ -13,6 +13,7 @@ from html import unescape
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from . import keywords, search_rules
 from .config import CATEGORIES, TOPICS, title_key
 from .literature import doi_url, normalize_doi
 from .paths import DATABASE, PACKAGE
@@ -143,9 +144,25 @@ def now():
 
 def _field(item, key, limit):
     value = item.get(key, "")
-    if not isinstance(value, str) or len(value.strip()) > limit or "\0" in value:
+    if not isinstance(value, str) or len(value.strip()) > limit or re.search(r"[\0\ud800-\udfff]", value):
         raise ValueError(f"{key} 格式无效或超过 {limit} 字")
     return value.strip()
+
+
+def suggest_keywords(item):
+    if not item or set(item) - {"title", "detail"}:
+        raise ValueError("请求字段无效")
+    return keywords.suggest(_field(item, "title", 60), _field(item, "detail", 500))
+
+
+def _check_query(query):
+    # Reject invalid edits before opening a run or clearing any existing scores.
+    try:
+        rules = search_rules.parse(query)
+    except RuntimeError as exc:
+        raise ValueError(str(exc)) from None
+    if not rules.groups and not rules.filters:
+        raise ValueError("请填写检索关键词")
 
 
 def checked_idea(item, origin):
@@ -179,12 +196,20 @@ def checked_idea(item, origin):
                 raise ValueError("只接收最近 14 天内的公开进展")
         else:
             day = next(e["at"] for e in item["project"]["events"] if e["url"] == source)
+    detail = _field(item, "detail", 500)
+    query = ""
+    if origin != "对话采集":
+        query = _field(item, "query", 100)
+        if not query and origin == "手动":
+            query = keywords.suggest(title, detail)["query"]
+        query = query or title
+        _check_query(query)
     return (
         title,
         key,
-        _field(item, "detail", 500),
+        detail,
         category,
-        "" if origin == "对话采集" else (_field(item, "query", 100) or title),
+        query,
         origin,
         now(),
         source,
@@ -564,6 +589,7 @@ class Radar:
                 query = _field({"query": query}, "query", 100)
                 if not query or not idea_id:
                     raise ValueError("请填写检索关键词")
+                _check_query(query)
                 if query != idea["query"]:
                     db.execute("UPDATE ideas SET query=? WHERE id=?", (query, idea_id))
                     db.execute("DELETE FROM project_similarities WHERE idea_id=?", (idea_id,))

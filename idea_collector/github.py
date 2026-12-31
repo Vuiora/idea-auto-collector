@@ -17,6 +17,8 @@ from urllib.error import HTTPError
 from urllib.parse import quote, unquote, urlencode
 from urllib.request import Request, urlopen
 
+from . import search_rules
+
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 _REPOSITORY = re.compile(r"[A-Za-z0-9-]+/[A-Za-z0-9_.-]+")
 _KEYWORDS = {
@@ -58,24 +60,42 @@ _NETWORK_LIMIT = 12
 _SNAPSHOT_FILE_BYTES = 128 * 1024
 
 
-def _keywords(query):
+def _translate(term):
+    if term.startswith('"') or not _PHRASES.search(term):
+        return term
+    # Keep unknown subject names beside mapped phrases. Drop question framing.
+    text = _PHRASES.sub(lambda m: f" {_KEYWORDS[m[0]]} ", term)
+    text = re.sub(r"如何|减少|时的|重复工作|[。!?:、()]", " ", text)
+    return " ".join(text.split())
+
+
+def _join(terms, filters):
+    # Preserve quoted phrases and whole qualifiers, including multi-value "in:".
+    unique = {}
+    for term in terms:
+        for word in [term] if term.startswith('"') else _translate(term).split():
+            unique.setdefault(word.casefold(), word)
+    return " ".join([*unique.values(), *filters])
+
+
+def _search_plan(query):
     if not isinstance(query, str) or not query.strip():
         raise RuntimeError("请填写项目检索关键词")
-    query = " ".join(re.sub(r"[,，、；;]+", " ", query).split())
-    if re.search(r"(?:is|visibility):(?:private|internal)|-is:public", query, re.I):
-        raise RuntimeError("只支持公开 GitHub 项目")
-    # GitHub combines unquoted terms with AND. Avoid adding the same term twice.
-    if _PHRASES.search(query):
-        translated = _PHRASES.sub(lambda m: f" {_KEYWORDS[m[0]]} ", query)
-        words = re.sub(r"[\u3400-\u9fff。！？：、“”‘’（）]+", " ", translated).split()
-        unique = {}
-        for word in words:
-            if re.search(r"[a-zA-Z0-9]", word):
-                unique.setdefault(word.casefold(), word)
-        query = " ".join(unique.values())
-    if not query or len(query) > 220:
+    try:
+        rules = search_rules.parse(query)
+    except ValueError as exc:
+        raise RuntimeError(str(exc)) from None
+    variants = list(dict.fromkeys(_join(terms, rules.filters) for terms in rules.variants()))
+    if any(not terms or len(terms) > 220 for terms in variants):
         raise RuntimeError("请填写 1 到 220 个字符的项目检索关键词")
-    return query
+    target = " ".join(
+        _translate(term).strip('"') for group in rules.groups for term in group
+    ) or variants[0]
+    return variants, target, rules.matcher(translate=_translate)
+
+
+def _keywords(query):
+    return _search_plan(query)[0][0]
 
 
 @lru_cache(maxsize=1)
@@ -240,17 +260,35 @@ def search_projects(query: str, limit: int = 5) -> list[dict]:
 
     if not isinstance(limit, int) or not 1 <= limit <= 10:
         raise RuntimeError("每次检索可返回 1 到 10 个项目")
-    terms = _keywords(query)
-    params = urlencode(
-        {"q": terms + " is:public archived:false", "per_page": limit * 3}
-    )
-    result = _get("search/repositories?" + params)
-    if (
-        not isinstance(result, dict)
-        or result.get("incomplete_results") is True
-        or not isinstance(result.get("items"), list)
-    ):
-        raise RuntimeError("GitHub 搜索结果不完整")
+    variants, target, matcher = _search_plan(query)
+    # Use one bounded search per alternative so other terms and filters apply
+    # to every branch. Merge by source rank before limiting or loading commits.
+    found = {}
+    for terms in variants:
+        params = urlencode(
+            {"q": terms + " is:public archived:false", "per_page": limit * 3}
+        )
+        result = _get("search/repositories?" + params)
+        if (
+            not isinstance(result, dict)
+            or result.get("incomplete_results") is True
+            or not isinstance(result.get("items"), list)
+        ):
+            raise RuntimeError("GitHub 搜索结果不完整")
+        for position, item in enumerate(result["items"]):
+            if (
+                isinstance(item, dict)
+                and not item.get("private")
+                and not item.get("archived")
+                and item.get("visibility") == "public"
+                and _repo_name(item.get("full_name"))
+                and matcher.accepts(item)
+            ):
+                name = item["full_name"].casefold()
+                if name not in found or position < found[name][0]:
+                    found[name] = (position, item)
+    if not found:
+        return []
     now = datetime.now(timezone.utc)
 
     def score(entry):
@@ -263,20 +301,9 @@ def search_projects(query: str, limit: int = 5) -> list[dict]:
         # Keep relevance primary while demoting stale high-ranking projects.
         return position + (0 if age <= 90 else 3 if age <= 365 else 9)
 
-    items = [
-        item
-        for item in result["items"]
-        if isinstance(item, dict)
-        and not item.get("private")
-        and not item.get("archived")
-        and item.get("visibility") == "public"
-        and _repo_name(item.get("full_name"))
-    ]
-    if not items:
-        return []
     # Keep GitHub relevance and recency as the fallback and tie-breaker.
-    candidates = [item for _, item in sorted(enumerate(items), key=score)[:limit * 3]]
-    candidates = rerank(terms, candidates)
+    candidates = [item for _, item in sorted(found.values(), key=score)]
+    candidates = matcher.prioritize(rerank(target, candidates))
     with ThreadPoolExecutor(max_workers=3) as executor:
         return list(executor.map(_project, candidates[:limit]))
 

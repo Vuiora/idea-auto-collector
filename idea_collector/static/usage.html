@@ -48,7 +48,8 @@
         <section id="quickstart">
           <h2>1. 快速开始</h2>
           <ol>
-            <li>点击顶部的<strong>录入灵感</strong>，填写标题、描述和公开检索关键词。</li>
+            <li>点击顶部的<strong>录入灵感</strong>，填写标题和描述。看板会在本机提炼几个检索关键词。</li>
+            <li>检查关键词是否适合公开。手动修改后，继续写描述会保留你的修改。点击<strong>从描述提炼</strong>可以重新填入建议。主动清空关键词后，保存时会用标题检索。</li>
             <li>点击<strong>保存并检索</strong>。系统会在本机保存灵感，并检索 GitHub 项目与 Crossref 文献。</li>
             <li>打开<strong>项目全景</strong>或<strong>相关文献</strong>查看结果；点击卡片名称查看详情。</li>
             <li>第一次进入项目全景、相关文献、灵感库或对话候选时，会自动显示一次分步引导。之后可点击<strong>使用引导</strong>手动重播。</li>
@@ -82,9 +83,12 @@
           <p>灵感库是研究决策的本地记录。可以按来源筛选，也可以切换到<strong>按跟进阶段</strong>并拖动卡片。</p>
           <ul>
             <li>点击灵感名称查看描述、公开关键词、关联项目和关联文献。</li>
-            <li>修改关键词后点击重新检索，已有的关联记录会保留。</li>
-            <li>对话候选接受后不会自动联网；需要联网时，在灵感详情中填写公开关键词再检索。</li>
+            <li>已有灵感只有在点击<strong>从描述提炼</strong>时才会生成建议。检查或修改后，点击<strong>重新检索</strong>才会保存关键词并联网。原有关联和跟进阶段都会保留。</li>
+            <li>接受对话候选后，关键词默认为空。确认公开关键词后，点击<strong>搜索项目和文献</strong>只检索一次。自动更新会继续跳过这条灵感的关键词。</li>
           </ul>
+          <p>可以直接输入普通关键词，也可以组合条件。以 <code>"time series" +forecasting energy|weather -tutorial ?probabilistic</code> 为例，结果必须包含完整短语 <code>time series</code> 和 <code>forecasting</code>，并包含 <code>energy</code> 或 <code>weather</code>。含 <code>tutorial</code> 的结果会被排除，含 <code>probabilistic</code> 的结果优先。</p>
+          <p>多个排除词或优先词可以用逗号分隔，例如 <code>-tutorial,demo ?docs,examples</code>。只用空格分隔时，下一项按新规则处理。</p>
+          <p>GitHub 支持 <code>language:Python stars:&gt;50</code> 等限定词，任选词最多展开为四种组合。Crossref 只检索一次。看板在本机检查仓库名和简介、文献标题和可用摘要。启用 RepoSim4Py 后，它会对符合条件的候选排序。</p>
         </section>
         <section id="inbox">
           <h2>5. 对话候选</h2>
@@ -105,7 +109,7 @@
           <h2>7. 数据与隐私</h2>
           <ul>
             <li>看板数据库和分析结果默认保存在本机。</li>
-            <li>GitHub 只接收公开检索词；Crossref 只接收公开主题词。</li>
+            <li>提炼关键词不会保存数据或联网。检索时，GitHub 接收公开检索词和限定词，Crossref 接收公开主题词。排除词和加分词只在本机使用。</li>
             <li>选择云端分析前，请检查项目描述、模块名称和关键词，不要填写密钥或私密内容。</li>
             <li>部署比较会在临时 Docker 容器中运行第三方代码，只批准你信任的固定提交。</li>
           </ul>
@@ -120,7 +124,8 @@
         <section id="quickstart-en">
           <h2>1. Quick start</h2>
           <ol>
-            <li>Select <strong>Add idea</strong> and enter a title, description and public search terms.</li>
+            <li>Select <strong>Add idea</strong> and enter a title and description. The dashboard suggests a few search terms locally.</li>
+            <li>Check that the terms are safe to share. Once you edit them, changes to the description keep your edits. Select <strong>Extract keywords</strong> to replace them with new suggestions. Clearing the field yourself uses the title for the search.</li>
             <li>Select <strong>Save and search</strong>. The idea is stored locally, then GitHub and Crossref are searched.</li>
             <li>Open <strong>Projects</strong> or <strong>Papers</strong> and select a card name for details.</li>
             <li>The step-by-step guide opens once on the first visit to Projects, Papers, Ideas or Inbox. Select <strong>Guide</strong> later to replay it.</li>
@@ -153,9 +158,12 @@
           <p>Ideas is the local record of research decisions. Filter by source or switch to <strong>By stage</strong> and drag cards.</p>
           <ul>
             <li>Select an idea to see its description, public terms, projects and papers.</li>
-            <li>Edit public terms and select retry to search again; existing matches stay linked.</li>
-            <li>Conversation candidates do not go online automatically. Add public terms in the idea drawer before searching.</li>
+            <li>For a saved idea, suggestions appear only when you select <strong>Extract keywords</strong>. Review or edit them, then select <strong>Search again</strong> to save and run the search. Earlier matches and stages stay in place.</li>
+            <li>Accepted conversation ideas start with no keywords. Review the public terms and select <strong>Search projects and papers</strong> for a single search. Automatic searches continue to skip these ideas.</li>
           </ul>
+          <p>Use plain keywords or combine conditions. The query <code>"time series" +forecasting energy|weather -tutorial ?probabilistic</code> requires the exact phrase <code>time series</code> and the word <code>forecasting</code>, plus either <code>energy</code> or <code>weather</code>. It excludes <code>tutorial</code> and favors <code>probabilistic</code> when present.</p>
+          <p>Group exclusions or preferences with commas, as in <code>-tutorial,demo ?docs,examples</code>. A space without a comma starts a new term.</p>
+          <p>GitHub accepts filters such as <code>language:Python stars:&gt;50</code> and searches up to four combinations of alternatives. Crossref gets one search. The dashboard checks repository names and descriptions or paper titles and available abstracts locally. When enabled, RepoSim4Py ranks eligible matches.</p>
         </section>
         <section id="inbox-en">
           <h2>5. Inbox</h2>
@@ -176,7 +184,7 @@
           <h2>7. Data and privacy</h2>
           <ul>
             <li>The database and comparison results stay local by default.</li>
-            <li>GitHub receives public search terms; Crossref receives public topic terms.</li>
+            <li>Extracting keywords makes no external requests or database changes. When you search, GitHub receives public terms and filters. Crossref receives public topic words. Exclusions and preferences stay local.</li>
             <li>Review project descriptions, module names and keywords before cloud analysis. Do not enter secrets or private data.</li>
             <li>Deployment comparisons run third-party code in temporary Docker containers. Approve only pinned revisions you trust.</li>
           </ul>

@@ -18,9 +18,15 @@ form / report / model discovery ----> ideas <---- reviewed inbox candidates
 
 ## Runtime flow
 
+`POST /api/keywords` passes `title` and `detail` to `keywords.suggest(title, detail)` and returns only `query` and `terms`. The rule-based preview makes no external requests or database writes. The title, description and query limits are 60, 500 and 100 characters. The new idea form refreshes suggestions as the description changes until the user edits the keywords. **Extract keywords** fills the field on demand, including for saved ideas, without starting a search.
+
+For a manual idea, `POST /api/ideas` uses the supplied `query`. An omitted or blank query triggers local extraction from the description, with the title as a fallback. If the user deliberately clears the new idea form's keyword field, the browser submits the title as the query. For an existing idea, the user reviews and submits the new terms via `POST /api/sync`.
+
 `Radar.start` opens a run. `app.collect` searches GitHub and Crossref independently for up to three matches per source per idea. Saving a manual idea starts both searches for that idea. Report imports prioritize newly added ideas. Manual and daily model runs match each round's new ideas immediately, then rotate through pending searches and refresh repositories and DOIs known at the start of the run. Searches and updates commit independently. A failure in one source preserves earlier matches and the other source's results.
 
 `--sync` and **Refresh all** query both sources without a cloud model. Local ranking runs when the encoder is available. **Papers → Refresh papers** sends `{"source":"papers"}` to `POST /api/sync` and skips GitHub. Adding an `id` retries one manual, imported or featured idea and skips the full refresh. `searched` and `error` track GitHub searches, while `paper_searched` and `paper_error` track Crossref.
+
+`search_rules.py` parses the saved query for both sources. It supports plain terms, required words (`+forecasting`), exact phrases (`"time series"`), exclusions (`-tutorial`), alternatives (`energy|weather`) and optional preferences (`?probabilistic`). Queries with more than four combinations are rejected. GitHub retains qualifiers such as `language:Python stars:>50` and searches each combination. Crossref gets one search. Exclusions and preferences stay local. The collector checks repository names and descriptions or paper titles and available abstracts. Only eligible candidates reach RepoSim4Py for reranking. Preference matches affect selection without changing the cosine score.
 
 `github.py` accepts public `owner/repository` names only. Search results are filtered for public, unarchived repositories, then reranked by `association.py` with the local RepoSim4Py encoder when configured. A result can contain a default-branch commit, an immutable URL, and a small set of dated history events. Refresh uses the latest commit and published release when available.
 
@@ -46,7 +52,7 @@ The optional OpenRouter guide submits a key to the loopback server via same-orig
 
 Each `DashboardServer` keeps its own temporary key in memory. Manual collection and OpenRouter comparisons use the active key when a job starts. Clearing it or closing the server restores the previous configuration for future requests. Independent command-line jobs and child processes never inherit this temporary key.
 
-`model.py` sends an optional Responses API request to the official OpenAI or OpenRouter endpoint selected by the key. A conflicting base URL stops the request. The key is sent only in the Authorization header. Model discovery uses public titles from the brief. All titles, including manual ones, participate in local duplicate detection. Both public searches use the query field, which defaults to the title for a manual idea.
+`model.py` sends an optional Responses API request to the official OpenAI or OpenRouter endpoint selected by the key. A conflicting base URL stops the request. The key is sent only in the Authorization header. Model discovery uses public titles from the brief. All titles, including manual ones, participate in local duplicate detection.
 
 Discovery requires evidence of a completed web search. An idea must cite a search result or an inline URL citation. On OpenRouter, GitHub links come from references to dated public commits and releases in the local brief. The adapter resolves those references locally and checks their dates. It accepts up to three distinct ideas dated within the last 14 calendar days. Related papers can predate this window. External JSON reports bypass the model, so the report author must verify their source links and publication dates before import.
 

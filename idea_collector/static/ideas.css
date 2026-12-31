@@ -280,6 +280,22 @@ form p{margin:12px 0;line-height:1.75}
 #detail .links{margin-bottom:12px}
 #detail h4{margin:24px 0 13px;padding-top:16px;border-top:1px solid var(--line)}
 #newQuery{width:100%}
+.keywordTools{font-size:12px;color:var(--sub);margin-top:7px;line-height:1.6}
+.keywordTools [data-suggest]{float:right;gap:5px;color:var(--link);font-size:12px}
+.keywordTools [data-suggest]:disabled{color:var(--sub)}
+.keywordTools [data-suggest]:enabled:hover,.keywordTools summary:hover{color:var(--accent)}
+.keywordCandidates:not(:empty){display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin:9px 0 5px}
+.keywordCandidates button{max-width:100%;padding:3px 8px;gap:3px;font-size:12px;min-height:25px;white-space:normal;overflow-wrap:anywhere;border-radius:20px;background:var(--soft)}
+.keywordStatus:not(:empty){margin:5px 0}
+.keywordTools summary{width:fit-content;cursor:pointer;line-height:26px;color:var(--mid)}
+.ruleEditor{display:flex;flex-wrap:wrap;align-items:center;gap:6px;clear:both;padding:9px 0}
+.ruleEditor input,.ruleEditor select,.ruleEditor button{min-height:34px;width:auto;margin:0;font-size:12px;padding-inline:9px}
+.ruleEditor select{padding-right:27px}
+.ruleEditor input{flex:1 1 108px;min-width:0}
+.ruleEditor button{gap:4px}
+.ruleHelp{overflow-wrap:anywhere}
+.ruleHelp code{font:12px/1.6 var(--mono);color:var(--mid)}
+.ruleHelp code:first-child{display:block;margin:4px 0}
 #detail .hint{margin:6px 0 12px;color:var(--sub);font-size:12px}
 #detail .warning{color:var(--warning)}
 .rowlink{font-size:13px;margin:10px 0}

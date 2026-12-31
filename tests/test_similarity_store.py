@@ -98,7 +98,7 @@ class SimilarityStoreTests(unittest.TestCase):
         before = self.store.state()
         counts = self.store.fill_missing_similarities(association.score_saved)
         self.assertEqual(counts, dict(project=1, paper=1))
-        self.assertEqual(embed.call_args_list[0].args[0], ["tools language:Python", "Demo/Tool\nTools"])
+        self.assertEqual(embed.call_args_list[0].args[0], ["tools", "Demo/Tool\nTools"])
         self.assertEqual(embed.call_args_list[1].args[0], ["tools", "Tools"])
         after = self.store.state()
         self.assertEqual(after.pop("board_revision"), before.pop("board_revision") + 1)

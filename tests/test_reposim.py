@@ -114,5 +114,3 @@ class RepoSimEmbedTests(unittest.TestCase):
     def test_embed_rejects_string(self):
         with self.assertRaises(TypeError):
             reposim.embed("text")
-
-\n

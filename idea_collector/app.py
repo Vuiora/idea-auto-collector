@@ -19,7 +19,7 @@ from . import deployment, sandbox
 from .github import project_network, refresh_project, search_projects
 from .literature import CrossrefUnavailable, refresh_paper, search_papers
 from .paths import STATIC
-from .store import DATABASE, Radar
+from .store import DATABASE, Radar, suggest_keywords
 
 
 class DashboardServer(ThreadingHTTPServer):
@@ -362,6 +362,7 @@ def make_server(store, port=0, *, fallback=False, instance=None):
                         return self.send(200, {"board": key})
                     return self.send(200, dict(store.conversation_state(), board=key))
             elif self.path in (
+                "/api/keywords",
                 "/api/ideas",
                 "/api/sync",
                 "/api/collect",
@@ -394,6 +395,8 @@ def make_server(store, port=0, *, fallback=False, instance=None):
                 data = json.loads(self.rfile.read(int(sizes[0])).decode())
                 if not isinstance(data, dict):
                     raise ValueError("缺少表单数据")
+                if self.path == "/api/keywords":
+                    return self.send(200, suggest_keywords(data))
                 if self.path == "/api/model-config":
                     if self.headers.get("Origin") != "http://" + host:
                         return self.send(403, {"error": "仅支持本机同源访问"})

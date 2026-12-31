@@ -19,12 +19,11 @@ from urllib.error import HTTPError
 from urllib.parse import quote, unquote, urlencode, urlsplit
 from urllib.request import Request, urlopen
 
+from . import search_rules
+
 API = "https://api.crossref.org/works"
 _USER_AGENT = "Idea-Auto-Collector/0.1 (+https://github.com/Vuiora/idea-auto-collector)"
 _DOI = re.compile(r"10\.[0-9]{4,9}/[^\s\\\x00-\x1f\x7f-\x9f\ud800-\udfff]+")
-_GITHUB_FILTER = re.compile(
-    r"""(?<![\w-])-?[a-zA-Z][\w-]*:\s*(?:"[^"]*"|'[^']*'|[^\s，、；;]*)"""
-)
 _TOKEN = re.compile(r"[a-z0-9]+(?:\+{1,2}|#)?|[\u3400-\u9fff]+")
 _ALLOWED_TYPES = ("journal-article", "proceedings-article", "posted-content")
 _LOCK = threading.Lock()
@@ -139,28 +138,10 @@ def doi_url(doi: str) -> str:
     return "https://doi.org/" + quote(normalized, safe="/:;(),._-~")
 
 
-def _search_terms(query: str) -> str:
-    if not isinstance(query, str) or re.search(r"[\x00\ud800-\udfff]", query):
-        raise ValueError("检索关键词格式无效")
-    value = " ".join(query.split())
-    if len(value) > 240:
-        raise ValueError("检索关键词应为 1 至 240 个字符")
-    if re.search(
-        r"(?i)(?:https?://|file:|\\|(?:api[_-]?key|token|password)\s*[:=])", value
-    ):
-        raise ValueError("检索关键词只能包含公开主题词")
-    # Check privacy before removing GitHub qualifiers. Otherwise e.g.
-    # "confidential-topic is:private" would send the topic to Crossref.
-    if re.search(
-        r"""(?i)(?:is|visibility)\s*:\s*["']?(?:private|internal)|"""
-        r"""-(?:is|visibility)\s*:\s*["']?public""",
-        value,
-    ):
-        raise RuntimeError("只支持公开文献检索关键词")
-    # Strip qualifiers before tokenizing, including quoted values with spaces.
-    value = _GITHUB_FILTER.sub(" ", value)
+def _topic_words(terms) -> str:
+    """Remove account names and repository owners before a Crossref request."""
     parts: list[str] = []
-    for token in re.split(r"[\s,，、;；|]+", value):
+    for token in re.split(r"[\s,，、;；|]+", " ".join(terms)):
         token = token.strip("\"'`()[]{}")
         if ":" in token or token.startswith(("-", "@")):
             continue
@@ -171,6 +152,11 @@ def _search_terms(query: str) -> str:
         if re.search(r"\w", token):
             parts.append(token)
     return " ".join(" ".join(parts).split())
+
+
+def _search_plan(query):
+    rules = search_rules.parse(query)
+    return _topic_words(rules.positive), _tokens(_topic_words(rules.plain)), rules.matcher(papers=True)
 
 
 def _date_text(value) -> str | None:
@@ -346,7 +332,7 @@ def search_papers(query: str, limit: int = 3) -> list[dict]:
 
     if type(limit) is not int or not 1 <= limit <= 10:
         raise ValueError("文献数量应为 1 至 10")
-    terms = _search_terms(query)
+    terms, plain, matcher = _search_plan(query)
     wanted = _tokens(terms)
     if not wanted:
         return []
@@ -372,7 +358,7 @@ def search_papers(query: str, limit: int = 3) -> list[dict]:
     titles: set[str] = set()
     for index, item in enumerate(items):
         paper = _paper(item)
-        if not paper or paper["doi"] in seen:
+        if not paper or paper["doi"] in seen or not matcher.accepts(paper):
             continue
         key = re.sub(r"[\W_]+", "", paper["title"].casefold())
         if not key or key in titles:
@@ -381,7 +367,8 @@ def search_papers(query: str, limit: int = 3) -> list[dict]:
         # actual title or abstract, using whole words and Chinese bigrams.
         title_hits = wanted & _tokens(paper["title"])
         hits = title_hits | (wanted & _tokens(paper["abstract"]))
-        if len(hits) < min(len(wanted), max(2, (len(wanted) + 1) // 2)):
+        # Optional alternatives must not inflate the plain-keyword threshold.
+        if len(hits & plain) < min(len(plain), max(2, (len(plain) + 1) // 2)):
             continue
         titles.add(key)
         seen.add(paper["doi"])
@@ -390,7 +377,8 @@ def search_papers(query: str, limit: int = 3) -> list[dict]:
         rank = index + min(8, age) - 2 * len(title_hits)
         candidates.append(((len(hits), -rank, paper["published"]), paper))
     candidates.sort(key=lambda row: row[0], reverse=True)
-    return rerank(terms, [paper for _, paper in candidates], papers=True)[:limit]
+    ranked = rerank(terms, [paper for _, paper in candidates], papers=True)
+    return matcher.prioritize(ranked)[:limit]
 
 
 def refresh_paper(doi: str) -> dict:

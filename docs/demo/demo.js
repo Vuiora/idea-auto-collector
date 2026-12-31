@@ -307,7 +307,7 @@ function bind(){
   load();initSelects();
   $("add").onclick=openEditor;$("example").onclick=()=>{openEditor();fillExample()};$("prefill").onclick=fillExample;$("form").onsubmit=addIdea;
   $("preAnalyze").onclick=openCompare;$("reset").onclick=()=>$("confirm").showModal();$("restore").onclick=reset;
-  $("themeToggle").onclick=event=>{event.stopPropagation();setThemeMenu($("themeMenu").hidden,true)};
+  $("themeToggle").onclick=()=>setThemeMenu($("themeMenu").hidden,true);
   $("themeMenu").onclick=event=>{const button=event.target.closest("[data-mode]");if(button)chooseTheme(button.dataset.mode)};
   $("themeMenu").onkeydown=event=>{
     if(event.key==="Tab"){
@@ -325,7 +325,11 @@ function bind(){
     else return;
     event.preventDefault();buttons[next].focus();
   };
-  document.addEventListener("click",event=>{if(!event.target.closest("#themePicker"))setThemeMenu(false)});
+  function dismissThemeMenu(event){
+    if(!$("themeMenu").hidden&&!$("themePicker").contains(event.target))setThemeMenu(false);
+  }
+  document.addEventListener("click",dismissThemeMenu,true);
+  document.addEventListener("focusin",dismissThemeMenu);
   document.addEventListener("keydown",event=>{
     if(event.key==="Escape"&&!$("themeMenu").hidden){setThemeMenu(false);$("themeToggle").focus()}
   });

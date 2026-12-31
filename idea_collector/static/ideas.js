@@ -233,6 +233,11 @@ const translations = {
   "文献不存在":"Paper not found.",
   "请选择服务商和 1 至 10 篇文献":"Choose a provider and 1 to 10 papers.",
   "检索关键词只能包含公开主题词":"Enter public topic keywords only.",
+  "检索关键词格式无效":"Invalid search terms.",
+  "请检查检索规则中的引号、前缀和任选词":"Check quotation marks, prefixes and alternatives.",
+  "任选词组合最多 4 种，请精简检索条件":"Use at most four combinations of alternatives.",
+  "请至少填写一个正向检索词":"Include at least one positive search term.",
+  "检索词和排除词不能冲突":"A search term cannot also be excluded.",
   "Crossref 暂时限流，请稍后重试":"Crossref is rate limiting requests. Try again later.",
   "无法连接 Crossref，请检查网络后重试":"Could not reach Crossref. Check your connection and retry.",
   "Crossref 找不到该 DOI 的公开元数据":"Crossref has no public metadata for this DOI.",
@@ -762,8 +767,8 @@ function guideSteps() {
   const page=section, steps=[guideStep("#heading",
     [labels[page]?.()||"当前页面","这是当前页面的工作区。下面的步骤只介绍功能，不会自动执行搜集、扫描或部署。"],
     [labels[page]?.()||"This page","This is the current workspace. The guide only explains features; it never starts collection, scanning or deployment."] )];
-  steps.push(guideStep("#add",["录入灵感","从这里开始记录新的研究问题。填写标题、描述和公开检索关键词后，系统会查找相关项目和文献。"],
-    ["Add an idea","Start a new research question here. Add a title, description and public search terms to find related projects and papers."],
+  steps.push(guideStep("#add",["录入灵感","写下想法描述，看板会在本机提炼关键词。确认或修改后，保存并检索相关项目和文献。"],
+    ["Add an idea","Describe your idea to get local keyword suggestions. Review or edit the terms before searching for projects and papers."],
     {side:"bottom",align:"start"}));
   if(page==="projects") {
     steps.push(guideStep("#filters",["筛选和排序","用搜索框、研究方向、活跃状态和排序快速缩小项目范围。"],["Filter and sort","Use search, research area, activity and sorting controls to narrow the project list."]));
@@ -2072,6 +2077,141 @@ function paperDetail(p){
     ${events.map(e=>`<a class="event" href="${esc(safeUrl(e.url))}" target="_blank" rel="noopener noreferrer"><b class="point ${esc(e.kind)}"></b>
       <time>${esc(e.at)} · ${esc(tr(kinds[e.kind]||e.kind||"活动"))}</time>${esc(eventText(e))} ${arrow}</a>`).join("")||tr("暂无记录")}</div>`);
 }
+function bindKeywords(input, savedIdea){
+  const dialog=input.closest("dialog");
+  const tools=dialog.querySelector(".keywordTools");
+  const form=$("form");
+  const submit=dialog.querySelector(savedIdea?"[data-rescan]":"[type=submit]");
+  const locked=submit.disabled;
+  const source=()=>savedIdea?{title:savedIdea.title,detail:savedIdea.detail}:
+    {title:form.elements.title.value,detail:form.elements.detail.value};
+  const modes=[
+    ["+",t("必含","Require"),"forecasting"],
+    ['"',t("精确短语","Exact phrase"),"time series"],
+    ["|",t("任选其一","Any of"),"energy, weather"],
+    ["-",t("排除","Exclude"),"tutorial"],
+    ["?",t("优先","Prefer"),"probabilistic"]
+  ];
+  tools.innerHTML=`<div class="keywordCandidates"></div>
+    <div class="keywordStatus" role="status"></div>
+    <button type="button" class="plain" data-suggest>${icon("spark",14)}${t("从描述提炼","Extract keywords")}</button>
+    <details data-rules>
+      <summary>${t("高级检索规则","Advanced search")}</summary>
+      <div class="ruleEditor">
+        <select aria-label="${t("匹配规则","Match rule")}">${modes.map(([op,label])=>`<option value="${esc(op)}">${label}</option>`).join("")}</select>
+        <input aria-label="${t("规则关键词","Rule terms")}" maxlength="100" autocomplete="off">
+        <button type="button" data-insert>${icon("plus",13)}${t("添加","Add")}</button>
+      </div>
+      <div class="ruleHelp">${t("任选词用逗号分隔，最多展开 4 种组合。排除和优先只在本机生效。","Separate alternatives with commas, up to four combinations. Exclusions and preferences stay local.")}
+        <code>+forecasting "time series" energy|weather -tutorial ?probabilistic</code>
+        ${t("仅限制 GitHub 项目可加","For GitHub only, add")} <code>language:Python stars:&gt;50</code>
+      </div>
+    </details>`;
+  const status=tools.querySelector('[role="status"]'), chips=tools.querySelector(".keywordCandidates");
+  const extract=tools.querySelector("[data-suggest]"), mode=tools.querySelector("select"), term=tools.querySelector("input");
+  let timer, revision=0, suggestions=[];
+  const manual=()=>input.dataset.edited==="1";
+  function updateChips(){
+    const words=input.value.toLowerCase().split(/\s+/);
+    const extras=suggestions.filter(s=>!s.toLowerCase().split(/\s+/).every(w=>words.includes(w)));
+    chips.innerHTML=extras.length?`<span>${t("还可添加","Also try")}</span>`+extras.map(s=>
+      `<button type="button" data-term="${esc(s)}">${icon("plus",11)}${esc(s)}</button>`).join(""):"";
+  }
+  function changed(){
+    clearTimeout(timer);
+    revision++;
+    input.dataset.edited="1";
+    status.textContent="";
+    submit.disabled=locked;
+    updateChips();
+  }
+  input.oninput=changed;
+  function append(value){
+    const next=[input.value.trim(),value].filter(Boolean).join(" ");
+    if(next.length>input.maxLength){
+      status.textContent=t("检索关键词最多 100 字，请先精简。","Shorten your search to 100 characters.");
+      return false;
+    }
+    input.value=next;
+    changed();
+    input.focus();
+    input.setSelectionRange(next.length,next.length);
+    return true;
+  }
+  chips.onclick=e=>{
+    const choice=e.target.closest("[data-term]");
+    if(choice) append(choice.dataset.term);
+  };
+  mode.onchange=()=>{term.placeholder=modes[mode.selectedIndex][2];};
+  mode.onchange();
+  function insert(){
+    const op=mode.value;
+    const parts=term.value.normalize("NFKC").split(op==="|"?/[,、;|]/:/[,、;]/).map(s=>s.trim());
+    if(parts.some(s=>!s||/["“”|:]|^[+?-]/.test(s)) || (op==="|" && parts.length<2)){
+      status.textContent=op==="|"?t("请用逗号分隔至少两个词。","Enter at least two comma-separated alternatives."):
+        t("请输入词或短语，无需加引号。","Enter a word or phrase without quotation marks.");
+      term.focus();
+      return;
+    }
+    const prefix=["|",'"'].includes(op)?"":op;
+    const values=parts.map(s=>prefix+(op==='"'||/\s/.test(s)?`"${s}"`:s));
+    if(append(values.join(op==="|"?"|":" "))) term.value="";
+  }
+  tools.querySelector("[data-insert]").onclick=insert;
+  term.onkeydown=e=>{
+    if(e.key==="Enter"&&!e.isComposing){e.preventDefault();insert();}
+  };
+  function refresh(force=false){
+    clearTimeout(timer);
+    const current=++revision, data=source();
+    suggestions=[];
+    updateChips();
+    status.textContent="";
+    extract.disabled=!data.detail.trim();
+    if(extract.disabled){
+      if(!savedIdea&&!manual()) input.value="";
+      submit.disabled=locked;
+      return;
+    }
+    const replace=force||(!savedIdea&&!manual());
+    submit.disabled=locked||replace;
+    if(replace) status.textContent=t("正在本机提炼…","Extracting locally…");
+    timer=setTimeout(async()=>{
+      const active=()=>revision===current && dialog.open && tools.isConnected;
+      try {
+        const result=await api("keywords",data);
+        if(!active()) return;
+        suggestions=result.terms;
+        if(replace){
+          if(result.query || (!savedIdea&&!manual())){
+            input.value=result.query;
+            delete input.dataset.edited;
+          }
+          status.textContent=result.query?"":t("未提炼出合适的词，可手动填写。","No suggestions found. Enter keywords manually.");
+        }
+        updateChips();
+      } catch {
+        if(active()){
+          if(!savedIdea&&!manual()) input.value="";
+          status.textContent=t("暂时无法提炼，请手动填写关键词。","Could not extract keywords. Enter them manually.");
+        }
+      } finally {
+        if(active()&&replace) submit.disabled=locked;
+      }
+    },force?0:300);
+  }
+  extract.onclick=()=>refresh(true);
+  dialog.addEventListener("close",()=>{
+    clearTimeout(timer);
+    revision++;
+    submit.disabled=locked;
+  },{once:true});
+  if(savedIdea) extract.disabled=!savedIdea.detail.trim();
+  else {
+    form.elements.title.oninput=form.elements.detail.oninput=()=>refresh();
+    refresh();
+  }
+}
 function ideaDetail(i){
   const projects=related(i.id);
   const papers=relatedPapers(i.id);
@@ -2079,7 +2219,8 @@ function ideaDetail(i){
   drawer(tr("灵感详情"),`${tag(i.category)}<h3>${esc(i.title)}</h3>
     <div class="links">${esc(tr(i.origin))} · #${i.id} · ${stamp(i.created)} ${sourceLink(i)}</div>
     <p>${esc(i.detail)}</p><h4>${t("公开检索关键词","Public search keywords")}</h4>
-    <input type="text" id="newQuery" aria-label="${tr("检索关键词")}" maxlength="100" value="${esc(i.query)}">
+    <input type="text" id="newQuery" aria-label="${tr("检索关键词")}" maxlength="100" value="${esc(i.query)}" autocomplete="off">
+    <div class="keywordTools"></div>
     <p class="hint">${local?t("只把上方公开关键词发给 GitHub 和 Crossref。本次检索后，自动更新会跳过这条灵感的关键词。","Only these public keywords go to GitHub and Crossref. Automatic searches skip this conversation idea."):t("使用上方关键词检索 GitHub 和 Crossref，保留已关联的项目和文献。","Search GitHub and Crossref with these terms. Existing matches are kept.")}</p>
     <p class="warning" id="queryError">${i.error?"GitHub · "+esc(feedback(i.error)):""}</p>
     <div class="links"><button data-rescan="${i.id}" ${active(i.id)?"disabled":""}>${icon("sync")}${local?t("搜索项目和文献","Search projects and papers"):tr("重新检索")}</button>
@@ -2092,6 +2233,7 @@ function ideaDetail(i){
     ${i.paper_error?`<p class="warning">${esc(feedback(i.paper_error))}</p>`:""}
     ${!local&&(!i.paper_searched||i.paper_error||!papers.length)?`<button data-retry-papers="${i.id}" ${active(i.id)?"disabled":""}>${icon("sync")}${t("用已保存的关键词查文献","Search papers with saved terms")}</button>`:""}
     ${recordLinks(papers,i.id).join("")||tr("尚无匹配记录")}`);
+  bindKeywords($("newQuery"),i);
 }
 async function sync(id=null,papersOnly=!id&&section==="papers") {
   try{
@@ -2338,6 +2480,7 @@ $("add").onclick=()=>{
   $("formError").textContent="";
   $("rankNotice").textContent=rankingNotice();
   $("editor").showModal();
+  bindKeywords($("form").elements.query);
   $("form").elements.title.focus();
 };
 $("form").onsubmit=async event=>{
@@ -2345,10 +2488,13 @@ $("form").onsubmit=async event=>{
   const submit=$("form").querySelector("[type=submit]");
   submit.disabled=true;
   try {
-    const result=await api("ideas",Object.fromEntries(new FormData($("form"))));
+    const data=Object.fromEntries(new FormData($("form")));
+    if(!data.query.trim()) data.query=data.title;
+    const result=await api("ideas",data);
     pending=result.run;
     $("editor").close();
     $("form").reset();
+    delete $("form").elements.query.dataset.edited;
     await load(true);
     go(section==="papers"?"papers":"projects",result.idea);
     if(pending===result.run) toast(t("灵感已保存，正在检索项目和文献","Idea saved. Finding projects and papers…"));

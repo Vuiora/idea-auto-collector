@@ -222,5 +222,3 @@ def extract(files: Mapping[str, str]) -> dict[str, list[str]]:
         elif lowered.endswith("requirements.txt"):
             result["requirement"].update(_requirements(text))
     return {key: sorted(values) for key, values in result.items()}
-
-\n

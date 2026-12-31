@@ -105,9 +105,19 @@ The default database in a source checkout is `data/ideas.sqlite3`. Upgrading pre
 
 GPT deployment uses `python -X utf8 -m idea_collector --ensure --port 8766`. It prints a verified JSON record and chooses another loopback port if needed. Read `database`, `url`, `pid`, `instance` and `restart` from that record.
 
+## Choose public search terms
+
+In **Add idea**, enter a description to get editable keywords from local rules. Once you edit the keywords, changes to the description leave your edits intact. Choose **Extract keywords** to replace them with fresh suggestions. If you clear the field yourself, **Save and search** uses the title. Check that the terms or title are safe to share before saving.
+
+Start with plain words such as `time series forecasting`. For more control, try `"time series" +forecasting energy|weather -tutorial ?probabilistic`. This requires the exact phrase and `forecasting`, accepts either `energy` or `weather`, excludes `tutorial`, and favors `probabilistic` when present. You can add GitHub filters such as `language:Python stars:>50`.
+
+Keep alternatives to four combinations or fewer. GitHub searches each combination. Crossref receives one search without GitHub filters. Exclusions and preferences stay local. You can group them with commas, as in `-tutorial,demo ?docs,examples`. A space without a comma starts a new term. The collector checks conditions against repository names and descriptions or paper titles and available abstracts. When installed, RepoSim4Py ranks eligible matches.
+
+For a saved idea, **Extract keywords** only fills the field when you click it. Review the terms and select **Search again** to save and use them. New rules apply to future searches. Previously linked records and Kanban stages stay in place.
+
 ## Follow related papers
 
-Enter two or three public topic words when adding an idea. Each search can link up to three GitHub repositories and three Crossref works. Several ideas can share one paper and its follow-up stage.
+Each search can link up to three GitHub repositories and three Crossref works. Several ideas can share one paper and its follow-up stage.
 
 1. Open an idea to see its related papers, or select **Papers** to browse the full collection. Search by title, author, venue or DOI. Open a card for the abstract when available, the DOI link and related ideas.
 2. Choose **By stage** to move a card, **Table** to compare records or **Timeline** to review publication dates, Crossref metadata updates and changes in citation counts. A metadata update alone does not establish that the paper was revised. Citation changes use the date the collector observed them.
@@ -157,6 +167,8 @@ In **Projects**, choose **Timeline** to see when each project shipped a release.
 ## Interactive demo
 
 [Try the sample board](https://vuiora.github.io/idea-auto-collector/demo/) or choose **Offline demo** on the [video page](https://vuiora.github.io/idea-auto-collector/) to download a single HTML file. Select **Get a weekly digest of GitHub releases**, save the example and view its three matches. Check whether Release radar supports weekly delivery, then move it to **Researching**.
+
+In either demo, open **Theme** in the header to choose **System**, **Light**, **Dark** or **Dimmed**. On small screens, tap the icon next to **Add idea**. **Reset demo** clears your sample changes and keeps your theme.
 
 The demo searches eight fictional projects in your browser. It uses sample activity and simulated comparisons. The installed app can search GitHub and Crossref and run optional model comparisons.
 
@@ -215,7 +227,7 @@ Set `OPENROUTER_API_KEY` or `OPENAI_API_KEY` in the environment of the process r
 
 Leave `OPENAI_BASE_URL` unset or set it to the matching official URL. OpenRouter defaults to `openai/gpt-6.3-astra` with low reasoning. Override the model with `IDEA_COLLECTOR_MODEL` or the reasoning level with `IDEA_COLLECTOR_REASONING` when needed. Model and search charges may apply.
 
-The discovery model receives topics, categories, public activity and titles from imported or seeded ideas. Manual titles and descriptions stay out of the discovery request. GitHub receives the search query. Crossref receives the topic words after GitHub filters are removed. **A blank manual query defaults to the idea title.** Enter explicit public keywords for private ideas.
+The discovery model receives topics, categories, public activity and titles from imported or seeded ideas. Manual titles and descriptions stay out of the discovery request. Public searches can include words drawn from your description or title. [Review the search terms](#choose-public-search-terms) before submitting a private idea.
 
 ### Feature comparison
 
@@ -285,6 +297,7 @@ The local server serves the dashboard and JSON endpoints. Keep it on loopback. T
 | GET | `/api/conversations` | Read local conversation sources, pending candidates and the board fingerprint |
 | GET | `/api/conversations/board` | Read only the board fingerprint used by client task prompts |
 | GET | `/prompts.md` | Read the English prompt library as plain text |
+| POST | `/api/keywords` | Submit `{"title":"Forecasting","detail":"Predict energy demand"}` to preview `query` and `terms` locally. This makes no external requests and writes nothing to the database. |
 | POST | `/api/ideas` | Add one manual idea and start GitHub and Crossref searches |
 | POST | `/api/collect` | Start a manual model collection with `{ "rounds": 1 }` through the local dashboard |
 | POST | `/api/conversations/sources` | Add, enable, disable or remove an explicitly authorized local source |
@@ -298,7 +311,7 @@ The local server serves the dashboard and JSON endpoints. Keep it on loopback. T
 
 Requests are accepted only from the same loopback origin. The dashboard escapes API text before rendering it and opens external evidence in a separate tab.
 
-For manual entry, send a JSON object with `title` (up to 60 characters), `detail` (500), `category` and `query` (100). Use the exact Chinese category and stage values returned by `GET /api/state/assistant`, even when the dashboard displays English labels.
+For manual entry, send a JSON object with `title` (up to 60 characters), `detail` (500), `category` and `query` (100). If `query` is missing or blank, `POST /api/ideas` extracts terms locally from the description and falls back to the title when no suitable terms remain. To use the title directly, set `query` to the title. Use the exact Chinese category and stage values returned by `GET /api/state/assistant`, even when the dashboard displays English labels.
 
 A successful `POST /api/ideas` returns HTTP 202 with `idea` and `run` IDs. Find the run in `/api/state`, wait for `finished` and check `error`. Each project and paper lists linked idea IDs in `ideas`. The idea's `error` and `paper_error` track GitHub and Crossref failures separately. To retry only Crossref for a manual, imported or featured idea, send `{"source":"papers","id":1}` to `/api/sync` with its existing ID. Conversation ideas always require an explicit `query` for a new search.
 

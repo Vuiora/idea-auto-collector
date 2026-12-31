@@ -48,12 +48,15 @@ def _score(query, records, papers):
 def score_saved(query, records, *, papers):
     """Apply the source's normal query processing without searching or refreshing."""
     try:
-        terms = literature._search_terms(query) if papers else github._keywords(query)
+        if papers:
+            terms, _, matcher = literature._search_plan(query)
+        else:
+            _, terms, matcher = github._search_plan(query)
     except (RuntimeError, ValueError):
         return []
     if not terms or (papers and not literature._tokens(terms)):
         return []
-    return _score(terms, records, papers)
+    return _score(terms, [r for r in records if matcher.accepts(r)], papers)
 
 
 def rerank(query, records, *, papers=False):

@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
   <meta name="description" content="Try Idea Auto Collector with sample data. Save an idea, compare matching projects and track releases on a Kanban board.">
   <meta name="referrer" content="no-referrer">
   <title>Interactive demo · Idea Auto Collector</title>
@@ -37,23 +38,23 @@
   <main class="frame">
     <section id="hero" aria-labelledby="title">
       <svg class="orbit" aria-hidden="true" viewBox="0 0 340 190" fill="none">
-        <g stroke="#7a9ebd" stroke-opacity=".26">
+        <g stroke="var(--orbit-line)" stroke-opacity=".26">
           <ellipse cx="169" cy="97" rx="144" ry="63" transform="rotate(-21 169 97)"/>
           <ellipse cx="169" cy="97" rx="125" ry="66" transform="rotate(32 169 97)"/>
           <circle cx="169" cy="97" r="48" stroke-dasharray="4 5"/>
           <path d="M169 97 274 37M169 97 49 161M169 97 234 177"/>
         </g>
         <g stroke-width="13" stroke-opacity=".14">
-          <circle cx="274" cy="37" r="5" fill="#ff9048" stroke="#ff9048"/>
-          <circle cx="49" cy="161" r="4" fill="#49d3a3" stroke="#49d3a3"/>
-          <circle cx="234" cy="177" r="3" fill="#70b4ff" stroke="#70b4ff"/>
+          <circle cx="274" cy="37" r="5" fill="var(--accent)" stroke="var(--accent)"/>
+          <circle cx="49" cy="161" r="4" fill="var(--mint)" stroke="var(--mint)"/>
+          <circle cx="234" cy="177" r="3" fill="var(--blue)" stroke="var(--blue)"/>
         </g>
-        <circle cx="169" cy="97" r="5" fill="#ff9048"/>
-        <circle cx="169" cy="97" r="12" stroke="#ff9048" stroke-opacity=".55"/>
+        <circle cx="169" cy="97" r="5" fill="var(--accent)"/>
+        <circle cx="169" cy="97" r="12" stroke="var(--accent)" stroke-opacity=".55"/>
       </svg>
       <div class="eyebrow">IDEA AUTO COLLECTOR &nbsp;/&nbsp; INTERACTIVE DEMO</div>
       <h1 id="title">Project board</h1>
-      <p>Try fictional projects and sample comparisons. Changes stay in this tab until you close it or reset the demo.</p>
+      <p>Try fictional projects and sample comparisons. Ideas and stages stay in this tab until you close it or reset the demo.</p>
       <div id="metrics"></div>
     </section>
     <section id="ticker" aria-label="Try an example">

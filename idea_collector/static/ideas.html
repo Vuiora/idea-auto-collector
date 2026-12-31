@@ -269,8 +269,9 @@
     <label><span data-zh="灵感名称">Idea title</span> <em>*</em><input name="title" placeholder="How can we reduce repetitive deployment tasks?" data-zh-placeholder="例如，如何减少部署时的重复工作" maxlength="60" required></label>
     <label><span data-zh="项目方向">Research area</span><select name="category" id="category"></select></label>
     <label><span data-zh="想法描述">Description</span> <small data-zh="选填">Optional</small><textarea name="detail" rows="3" maxlength="500" placeholder="What problem would you solve? How would you test it?" data-zh-placeholder="希望解决的问题和验证方式…"></textarea></label>
-    <label><span data-zh="检索关键词">Search keywords</span> <small data-zh="选填">Optional</small><input name="query" placeholder="e.g. product research automation" data-zh-placeholder="例如 product research automation" maxlength="100"></label>
-    <p data-zh="提交后用公开关键词搜索 GitHub 项目和 Crossref 文献，留空时使用灵感名称。详细描述保留在本机。">GitHub and Crossref receive your public search terms, or the idea title if you leave them blank. Your description stays on this device.</p>
+    <label><span data-zh="检索关键词">Search keywords</span> <small data-zh="根据描述自动提炼，可编辑">Suggested from your description · Editable</small><input name="query" placeholder="Describe your idea or enter public keywords" data-zh-placeholder="填写描述自动生成，或直接输入公开关键词" maxlength="100" autocomplete="off"></label>
+    <div class="keywordTools"></div>
+    <p data-zh="请确认关键词适合公开。保存后用这些词检索 GitHub 和 Crossref，留空则用灵感名称。原始描述留在本机。">Review the terms before sharing them with GitHub and Crossref. A blank field uses the idea title. The description stays on this device.</p>
     <p id="rankNotice" class="hint" role="status"></p>
     <div id="formError" role="alert"></div>
     <div class="actions"><button type="button" data-close><span data-zh="取消">Cancel</span></button><button class="primary" type="submit"><i data-i="search"></i><span data-zh="保存并检索">Save and search</span></button></div>
