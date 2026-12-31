@@ -12,14 +12,18 @@ const ICONS = {
   spark:"m10 3 2.4 6.6L19 12l-6.6 2.4L10 21l-2.4-6.6L1 12l6.6-2.4ZM19 2v5m-2.5-2.5h5",
   board:"M3 4h18v16H3zM9 4v16m6-16v16m-9-9h1m5 0h1m5 0h1", gantt:"M3 4v16h18M7 6h7M11 11h9M8 16h8",
   table:"M3 5h18v14H3zM3 10h18m-18 4h18M9 5v14", right:"m9 6 6 6-6 6", reset:"M20 7V3m0 4h-4m4 0a9 9 0 0 0-16 1m0 9v4m0-4h4m-4 0a9 9 0 0 0 16-1",
-  clock:"M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 6v6l4 2", star:"m12 2 3 6.5 7 1-5 5 1.3 7-6.3-3.4-6.3 3.4 1.3-7-5-5 7-1Z"
+  clock:"M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 6v6l4 2", star:"m12 2 3 6.5 7 1-5 5 1.3 7-6.3-3.4-6.3 3.4 1.3-7-5-5 7-1Z",
+  sun:"M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6 7 7m10 10 1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4M16.5 12a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0Z",
+  moon:"M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z",
+  monitor:"M4 5h16v11H4zM8 21h8m-4-5v5",
+  contrast:"M12 3a9 9 0 1 0 0 18V3Z"
 };
 document.querySelectorAll("[data-i]").forEach(el => {
   const path=ICONS[el.dataset.i]||ICONS.panels;
   el.outerHTML=`<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`;
 });
 const stages=["To assess","Researching","Validating","Adopted"];
-const stageColors={"To assess":"#b497ff","Researching":"#58b4ff","Validating":"#45d5b1","Adopted":"#ffac61"};
+const stageColors={"To assess":"var(--purple)","Researching":"var(--blue)","Validating":"var(--mint)","Adopted":"var(--orange)"};
 const areas=["All areas","Product design","Technical research","Market research","User experience","Operations and growth","Other"];
 const clone=x=>JSON.parse(JSON.stringify(x));
 // The fictional snapshot spans 90 days. Use UTC so the labels are identical in every time zone.
@@ -43,6 +47,54 @@ let projects=clone(defaults), ideas=[], view="board", group="activity", activeId
 const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const github=x=>`https://github.com/${x}`;
 const icon=(name)=>`<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${ICONS[name]||ICONS.panels}"/></svg>`;
+const themeStorageKey="ideaCollector.theme";
+const themeModes=["system","light","dark","dimmed"];
+const themeIcons={system:"monitor",light:"sun",dark:"moon",dimmed:"contrast"};
+let themePreference="system";
+try {
+  const savedTheme=localStorage.getItem(themeStorageKey);
+  if(themeModes.includes(savedTheme)) themePreference=savedTheme;
+} catch {}
+const systemTheme=()=>window.matchMedia?.("(prefers-color-scheme: light)").matches?"light":"dark";
+const resolvedTheme=()=>themePreference==="system"?systemTheme():themePreference;
+function updateThemeMenu(){
+  const toggle=$("themeToggle"), menu=$("themeMenu");
+  if(!toggle||!menu) return;
+  const resolved=resolvedTheme(), toggleIcon=toggle.querySelector("svg");
+  if(toggleIcon) toggleIcon.outerHTML=icon(themeIcons[themePreference]);
+  toggle.setAttribute("aria-label","Change theme");
+  toggle.title=`Current theme: ${themePreference[0].toUpperCase()+themePreference.slice(1)}`;
+  menu.querySelectorAll("[data-mode]").forEach(button=>{
+    const selected=button.dataset.mode===themePreference;
+    button.setAttribute("aria-checked",String(selected));
+    button.classList.toggle("active",selected);
+    button.title=button.dataset.mode===resolved?"Active":"";
+  });
+}
+function applyTheme(persist=false){
+  const resolved=resolvedTheme();
+  document.documentElement.dataset.theme=resolved;
+  document.documentElement.style.colorScheme=resolved==="light"?"light":"dark";
+  if(persist){
+    try { localStorage.setItem(themeStorageKey,themePreference); } catch {}
+  }
+  updateThemeMenu();
+}
+function setThemeMenu(open,focus=false){
+  const menu=$("themeMenu"), toggle=$("themeToggle");
+  if(!menu||!toggle) return;
+  menu.hidden=!open;
+  toggle.setAttribute("aria-expanded",String(open));
+  if(open&&focus) requestAnimationFrame(()=>$("themeMenu").querySelector('[aria-checked="true"]')?.focus());
+}
+function chooseTheme(mode){
+  if(!themeModes.includes(mode)) return;
+  themePreference=mode;
+  applyTheme(true);
+  setThemeMenu(false);
+  $("themeToggle")?.focus();
+}
+applyTheme();
 function save(){
   const progress=projects.map(({key,stage})=>({key,stage}));
   try{sessionStorage.setItem("iac-demo",JSON.stringify({projects:progress,ideas}))}catch{}
@@ -63,7 +115,7 @@ function metric(label,count,color,ico){return `<div class="metric" style="--colo
 function renderMetrics(){
   const active=projects.filter(p=>p.age<7).length;
   const releases=projects.reduce((total,p)=>total+p.events.filter(event=>event[2]).length,0);
-  $("metrics").innerHTML=metric("Ideas saved",ideas.length,"#58b4ff","bulb")+metric("Projects tracked",projects.length,"#49d3a3","panels")+metric("Active this week",active,"#b497ff","pulse")+metric("Releases recorded",releases,"#ffac61","star");
+  $("metrics").innerHTML=metric("Ideas saved",ideas.length,"var(--blue)","bulb")+metric("Projects tracked",projects.length,"var(--mint)","panels")+metric("Active this week",active,"var(--purple)","pulse")+metric("Releases recorded",releases,"var(--orange)","star");
 }
 function initSelects(){
   $("area").innerHTML=areas.map(x=>`<option>${x}</option>`).join("");
@@ -108,12 +160,13 @@ function card(p){
     ${group==="stage"?`<div class="grip">${icon("grip")}</div>`:""}
     <button class="project-name plain" data-open="${esc(p.key)}"><span class="avatar">${initials(p)}</span><span class="label"><b>${esc(p.title)}</b><small>${esc(p.repo.split("/")[0])}</small></span><span class="stars">${icon("star")}${p.stars<1000?p.stars:(p.stars/1000).toFixed(1)+"k"}</span></button>
     <div class="meta"><span class="tag" style="--color:${areaColor(p.area)}">${esc(p.area)}</span><time>${p.age===0?"Today":p.age+"d ago"}</time></div>
-    <div class="match" style="--color:${p.match>=3?"#49d3a3":p.match===2?"#82bbff":"#ffc17b"}"><span>${matches}</span></div>
+    <div class="match" style="--color:${matchColor(p.match)}"><span>${matches}</span></div>
     <button class="update plain" data-open="${esc(p.key)}">${icon(p.update.startsWith("v")?"star":"clock")}${esc(p.update)}</button>
     <div class="cardFoot"><button class="plain" data-open="${esc(p.key)}">View details ${icon("right")}</button><select class="cardStage" data-stage="${esc(p.key)}" style="--lane:${color}" aria-label="${esc(p.title)} stage">${stages.map(s=>`<option ${s===p.stage?"selected":""}>${s}</option>`).join("")}</select></div>
   </article>`;
 }
-function areaColor(a){return {"Technical research":"#45d5b1","Product design":"#58b4ff","Market research":"#b497ff","User experience":"#ffac61","Operations and growth":"#f28db8",Other:"#aabed8"}[a]||"#aabed8"}
+function areaColor(a){return {"Technical research":"var(--mint)","Product design":"var(--blue)","Market research":"var(--purple)","User experience":"var(--orange)","Operations and growth":"var(--pink)",Other:"var(--neutral)"}[a]||"var(--neutral)"}
+function matchColor(match){return match>=3?"var(--mint)":match===2?"var(--blue)":"var(--orange)"}
 function byActivity(a){
   const buckets=[["Today",x=>x.age===0],["1–6 days ago",x=>x.age>0&&x.age<7],["7–29 days ago",x=>x.age>=7&&x.age<30],["Older or archived",x=>x.age>=30]];
   return buckets.map(([name,fn])=>({name,items:a.filter(fn)})).filter(x=>x.items.length);
@@ -121,7 +174,8 @@ function byActivity(a){
 function renderBoard(a){
   const data=group==="stage"?stages.map(name=>({name,items:a.filter(p=>p.stage===name)})):byActivity(a);
   const hint=group==="stage"?"Drag cards or use the stage menu to update progress.":"Use the stage menu or switch to By stage to drag cards.";
-  $("results").innerHTML=`<div class="board">${data.map((col,i)=>`<section class="column" data-stage="${esc(col.name)}" style="--lane:${group==="stage"?stageColors[col.name]||"#58b4ff":["#49d3a3","#58b4ff","#b497ff","#8e9db1"][i]}"><h3>${group==="stage"?icon("board"):icon("clock")}${col.name}<span>${col.items.length}</span></h3>${col.items.map(card).join("")||`<div class="drop">Drop cards here</div>`}</section>`).join("")}</div><div class="legend"><span><i class="point"></i> Latest update</span><span><i class="point release"></i> Release</span><span>${hint}</span></div>`;
+  const activityColors=["var(--mint)","var(--blue)","var(--purple)","var(--neutral)"];
+  $("results").innerHTML=`<div class="board">${data.map((col,i)=>`<section class="column" data-stage="${esc(col.name)}" style="--lane:${group==="stage"?stageColors[col.name]||"var(--blue)":activityColors[i]}"><h3>${group==="stage"?icon("board"):icon("clock")}${col.name}<span>${col.items.length}</span></h3>${col.items.map(card).join("")||`<div class="drop">Drop cards here</div>`}</section>`).join("")}</div><div class="legend"><span><i class="point"></i> Latest update</span><span><i class="point release"></i> Release</span><span>${hint}</span></div>`;
   wireBoard();
 }
 function renderTable(a){
@@ -223,7 +277,7 @@ function openDetails(key,selectedEvent){
   const compareOptions=[p,...filtered().filter(x=>x.key!==p.key)];
   $("drawerTitle").textContent=p.repo;
   $("detail").innerHTML=`<section><div class="flex spread"><span class="tag" style="--color:${areaColor(p.area)}">${esc(p.area)}</span><span class="stars">${icon("star")}${p.stars.toLocaleString()} stars</span></div><span class="idea-link">${esc(github(p.repo))}</span><small>Fictional repository · Sample data</small></section>
-  <section><h3>Feature relevance</h3><p class="notice">Simulation only. This demo uses sample comparisons. The installed app can use OpenRouter.</p><select id="compareChoice" aria-label="Choose comparison">${compareOptions.map(x=>`<option value="${esc(x.key)}">${esc(x.repo)}</option>`).join("")}</select><div class="match" style="--color:${p.match>=3?"#49d3a3":p.match===2?"#82bbff":"#ffc17b"}"><span>${p.match>=3?"Strong match":p.match===2?"Medium match":"Weak match"}</span></div><h4>Idea Auto Collector</h4><p>Find GitHub projects for an idea and track their commits, releases and follow-up stages on a local board.</p><h4>${esc(p.title)}</h4><p>${esc(p.desc)}</p><h4>Why it matters</h4><p>${esc(compareReason(p))}</p></section>
+  <section><h3>Feature relevance</h3><p class="notice">Simulation only. This demo uses sample comparisons. The installed app can use OpenRouter.</p><select id="compareChoice" aria-label="Choose comparison">${compareOptions.map(x=>`<option value="${esc(x.key)}">${esc(x.repo)}</option>`).join("")}</select><div class="match" style="--color:${matchColor(p.match)}"><span>${p.match>=3?"Strong match":p.match===2?"Medium match":"Weak match"}</span></div><h4>Idea Auto Collector</h4><p>Find GitHub projects for an idea and track their commits, releases and follow-up stages on a local board.</p><h4>${esc(p.title)}</h4><p>${esc(p.desc)}</p><h4>Why it matters</h4><p>${esc(compareReason(p))}</p></section>
   <section><div class="flex spread"><h3>Project progress</h3><select class="cardStage" id="drawerStage" style="--lane:${stageColors[p.stage]}" aria-label="Project stage">${stages.map(s=>`<option ${s===p.stage?"selected":""}>${s}</option>`).join("")}</select></div><div>${p.events.map(([age,description,release],i)=>`<div class="event flex${i===selectedEvent?" selected":""}"><time>${eventDate(age)}</time><i class="point ${release?"release":""}" style="--color:${areaColor(p.area)}"></i><span>${esc(description)}</span></div>`).join("")}</div></section>
   <section><h3>Latest update</h3><p>${esc(p.update)}<br><small>Sample activity from a fictional repository.</small></p></section>`;
   if(!$("drawer").open)$("drawer").showModal();
@@ -253,6 +307,35 @@ function bind(){
   load();initSelects();
   $("add").onclick=openEditor;$("example").onclick=()=>{openEditor();fillExample()};$("prefill").onclick=fillExample;$("form").onsubmit=addIdea;
   $("preAnalyze").onclick=openCompare;$("reset").onclick=()=>$("confirm").showModal();$("restore").onclick=reset;
+  $("themeToggle").onclick=event=>{event.stopPropagation();setThemeMenu($("themeMenu").hidden,true)};
+  $("themeMenu").onclick=event=>{const button=event.target.closest("[data-mode]");if(button)chooseTheme(button.dataset.mode)};
+  $("themeMenu").onkeydown=event=>{
+    if(event.key==="Tab"){
+      event.preventDefault();setThemeMenu(false);
+      (event.shiftKey?$("themeToggle"):$("reset"))?.focus();
+      return;
+    }
+    const buttons=[...$("themeMenu").querySelectorAll("[data-mode]")], index=buttons.indexOf(document.activeElement);
+    if(index<0)return;
+    let next=index;
+    if(event.key==="ArrowDown")next=(index+1)%buttons.length;
+    else if(event.key==="ArrowUp")next=(index-1+buttons.length)%buttons.length;
+    else if(event.key==="Home")next=0;
+    else if(event.key==="End")next=buttons.length-1;
+    else return;
+    event.preventDefault();buttons[next].focus();
+  };
+  document.addEventListener("click",event=>{if(!event.target.closest("#themePicker"))setThemeMenu(false)});
+  document.addEventListener("keydown",event=>{
+    if(event.key==="Escape"&&!$("themeMenu").hidden){setThemeMenu(false);$("themeToggle").focus()}
+  });
+  const colorScheme=window.matchMedia?.("(prefers-color-scheme: light)");
+  colorScheme?.addEventListener?.("change",()=>{if(themePreference==="system")applyTheme()});
+  window.addEventListener("storage",event=>{
+    if(event.key!==themeStorageKey&&event.key!==null)return;
+    themePreference=themeModes.includes(event.newValue)?event.newValue:"system";
+    applyTheme();
+  });
   document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>b.closest("dialog").close());
   $("keyword").oninput=render;$("area").onchange=render;$("order").onchange=render;
   document.querySelectorAll("#view button").forEach(b=>b.onclick=()=>{view=b.dataset.view;render()});
