@@ -912,3 +912,16 @@ dialog .actions{flex-wrap:wrap}
   nav a{font-size:12px;min-height:32px}
   #metrics button{padding-inline:1vw}
 }
+
+/* The native title bar already contains the product mark and view name. */
+.desktop-window .top .brand{display:none}
+.desktop-window{scrollbar-color:var(--scroll-thumb) var(--bg);scrollbar-width:thin}
+.desktop-window .top nav{margin-left:0}
+@media(min-width:1081px){
+  .desktop-window .top{height:56px}
+  .desktop-window .top nav{align-items:center;gap:4px}
+  .desktop-window .top nav a{padding:8px 11px;border-radius:8px;gap:7px}
+  .desktop-window .top nav a:hover{background:var(--hover)}
+  .desktop-window .top nav a.active{background:color-mix(in srgb,var(--accent) 11%,transparent)}
+  .desktop-window .top nav a.active:after{display:none}
+}
