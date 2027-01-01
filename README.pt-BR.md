@@ -6,6 +6,22 @@ O Idea Auto Collector encontra repositórios públicos do GitHub e artigos de pe
 
 [Watch the 45-second video](https://vuiora.github.io/idea-auto-collector/) · [Try the Kanban demo](https://vuiora.github.io/idea-auto-collector/demo/) · [User guide](idea_collector/static/usage.html) · [Manual setup](#configuração-manual) · [Screenshots](#capturas-de-tela)
 
+![Release radar vs Pulse mail: GitHub release tracking, digest generation, weekly delivery and recent activity (fictional demo)](docs/screenshots/feature-comparison.png)
+
+## Da ideia à decisão técnica baseada em evidências
+
+O projeto ajuda a responder a cinco perguntas práticas:
+
+| Pergunta | O que o projeto oferece | O que você decide |
+| --- | --- | --- |
+| **Já existe um projeto semelhante?** | Pesquisa repositórios públicos no GitHub e mostra descrição, README, atividade e releases. | Se a implementação e a licença realmente atendem ao caso. |
+| **Quais projetos open source vale a pena reutilizar?** | Ordena por relevância e atualidade, permite reclassificação local com RepoSim4Py e compara commits ou módulos. | Qualidade, arquitetura, licença, custo de manutenção e integração. |
+| **Essa área ainda é mantida?** | Atualiza metadados, commits e releases e preserva histórico de atividade e linha do tempo. | Qual risco de manutenção você aceita. Atividade recente não é garantia. |
+| **Há artigos ou abordagens técnicas relacionadas?** | Pesquisa GitHub e Crossref em conjunto e guarda DOI, resumo, data, citações e DOIs de referências. | Quais métodos e afirmações são relevantes para seu problema. |
+| **Continuar, mudar de direção ou abandonar?** | Conecta ideias, projetos e artigos e registra a decisão no quadro Kanban. | A decisão final com base em evidências, restrições e experimentos. |
+
+O fluxo típico é revisar a ideia e os termos públicos, pesquisar GitHub e Crossref, comparar atividade e evidências e registrar a decisão localmente. O collector não decide automaticamente; ele torna o raciocínio rastreável.
+
 ## Visão geral
 
 Abra o projeto que deseja acompanhar e cole o prompt em inglês em um assistente de programação GPT com acesso aos arquivos locais e ao terminal.

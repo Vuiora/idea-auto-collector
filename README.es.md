@@ -6,6 +6,22 @@ Idea Auto Collector encuentra repositorios públicos de GitHub y artículos de i
 
 [Watch the 45-second video](https://vuiora.github.io/idea-auto-collector/) · [Try the Kanban demo](https://vuiora.github.io/idea-auto-collector/demo/) · [User guide](idea_collector/static/usage.html) · [Manual setup](#configuración-manual) · [Screenshots](#capturas-de-pantalla)
 
+![Release radar vs Pulse mail: GitHub release tracking, digest generation, weekly delivery and recent activity (fictional demo)](docs/screenshots/feature-comparison.png)
+
+## De una idea a una decisión técnica basada en evidencias
+
+El proyecto ayuda a responder cinco preguntas prácticas:
+
+| Pregunta | Lo que ofrece el proyecto | Lo que debes decidir |
+| --- | --- | --- |
+| **¿Ya existe un proyecto similar?** | Busca repositorios públicos de GitHub y muestra su descripción, README, actividad y versiones. | Si la implementación y la licencia realmente encajan. |
+| **¿Qué proyectos de código abierto merece la pena reutilizar?** | Ordena por relevancia y actualidad, permite reordenar localmente con RepoSim4Py y comparar commits o módulos. | Calidad, arquitectura, licencia, mantenimiento e integración. |
+| **¿Se sigue manteniendo este ámbito?** | Actualiza metadatos, commits y versiones, y conserva el historial de actividad y la línea temporal. | El riesgo de mantenimiento que puedes aceptar. La actividad reciente no es una garantía. |
+| **¿Hay artículos o enfoques técnicos relacionados?** | Busca en GitHub y Crossref, y conserva DOI, resumen, fecha, citas y DOI de referencias. | Qué métodos y afirmaciones son pertinentes para tu problema. |
+| **¿Continuar, cambiar de rumbo o abandonar?** | Relaciona ideas, proyectos y artículos y registra la decisión en el tablero Kanban. | La decisión final basada en evidencias, restricciones y experimentos. |
+
+El flujo habitual es revisar la idea y sus términos públicos, buscar en GitHub y Crossref, comparar actividad y evidencias, y documentar la decisión localmente. El collector no decide automáticamente: hace que el razonamiento sea rastreable.
+
 ## Descripción general
 
 Abre el proyecto que quieras seguir y pega el prompt en inglés en un asistente de programación GPT con acceso a los archivos locales y al terminal.

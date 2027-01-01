@@ -6,6 +6,30 @@ Idea Auto Collector 会发现与你的想法相关的公开 GitHub 仓库和研�
 
 [观看 45 秒视频](https://vuiora.github.io/idea-auto-collector/) · [试用看板演示](https://vuiora.github.io/idea-auto-collector/demo/) · [用户指南](idea_collector/static/usage.html) · [手动设置](#手动设置) · [关注相关论文](#关注相关论文) · [截图](#截图)
 
+![Release radar vs Pulse mail: GitHub release tracking, digest generation, weekly delivery and recent activity (fictional demo)](docs/screenshots/feature-comparison.png)
+
+## 从想法到有证据的技术决策
+
+本项目正是围绕以下五个技术调研问题设计的：
+
+| 问题 | 项目提供的能力 | 仍需你判断的内容 |
+| --- | --- | --- |
+| **有没有类似项目已经实现？** | 根据想法搜索公开 GitHub 仓库，将结果关联到该想法，并查看项目描述、README 证据、活动和发布记录。 | 实现是否真正满足你的需求，以及许可证是否允许复用。 |
+| **哪些开源项目值得复用？** | 按检索相关性和新鲜度排序，可选用 RepoSim4Py 本地重排；还可以比较已跟踪仓库或固定提交，并查看最接近的模块。 | 代码质量、架构、许可证、维护成本和集成难度是否可接受。 |
+| **这个方向最近还有人在维护吗？** | 刷新仓库元数据、提交和 Release，保存活动历史并显示项目时间线；归档状态和长期无活动可作为风险证据。 | 你能接受多大的维护风险。近期活跃只是信号，不保证未来持续维护。 |
+| **有没有相关论文或技术路线？** | 同时搜索 Crossref，保存 DOI、摘要、发表日期、引用次数和结构化参考文献 DOI，并支持刷新论文记录和本地比较。 | 哪些论文、方法和研究结论真正适合你的问题；引用次数不是质量结论。 |
+| **应该继续、调整方向还是放弃？** | 将想法与项目、论文关联，保留检索历史和证据，比较备选方案，并用“评估、调研、验证、采用”等看板阶段记录进展。 | 结合证据、项目约束和实际实验做最终决定；本项目不会自动给出 go/no-go 结论。 |
+
+典型流程：
+
+1. 描述想法并检查将公开使用的检索词。
+2. 同时搜索 GitHub 和 Crossref。
+3. 查看项目活动、Release、论文、DOI 链接和证据历史。
+4. 使用项目描述、模块或固定的公开提交比较项目或论文。
+5. 在本地看板记录决定，并在方向变化时刷新证据。
+
+因此，Idea Auto Collector 不是自动替你做决定的推荐器，而是一个本地优先、证据可追溯的技术调研和决策工作区。
+
 ## 主要功能
 
 - 从 GitHub 搜索公开项目，从 Crossref 搜索研究论文。
@@ -48,8 +72,6 @@ All screenshot captions and alternative text are intentionally kept in English. 
 ![Project board grouping eight repositories by their last update, with relevance and follow-up stages on each card](docs/screenshots/project-board.png)
 
 ![Form with a weekly release digest idea and public search terms](docs/screenshots/idea-form.png)
-
-![Project details comparing two feature summaries and explaining the progress tracking match](docs/screenshots/feature-comparison.png)
 
 ## 测试
 
