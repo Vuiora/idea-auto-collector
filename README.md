@@ -120,6 +120,13 @@ The app uses a rounded mask when native corner styling is unavailable.
 
 The output is written to `dist/IdeaAutoCollector-Windows/`, `dist/IdeaAutoCollector-macOS/` or `dist/IdeaAutoCollector-Linux/`. Windows produces an `.exe`. macOS and Linux produce native executables for their host systems. PyInstaller cannot create a macOS or Linux binary from Windows, so build each target on its own system or start the [desktop package workflow](.github/workflows/desktop.yml).
 
+Tagged builds publish ready-to-download archives for Windows x64 and ARM64,
+macOS x64 and ARM64, and Linux x64 and ARM64 in the
+[GitHub Releases](https://github.com/Vuiora/idea-auto-collector/releases) page.
+Each archive contains both `IdeaAutoCollector` (tray) and
+`IdeaAutoCollectorWindow` (native window). The ARM64 targets are compiled on
+native ARM64 GitHub-hosted runners.
+
 Packaged applications keep the SQLite database in a per-user directory. Windows uses `%LOCALAPPDATA%\IdeaAutoCollector`, macOS uses `~/Library/Application Support/IdeaAutoCollector`, and Linux uses `$XDG_DATA_HOME/IdeaAutoCollector` or `~/.local/share/IdeaAutoCollector`. Set `IDEA_COLLECTOR_DATA_DIR` to choose another location.
 
 ### Use the page guides
