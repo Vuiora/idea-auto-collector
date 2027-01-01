@@ -1,10 +1,21 @@
 """Windows desktop chrome. Only imported by the GUI process."""
 
 import ctypes
+import sys
 from ctypes import wintypes
 
-from PySide6.QtCore import QPoint, QRectF, Qt
-from PySide6.QtGui import QColor, QFont, QIcon, QLinearGradient, QPainter, QPen, QPixmap
+from PySide6.QtCore import QPoint, QRectF, Qt, QTimer
+from PySide6.QtGui import (
+    QColor,
+    QFont,
+    QIcon,
+    QLinearGradient,
+    QPainter,
+    QPainterPath,
+    QPen,
+    QPixmap,
+    QRegion,
+)
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
     QHBoxLayout,
@@ -15,6 +26,12 @@ from PySide6.QtWidgets import (
 )
 
 from .paths import STATIC
+
+DWMWA_NCRENDERING_POLICY = 2
+DWMWA_WINDOW_CORNER_PREFERENCE = 33
+DWMWA_BORDER_COLOR = 34
+DWMWCP_ROUND = 2
+DWMNCRP_ENABLED = 2
 
 # Left highlight, background, divider, foreground, secondary, hover
 THEMES = {
@@ -130,6 +147,8 @@ class TitleBar(QWidget):
 class DesktopWindow(QMainWindow):
     def __init__(self):
         super().__init__()
+        self._rounded_by_dwm = None
+        self._restore_geometry = None
         self.setWindowFlag(Qt.FramelessWindowHint)
         self.setWindowFlag(Qt.WindowMaximizeButtonHint)
         self.setMinimumSize(380, 300)
@@ -146,10 +165,54 @@ class DesktopWindow(QMainWindow):
         self.bar.mark.render(painter)
         painter.end()
         self.setWindowIcon(QIcon(pixmap))
-        # Windows 11 rounded corners. Older versions ignore this attribute.
-        ctypes.windll.dwmapi.DwmSetWindowAttribute(
-            ctypes.c_void_p(int(self.winId())), 33, ctypes.byref(ctypes.c_int(2)), 4
+
+    def _set_dwm_attribute(self, attribute, value):
+        """Use the API result to detect support for each frame attribute."""
+        if sys.platform != "win32":
+            return False
+        try:
+            set_attribute = ctypes.windll.dwmapi.DwmSetWindowAttribute
+        except (AttributeError, OSError):
+            return False
+        data = ctypes.c_uint32(value)
+        hwnd = ctypes.c_void_p(int(self.winId()))
+        return (
+            set_attribute(hwnd, attribute, ctypes.byref(data), ctypes.sizeof(data)) == 0
         )
+
+    def _set_dwm_border(self):
+        rgb = QColor(self.bar.colors[2])
+        colorref = (rgb.blue() << 16) | (rgb.green() << 8) | rgb.red()
+        self._set_dwm_attribute(DWMWA_BORDER_COLOR, colorref)
+
+    def _update_legacy_round_mask(self):
+        if self._rounded_by_dwm is not False:
+            return
+        if self.isMaximized() or self.isFullScreen():
+            self.clearMask()
+            return
+        # Qt scales the region from logical pixels when moving between screens.
+        path = QPainterPath()
+        path.addRoundedRect(QRectF(self.rect()), 10, 10)
+        self.setMask(QRegion(path.toFillPolygon().toPolygon()))
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._update_legacy_round_mask()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        # A custom window region prevents DWM from rounding the frame.
+        if self._rounded_by_dwm is False:
+            self.clearMask()
+        self._rounded_by_dwm = self._set_dwm_attribute(
+            DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND
+        )
+        if self._rounded_by_dwm:
+            self._set_dwm_attribute(DWMWA_NCRENDERING_POLICY, DWMNCRP_ENABLED)
+            self._set_dwm_border()
+        else:
+            self._update_legacy_round_mask()
 
     def set_title(self, title):
         self.bar.section = (
@@ -160,6 +223,8 @@ class DesktopWindow(QMainWindow):
 
     def set_theme(self, name):
         self.bar.colors = THEMES.get(name, THEMES["dark"])
+        if self._rounded_by_dwm:
+            self._set_dwm_border()
         self.bar.update()
 
     def changeEvent(self, event):
@@ -169,10 +234,35 @@ class DesktopWindow(QMainWindow):
             self.bar.zoom.setToolTip(label)
             self.bar.zoom.setAccessibleName(label)
             self.bar.zoom.update()
+            self._update_legacy_round_mask()
+
+    def _check_restore_position(self, previous):
+        # A frameless window can receive the left/top taskbar offset twice.
+        # Leave intentional moves (including drag-to-restore) alone.
+        # The QWidget may still have its maximized metrics until the next paint.
+        handle = self.windowHandle()
+        if handle is None or not self.isVisible():
+            return
+        screen = handle.screen()
+        offset = screen.availableGeometry().topLeft() - screen.geometry().topLeft()
+        if not offset.isNull() and handle.geometry() == previous.translated(offset):
+            handle.setPosition(previous.topLeft())
 
     def nativeEvent(self, event_type, message):
         msg = wintypes.MSG.from_address(int(message))
-        if msg.message == 0x84 and not self.isMaximized():  # WM_NCHITTEST
+        if msg.message == 0x05:  # WM_SIZE precedes Qt's geometry update.
+            if msg.wParam == 2 and self._restore_geometry is None:  # SIZE_MAXIMIZED
+                self._restore_geometry = self.geometry()
+            elif (
+                msg.wParam == 0 and self._restore_geometry is not None
+            ):  # SIZE_RESTORED
+                previous, self._restore_geometry = self._restore_geometry, None
+                QTimer.singleShot(
+                    0, self, lambda: self._check_restore_position(previous)
+                )
+        if msg.message == 0x84 and not (
+            self.isMaximized() or self.isFullScreen()
+        ):  # WM_NCHITTEST
             rect = wintypes.RECT()
             ctypes.windll.user32.GetWindowRect(
                 ctypes.c_void_p(msg.hWnd), ctypes.byref(rect)

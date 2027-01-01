@@ -113,6 +113,11 @@ The native window shows a short branded startup animation while the local state
 is loading, then fades into the Kanban after the first view is ready. The
 animation has a short upper bound for unavailable services and respects reduced
 motion settings where the desktop exposes them.
+
+On Windows, the window has rounded corners and a border that follows the
+dashboard theme on Windows 11. A maximized window fills the available desktop.
+The app uses a rounded mask when native corner styling is unavailable.
+
 The output is written to `dist/IdeaAutoCollector-Windows/`, `dist/IdeaAutoCollector-macOS/` or `dist/IdeaAutoCollector-Linux/`. Windows produces an `.exe`. macOS and Linux produce native executables for their host systems. PyInstaller cannot create a macOS or Linux binary from Windows, so build each target on its own system or start the [desktop package workflow](.github/workflows/desktop.yml).
 
 Packaged applications keep the SQLite database in a per-user directory. Windows uses `%LOCALAPPDATA%\IdeaAutoCollector`, macOS uses `~/Library/Application Support/IdeaAutoCollector`, and Linux uses `$XDG_DATA_HOME/IdeaAutoCollector` or `~/.local/share/IdeaAutoCollector`. Set `IDEA_COLLECTOR_DATA_DIR` to choose another location.
