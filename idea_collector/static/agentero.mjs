@@ -1,5 +1,7 @@
 // Paper similarity, neighborhood pruning and path costs adapted from Agentero
 // (c) 2026 poco-ai, MIT. See NOTICE. The SVG renderer uses the local dashboard.
+import {translate as translateGraph} from "./graph-locales.mjs";
+
 const LIMIT = 120, EXTERNAL_LIMIT = 12;
 const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
 const doiUrl = doi => "https://doi.org/"+doi.split("/").map(encodeURIComponent).join("/");
@@ -162,7 +164,12 @@ export function layout({papers, edges, adjacent}, origin, width, height) {
 let direct = false, includeIdeas = true, explore = false, originDoi, selectedDoi;
 
 export function mount(root, filtered, stored, ui) {
-  const {t, esc, icon, link, citationCount, library} = ui;
+  const {t: baseT, language, esc, icon, link, citationCount, library} = ui;
+  const t = (zh, en) => {
+    if (!language || language === "zh" || language === "en") return baseT(zh, en);
+    const localized = translateGraph(language, zh, en);
+    return localized === en ? baseT(zh, en) : localized;
+  };
   const papers = filtered.slice(0, LIMIT), refs = stored || {};
   const covered = papers.filter(p => refs[p.doi]?.length).length;
   const years = papers.map(p => Number(p.published.slice(0, 4)));
@@ -496,7 +503,12 @@ export function projectLayout({nodes,edges}, origin, width, height) {
 }
 
 export function mountProjects(root, projects, focus, data, ui) {
-  const {t,esc,icon,link,stars,feedback,change,today} = ui;
+  const {t: baseT, language, esc, icon, link, stars, feedback, change, today} = ui;
+  const t = (zh, en) => {
+    if (!language || language === "zh" || language === "en") return baseT(zh, en);
+    const localized = translateGraph(language, zh, en);
+    return localized === en ? baseT(zh, en) : localized;
+  };
   const key = focus.full_name.toLowerCase();
   if (analyzedId!==key) {
     analyzedId=projectOriginId=projectSelectedId=key;
