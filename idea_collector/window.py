@@ -11,7 +11,7 @@ from .paths import DATABASE
 
 def show_window(url, control=None):
     from PySide6.QtCore import QTimer, QUrl
-    from PySide6.QtGui import QColor, QDesktopServices, QIcon
+    from PySide6.QtGui import QColor, QCursor, QDesktopServices, QIcon
     from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineScript
     from PySide6.QtWebEngineWidgets import QWebEngineView
     from PySide6.QtWidgets import QApplication, QMainWindow
@@ -63,8 +63,12 @@ def show_window(url, control=None):
     else:
         window = QMainWindow()
     window.setWindowTitle("Idea Auto Collector · 灵感收集器")
-    area = app.primaryScreen().availableGeometry()
+    screen = app.screenAt(QCursor.pos()) or app.primaryScreen()
+    area = screen.availableGeometry()
     window.resize(min(1400, area.width()), min(900, area.height() - 40))
+    frame = window.frameGeometry()
+    frame.moveCenter(area.center())
+    window.move(frame.topLeft())
     splash = StartupSplash(window)
     # Paint the initial composition before WebEngine's synchronous setup.
     # Start its motion clock once the event loop can actually draw each frame.
