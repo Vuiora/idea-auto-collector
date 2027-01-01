@@ -89,6 +89,28 @@ The dashboard opens in English by default. Select **中文** in the header to sw
 
 Use **Theme** in the header to choose **System**, **Light**, **Dark** or **Dimmed**. System follows the operating system preference. The selected mode is saved in the current browser and can be changed without reloading the board.
 
+### Desktop tray package
+
+The optional desktop package keeps the local dashboard running from a system-tray icon. Double-clicking the icon opens the Kanban dashboard in the default browser. The tray menu also includes **打开灵感收集器** and **退出**.
+
+Install the desktop runtime and start it from source:
+
+```powershell
+python -m pip install -e ".[desktop]"
+idea-auto-collector-tray
+```
+
+Build a native package on the operating system where it will run:
+
+```powershell
+python -m pip install -e ".[packaging]"
+python tools/build_packages.py --onefile --clean
+```
+
+The output is written to `dist/IdeaAutoCollector-Windows/`, `dist/IdeaAutoCollector-macOS/` or `dist/IdeaAutoCollector-Linux/`. Windows produces an `.exe`. macOS and Linux produce native executables for their host systems. PyInstaller cannot create a macOS or Linux binary from Windows, so build each target on its own system or start the [desktop package workflow](.github/workflows/desktop.yml).
+
+Packaged applications keep the SQLite database in a per-user directory. Windows uses `%LOCALAPPDATA%\IdeaAutoCollector`, macOS uses `~/Library/Application Support/IdeaAutoCollector`, and Linux uses `$XDG_DATA_HOME/IdeaAutoCollector` or `~/.local/share/IdeaAutoCollector`. Set `IDEA_COLLECTOR_DATA_DIR` to choose another location.
+
 ### Use the page guides
 
 The guide opens automatically **once per browser** on the first visit to any of Projects, Papers, Ideas or Inbox. Switching pages or views, refreshing or reopening the dashboard won’t trigger it again. Select **Guide** beside the page title to replay the numbered steps for the current view. Use Back/Next to move between steps or close the guide to skip it. Runs and Deployments do not show the guide. The tour explains controls without starting a collection, conversation scan or deployment. Driver.js is bundled locally, so the dashboard does not need a third-party CDN.

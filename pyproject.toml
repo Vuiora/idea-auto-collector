@@ -27,9 +27,19 @@ reposim-setup = [
     "torch>=2.5",
     "transformers>=4.38",
 ]
+desktop = [
+    "Pillow>=10",
+    "pystray>=0.19.5",
+]
+packaging = [
+    "Pillow>=10",
+    "pyinstaller>=6.11",
+    "pystray>=0.19.5",
+]
 
 [project.scripts]
 idea-auto-collector = "idea_collector.app:main"
+idea-auto-collector-tray = "idea_collector.tray:main"
 
 [tool.setuptools]
 include-package-data = true

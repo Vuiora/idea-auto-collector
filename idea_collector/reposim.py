@@ -10,6 +10,7 @@ repository, a pipeline script, or a model's custom code.
 from __future__ import annotations
 
 import ast
+import importlib
 import os
 import threading
 from collections import OrderedDict
@@ -62,9 +63,9 @@ class _Engine:
                 "未找到 RepoSim4Py encoder，请检查 data/reposim 或 IDEA_COLLECTOR_REPOSIM_ROOT"
             )
         try:
-            import numpy as np
-            import onnxruntime as ort
-            from tokenizers import Tokenizer
+            np = importlib.import_module("numpy")
+            ort = importlib.import_module("onnxruntime")
+            Tokenizer = importlib.import_module("tokenizers").Tokenizer
         except (ImportError, OSError) as exc:
             raise RepoSimUnavailable(
                 "RepoSim4Py 需要安装 onnxruntime、tokenizers 和 numpy"
