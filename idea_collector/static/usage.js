@@ -1,30 +1,40 @@
 "use strict";
-const languages=["zh","en"];
-const languageButton=document.getElementById("manualLanguage");
-const tocLinks=[...document.querySelectorAll(".manualToc a")];
-function selectedLanguage(){
-  try { return localStorage.getItem("ideaCollector.language")==="en"?"en":"zh"; }
-  catch { return "zh"; }
+
+const guideLocales = window.GuideLocales || {};
+const languageSelect = document.getElementById("manualLanguage");
+
+function guideLanguage() {
+  const current = window.IdeaI18n?.current?.() || "en";
+  return guideLocales[current] ? current : "en";
 }
-function setLanguage(language,persist=true){
-  if(!languages.includes(language)) language="zh";
-  document.documentElement.lang=language==="zh"?"zh-CN":"en";
-  document.querySelectorAll("[data-language]").forEach(node=>{
-    node.hidden=node.dataset.language!==language;
-  });
-  document.querySelectorAll("[data-zh]").forEach(node=>{
-    if(node.dataset.language) return;
-    const english=node.dataset.english||node.textContent;
-    node.dataset.english=english;
-    node.textContent=language==="zh"?node.dataset.zh:english;
-  });
-  tocLinks.forEach(link=>{
-    const href=language==="en" ? (link.dataset.enHref||link.getAttribute("href")) : link.dataset.zhHref;
-    if(href) link.setAttribute("href",href);
-  });
-  languageButton.textContent=language==="zh"?"English":"中文";
-  languageButton.setAttribute("aria-label",language==="zh"?"Switch to English":"切换为中文");
-  if(persist) try { localStorage.setItem("ideaCollector.language",language); } catch {}
+
+function guideTokenHtml(template, node) {
+  if (!node) return template;
+  const tag = node.tagName.toLowerCase();
+  const token = node.dataset.token;
+  const value = node.outerHTML;
+  return template.replaceAll(`{{${token}}}`, value).replaceAll("{{value}}", value).replaceAll("{{tag}}", tag);
 }
-languageButton.addEventListener("click",()=>setLanguage(selectedLanguage()==="zh"?"en":"zh"));
-setLanguage(selectedLanguage(),false);
+
+function setGuideLanguage(language) {
+  const code = guideLocales[language] ? language : "en";
+  const strings = guideLocales[code];
+  document.documentElement.lang = window.IdeaI18n?.locale?.(code) || code;
+  document.title = strings.metaTitle || "User guide · Idea Auto Collector";
+  document.querySelectorAll("[data-copy]").forEach(node => {
+    const key = node.dataset.copy;
+    if (!Object.prototype.hasOwnProperty.call(strings, key)) return;
+    const tokens = [...node.querySelectorAll("[data-token]")];
+    let html = String(strings[key]);
+    for (const token of tokens) html = guideTokenHtml(html, token);
+    node.innerHTML = html;
+  });
+  if (languageSelect) languageSelect.value = code;
+}
+
+if (languageSelect && window.IdeaI18n?.bind) {
+  window.IdeaI18n.bind(languageSelect, setGuideLanguage);
+  languageSelect.hidden = false;
+  languageSelect.setAttribute("aria-label", window.IdeaI18n.label?.(guideLanguage()) || "Language");
+}
+setGuideLanguage(guideLanguage());

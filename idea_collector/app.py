@@ -18,6 +18,7 @@ from pathlib import Path
 from . import deployment, sandbox
 from .github import project_network, refresh_project, search_projects
 from .literature import CrossrefUnavailable, refresh_paper, search_papers
+from .locales import LANGUAGES, require_language
 from .paths import STATIC
 from .store import DATABASE, Radar, suggest_keywords
 
@@ -536,8 +537,7 @@ def make_server(store, port=0, *, fallback=False, instance=None):
                     if set(data) - {"rounds", "language"} or type(data.get("rounds")) is not int:
                         raise ValueError("请填写搜集轮数")
                     language = data.get("language", "zh")
-                    if language not in ("en", "zh"):
-                        raise ValueError("请求字段无效")
+                    require_language(language)
                     rounds = data["rounds"]
                     check_rounds(rounds)
                     job = store.start("手动搜集")
@@ -650,6 +650,10 @@ def main():
     parser.add_argument(
         "--rounds", type=int, help="模型搜集轮数，范围为 1 到 10"
     )
+    parser.add_argument(
+        "--language", choices=LANGUAGES,
+        help="Output language for --collect or --daily (default zh)",
+    )
     opt.add_argument(
         "--import-report", type=Path, help="导入大模型每日 JSON 并更新项目和文献"
     )
@@ -669,6 +673,8 @@ def main():
             if not (args.collect or args.daily):
                 raise ValueError("--rounds 仅用于 --collect 或 --daily")
             check_rounds(args.rounds)
+        if args.language is not None and not (args.collect or args.daily):
+            raise ValueError("--language 仅用于 --collect 或 --daily")
         if args.expect_board is not None:
             from .conversations.reports import board_key
 
@@ -713,6 +719,7 @@ def main():
                 model=args.collect or args.daily,
                 rounds=args.rounds or 1,
                 manual=args.collect,
+                language=args.language or "zh",
             )
             print(json.dumps(outcome, ensure_ascii=False))
             return int(bool(outcome["error"]))

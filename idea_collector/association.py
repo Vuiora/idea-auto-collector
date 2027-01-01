@@ -7,6 +7,7 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 
 from . import github, literature, reposim
+from .locales import require_language
 
 ENGINE = "RepoSim4Py"
 MODEL = "UniXCoder-AdvTest"
@@ -136,6 +137,7 @@ def _level(score):
 
 def compare(brief, rules, records, *, papers=False, language="zh", reference=None):
     """Compare tracked public records. The brief and module rules never leave the host."""
+    messages = require_language(language)
     modules = [f"{rule['name']}: {', '.join(rule['terms'])}" for rule in rules]
     # Load the local model before making any requests for public snapshots.
     vectors = reposim.embed([*modules, *([brief] if brief and not reference else [])])
@@ -155,7 +157,6 @@ def compare(brief, rules, records, *, papers=False, language="zh", reference=Non
     else:
         with ThreadPoolExecutor(max_workers=3) as pool:
             samples = list(pool.map(_pinned_sample, records))
-    en = language == "en"
     comparisons, results = {}, {}
     for record, (views, url, fallback) in zip(records, samples, strict=True):
         name = record["doi" if papers else "full_name"]
@@ -167,13 +168,11 @@ def compare(brief, rules, records, *, papers=False, language="zh", reference=Non
             means = {"text": reposim.embed([text])[0]}
         score, per_view = _measure(target, means) if means else (None, {})
         if score is None:
-            reason = "No shared repository views." if en else "没有可对比的共同仓库视图。"
+            reason = messages.no_views
         elif reference:
-            reason = "Cosine between two sampled repositories." if en else "两个仓库的抽样视图拼接后计算余弦相似度。"
+            reason = messages.pair
         else:
-            reason = ("Compared against the project description." if en else "按本项目功能说明比较。") if brief else (
-                "Compared against the mean module vector." if en else "按各模块的平均向量比较。"
-            )
+            reason = messages.brief if brief else messages.modules
         comparisons[name] = dict(
             local=local[:1000], external=text[:1000], level=_level(score), score=score,
             reason=reason, evidence=basis, views=per_view, samples={k: len(v) for k, v in views.items()},
@@ -188,7 +187,7 @@ def compare(brief, rules, records, *, papers=False, language="zh", reference=Non
             value, breakdown = _measure(vector, means)
             matches.append(dict(
                 name=rule["name"], score=value, level=_level(value), views=breakdown,
-                reason=("Module text cosine" if en else "模块文本相似度") + f" {value:.4f}",
+                reason=f"{messages.module_score} {value:.4f}",
             ))
         results[name] = sorted(matches, key=lambda row: -row["score"])[:3]
     return dict(provider=ENGINE, model=MODEL, effort=None, results=results, comparisons=comparisons)

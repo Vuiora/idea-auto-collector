@@ -1,18 +1,16 @@
-"""Cross-platform system-tray launcher for the local dashboard.
-
-The dashboard itself is an HTTP application. Tray mode keeps that service
-running in the background and opens the local dashboard in the default browser
-when the tray icon's default action is activated, including a double click on
-Windows.
-"""
+"""Keep the dashboard running independently of the native window."""
 
 from __future__ import annotations
 
 import argparse
+import subprocess
 import sys
+import tempfile
 import threading
 import webbrowser
+from contextlib import contextmanager
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from .app import make_server
 from .deployment import AlreadyRunning, verify
@@ -46,8 +44,34 @@ def _icon_image():
     return image
 
 
-def _open(url):
-    webbrowser.open_new(url)
+@contextmanager
+def dashboard(db, port):
+    store = Radar(Path(db) if db else DATABASE)
+    try:
+        server = make_server(store, port, fallback=True)
+    except AlreadyRunning as exc:
+        yield verify(exc.info)["url"]
+        return
+    with server:
+        thread = threading.Thread(target=server.serve_forever, args=(0.2,), daemon=True)
+        thread.start()
+        try:
+            yield f"http://127.0.0.1:{server.server_port}/"
+        finally:
+            server.shutdown()
+            thread.join(timeout=5)
+
+
+def window_command():
+    if not getattr(sys, "frozen", False):
+        return [sys.executable, "-m", "idea_collector.window"]
+    folder = Path(sys.executable).parent
+    name = "IdeaAutoCollectorWindow"
+    if sys.platform == "darwin" and folder.name == "MacOS":
+        return [str(folder.parents[2] / (name + ".app") / "Contents" / "MacOS" / name)]
+    if folder.name == "IdeaAutoCollector" and (folder / "_internal").is_dir():
+        folder = folder.parent / name
+    return [str(folder / (name + Path(sys.executable).suffix))]
 
 
 def run(*, port=8766, db=None, open_on_start=False):
@@ -59,50 +83,46 @@ def run(*, port=8766, db=None, open_on_start=False):
             "托盘模式需要安装桌面依赖，请运行 python -m pip install -e '.[desktop]'"
         ) from exc
 
-    store = Radar(Path(db) if db else DATABASE)
-    server = None
-    server_thread = None
-    try:
-        try:
-            server = make_server(store, port, fallback=True)
-            url = f"http://127.0.0.1:{server.server_port}/"
-            server_thread = threading.Thread(
-                target=server.serve_forever,
-                kwargs={"poll_interval": 0.2},
-                name="idea-auto-collector-server",
-                daemon=True,
+    child = None
+    with dashboard(db, port) as url:
+        with tempfile.TemporaryDirectory(prefix="idea-window-") as folder:
+
+            def open_item(_icon=None, _item=None):
+                nonlocal child
+                if child is not None and child.poll() is None:
+                    (Path(folder) / "focus").touch()
+                    return
+                args = [
+                    *window_command(),
+                    "--port",
+                    str(urlsplit(url).port),
+                    "--tray-control",
+                    folder,
+                ]
+                child = subprocess.Popen(
+                    args, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)
+                )
+
+            menu = pystray.Menu(
+                pystray.MenuItem("打开灵感收集器", open_item, default=True),
+                pystray.MenuItem("退出", lambda icon, _item=None: icon.stop()),
+                pystray.MenuItem(
+                    "在浏览器中打开",
+                    lambda _icon=None, _item=None: webbrowser.open_new(url),
+                ),
             )
-            server_thread.start()
-        except AlreadyRunning as exc:
-            url = verify(exc.info)["url"]
-
-        if open_on_start:
-            _open(url)
-
-        def open_item(_icon, _item):
-            _open(url)
-
-        def quit_item(icon, _item):
-            icon.stop()
-            if server is not None:
-                server.shutdown()
-
-        menu = pystray.Menu(
-            pystray.MenuItem("打开灵感收集器", open_item, default=True),
-            pystray.MenuItem("退出", quit_item),
-        )
-        icon = pystray.Icon(
-            "idea-auto-collector",
-            _icon_image(),
-            "灵感收集器",
-            menu=menu,
-        )
-        icon.run()
-    finally:
-        if server is not None:
-            server.server_close()
-            if server_thread is not None:
-                server_thread.join(timeout=5)
+            icon = pystray.Icon(
+                "idea-auto-collector", _icon_image(), "灵感收集器", menu=menu
+            )
+            if open_on_start:
+                open_item()
+            icon.run()
+        if child is not None:
+            try:
+                child.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                child.terminate()
+                child.wait(timeout=5)
 
 
 def main(argv=None):

@@ -91,7 +91,7 @@ Use **Theme** in the header to choose **System**, **Light**, **Dark** or **Dimme
 
 ### Desktop tray package
 
-The optional desktop package keeps the local dashboard running from a system-tray icon. Double-clicking the icon opens the Kanban dashboard in the default browser. The tray menu also includes **打开灵感收集器** and **退出**.
+The optional desktop package keeps the local dashboard running from a system-tray icon. Double-clicking the icon opens the Kanban dashboard in a native window. Closing the window returns to the tray while the local service keeps running. The tray menu also includes **在浏览器中打开** and **退出**.
 
 Install the desktop runtime and start it from source:
 
@@ -107,6 +107,9 @@ python -m pip install -e ".[packaging]"
 python tools/build_packages.py --onefile --clean
 ```
 
+'
+The build produces two applications. `IdeaAutoCollector` starts the tray service. `IdeaAutoCollectorWindow` starts the Kanban window directly and owns its local service. On Linux, a graphical session and system tray implementation are required.
+'
 The output is written to `dist/IdeaAutoCollector-Windows/`, `dist/IdeaAutoCollector-macOS/` or `dist/IdeaAutoCollector-Linux/`. Windows produces an `.exe`. macOS and Linux produce native executables for their host systems. PyInstaller cannot create a macOS or Linux binary from Windows, so build each target on its own system or start the [desktop package workflow](.github/workflows/desktop.yml).
 
 Packaged applications keep the SQLite database in a per-user directory. Windows uses `%LOCALAPPDATA%\IdeaAutoCollector`, macOS uses `~/Library/Application Support/IdeaAutoCollector`, and Linux uses `$XDG_DATA_HOME/IdeaAutoCollector` or `~/.local/share/IdeaAutoCollector`. Set `IDEA_COLLECTOR_DATA_DIR` to choose another location.
@@ -368,4 +371,5 @@ ruff check .
 ## License and provenance
 
 Idea Auto Collector is licensed under [Apache-2.0](LICENSE). The collector stores project links, activity summaries and paper metadata locally at runtime. Upstream repositories and publications retain their own licenses.
+
 

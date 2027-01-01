@@ -1,4 +1,4 @@
-"""Build the tray application with PyInstaller on the current platform.
+"""Build the tray and native window applications with PyInstaller on the current platform.
 
 PyInstaller embeds native Python extensions for the host operating system.
 Run this script separately on Windows, macOS and Linux when producing release
@@ -67,6 +67,10 @@ def build(*, onefile=False, clean=False, console=False, dist_root=None):
     ]
     if clean:
         args.insert(1, "--clean")
+    window_args = args.copy()
+    window_args[args.index(name)] = name + "Window"
+    window_args[-1] = str(ROOT / "window_entry.py")
+    run(window_args)
     run(args)
     return output
 

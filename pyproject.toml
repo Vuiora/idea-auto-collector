@@ -29,16 +29,20 @@ reposim-setup = [
 ]
 desktop = [
     "Pillow>=10",
+    "PySide6>=6.7",
     "pystray>=0.19.5",
 ]
 packaging = [
     "Pillow>=10",
+    "PySide6>=6.7",
     "pyinstaller>=6.11",
     "pystray>=0.19.5",
 ]
 
 [project.scripts]
 idea-auto-collector = "idea_collector.app:main"
+[project.gui-scripts]
+idea-auto-collector-window = "idea_collector.window:window_main"
 idea-auto-collector-tray = "idea_collector.tray:main"
 
 [tool.setuptools]

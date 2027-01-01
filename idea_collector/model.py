@@ -13,6 +13,7 @@ from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 from .config import CATEGORIES, TOPICS, title_key
+from .locales import require_language
 
 OPENAI = "https://api.openai.com/v1"
 OPENROUTER = "https://openrouter.ai/api/v1"
@@ -93,7 +94,7 @@ def _request(context, today, topics, categories, settings, effort=None):
     service = "OpenRouter" if router else "OpenAI"
     topic_text = json.dumps(topics, ensure_ascii=False)
     category_text = json.dumps(categories, ensure_ascii=False)
-    output_language = "英文" if context.get("language") == "en" else "中文"
+    output_language = require_language(context.get("language", "zh")).prompt_name
     instructions = f"""你为一个项目灵感库搜集公开研发动态。项目方向是 {topic_text}，
 可用分类是 {category_text}。请联网核实从
 {today - timedelta(days=13)} 至 {today}（含首尾）公开发布的新版本、提交、研究或演示，
@@ -362,14 +363,15 @@ def _router_profile():
 def analyze_modules(data, projects, *, router_key=None):
     """Compare public evidence only. No search tools or private idea fields."""
     language = data.get("language", "zh")
+    messages = require_language(language)
     kind = data.get("kind", "project")
-    if language not in ("en", "zh") or kind not in ("project", "paper"):
+    if kind not in ("project", "paper"):
         raise ValueError("请求字段无效")
     papers = kind == "paper"
     field = "papers" if papers else "projects"
     subject = "文献" if papers else "外部项目"
-    output_language = "英文" if language == "en" else "中文"
-    unknown = "Insufficient information" if language == "en" else "主要功能资料不足"
+    output_language = messages.prompt_name
+    unknown = messages.unknown_summary
     provider = data.get("provider", "RepoSim4Py")
     names = data.get(field)
     rules = data.get("modules")
