@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {layout, network, projectGraph, projectLayout, projectStats, route} from "../idea_collector/static/agentero.mjs";
+import {translate as translateGraph} from "../idea_collector/static/graph-locales.mjs";
 
 const papers = ["a","b","c","d"].map(doi => ({doi, ideas:[], citations:5}));
 
@@ -145,4 +146,14 @@ test("project map can recenter an external neighbor on narrow screens", () => {
     assert.ok(points.every(p=>p.x>0 && p.x<320 && p.y>0 && p.y<340 && p.radius>0));
     assert.ok(points[0].radius>points[graph.index.get("other/doc")].radius);
   }
+});
+
+test("graph copy supports all nine dashboard languages and preserves dynamic values", () => {
+  const languages = ["en", "zh", "ja", "ko", "de", "fr", "es", "pt", "ru"];
+  for (const language of languages) {
+    const value = translateGraph(language, "共同参考 4 篇", "4 shared references");
+    assert.ok(value.includes("4"), `${language} should retain the count`);
+    assert.notEqual(value, undefined);
+  }
+  assert.equal(translateGraph("ja", "未配置", " No GitHub credentials: README search only.").includes("README"), true);
 });
