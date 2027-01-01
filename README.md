@@ -7,9 +7,31 @@ Idea Auto Collector finds public GitHub repositories and research papers related
 
 [Watch the 45-second video](https://vuiora.github.io/idea-auto-collector/) · [Try the Kanban demo](https://vuiora.github.io/idea-auto-collector/demo/) · [Get started with GPT](#get-started-with-gpt) · [User guide](idea_collector/static/usage.html) · [Manual setup](#manual-setup) · [Follow related papers](#follow-related-papers) · [Screenshots](#screenshots) · [Deployment checks](docs/deployment-reliability.md)
 
-![Project board grouping eight repositories by their last update, with relevance and follow-up stages on each card](docs/screenshots/project-board.png)
+![Release radar vs Pulse mail: GitHub release tracking, digest generation, weekly delivery and recent activity (fictional demo)](docs/screenshots/feature-comparison.png)
 
 *The screenshots use fictional repositories, sample activity and simulated model responses. A new installation starts with an empty board.*
+
+## From an idea to an evidence-backed decision
+
+The collector is designed to answer five practical questions during technical research:
+
+| Question | What the project provides | What you still decide |
+| --- | --- | --- |
+| **Has someone already implemented this?** | Search public GitHub repositories from an idea, keep the results linked to that idea, and inspect repository descriptions, README evidence, activity and releases. | Whether an implementation truly matches your requirements and license constraints. |
+| **Which open-source projects are worth reusing?** | Rank candidates by search relevance and recency, optionally rerank them locally with RepoSim4Py, compare tracked repositories or a pinned reference commit, and show the closest modules. | Whether code quality, architecture, license, maintenance cost and integration effort are acceptable. |
+| **Is this direction still maintained?** | Refresh public repository metadata, commits and releases; preserve activity history; and display project timelines. Archived status and stale activity are evidence to review. | How much maintenance risk you can tolerate. Recent activity is a signal, not a guarantee of future maintenance. |
+| **Are there related papers or technical approaches?** | Search Crossref alongside GitHub, store DOI metadata, abstracts, publication dates, citation counts and structured reference DOIs, then refresh paper records and compare papers locally when possible. | Which research claims, methods and papers are relevant to your problem. Crossref metadata and citation counts are evidence, not a quality verdict. |
+| **Should I continue, change direction or stop?** | Link ideas to projects and papers, preserve search history and evidence, compare alternatives, and move ideas through Kanban stages such as evaluation, research, validation and adoption. | Make the final decision from the collected evidence, your constraints and experiments. The collector does not make an automatic go/no-go decision. |
+
+A typical workflow is:
+
+1. Describe the idea and review the generated public search terms.
+2. Search GitHub and Crossref together.
+3. Inspect repository activity, releases, papers, DOI links and evidence history.
+4. Compare tracked projects or papers with a project description, modules or a pinned public commit.
+5. Record the decision in the local Kanban board and refresh the evidence as the direction changes.
+
+The result is not an automatic recommendation. It is a local, evidence-backed workspace that makes the comparison visible and keeps the reasoning traceable.
 
 ## Get started with GPT
 
@@ -191,9 +213,9 @@ Select **Explore references** on a paper with external references to see up to 1
 
 Suppose you want a weekly digest of new releases. Select **Add idea**, describe what you need and search for `github release digest`. Select **Compare features** to compare the tracked repositories with your project. Open a card to see which features overlap and what you would still need to build.
 
-| Capture the idea | Review the comparison |
+| Capture the idea | Review the project board |
 | --- | --- |
-| ![Form with a weekly release digest idea and public search terms](docs/screenshots/idea-form.png) | ![Project details comparing two feature summaries and explaining the progress tracking match](docs/screenshots/feature-comparison.png) |
+| ![Form with a weekly release digest idea and public search terms](docs/screenshots/idea-form.png) | ![Project board grouping eight repositories by their last update, with relevance and follow-up stages on each card](docs/screenshots/project-board.png) |
 
 ### Track your decisions
 

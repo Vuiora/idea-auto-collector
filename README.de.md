@@ -6,6 +6,22 @@ Idea Auto Collector findet öffentliche GitHub-Repositories und Forschungspublik
 
 [Watch the 45-second video](https://vuiora.github.io/idea-auto-collector/) · [Try the Kanban demo](https://vuiora.github.io/idea-auto-collector/demo/) · [User guide](idea_collector/static/usage.html) · [Manual setup](#manuelle-einrichtung) · [Screenshots](#screenshots)
 
+![Release radar vs Pulse mail: GitHub release tracking, digest generation, weekly delivery and recent activity (fictional demo)](docs/screenshots/feature-comparison.png)
+
+## Von der Idee zur evidenzbasierten technischen Entscheidung
+
+Das Projekt unterstützt fünf praktische Fragen:
+
+| Frage | Was das Projekt liefert | Was du entscheidest |
+| --- | --- | --- |
+| **Gibt es bereits eine ähnliche Umsetzung?** | Suche nach öffentlichen GitHub-Repositories und Prüfung von Beschreibung, README, Aktivität und Releases. | Ob Umsetzung und Lizenz wirklich passen. |
+| **Welche Open-Source-Projekte lohnen sich zur Wiederverwendung?** | Ranking nach Relevanz und Aktualität, optionales lokales RepoSim4Py-Ranking sowie Vergleich von Commits und Modulen. | Qualität, Architektur, Lizenz, Wartungs- und Integrationsaufwand. |
+| **Wird der Bereich noch gepflegt?** | Aktualisierung von Metadaten, Commits und Releases mit Aktivitätshistorie und Zeitlinie. | Das akzeptierbare Wartungsrisiko. Aktivität ist ein Signal, keine Garantie. |
+| **Gibt es passende Publikationen oder technische Ansätze?** | Gemeinsame Suche in GitHub und Crossref sowie Speicherung von DOI, Abstract, Datum, Zitierungen und Referenz-DOIs. | Welche Methoden und Aussagen für dein Problem relevant sind. |
+| **Weiterführen, ändern oder aufgeben?** | Verknüpfung von Ideen, Projekten und Publikationen sowie Dokumentation der Entscheidung im Kanban-Board. | Die endgültige Entscheidung anhand von Evidenz, Einschränkungen und Experimenten. |
+
+Der typische Ablauf ist: Idee und öffentliche Suchbegriffe prüfen, GitHub und Crossref durchsuchen, Aktivität und Evidenz vergleichen und die Entscheidung lokal dokumentieren. Der Collector ist keine automatische Go/No-Go-Empfehlung, sondern ein nachvollziehbarer Recherche-Arbeitsbereich.
+
 ## Überblick
 
 Öffne das zu verfolgende Projekt und füge den englischen Prompt in einen GPT-Coding-Assistenten mit Zugriff auf lokale Dateien und das Terminal ein.

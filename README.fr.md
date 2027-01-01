@@ -6,6 +6,22 @@ Idea Auto Collector trouve des dépôts GitHub publics et des articles de recher
 
 [Watch the 45-second video](https://vuiora.github.io/idea-auto-collector/) · [Try the Kanban demo](https://vuiora.github.io/idea-auto-collector/demo/) · [User guide](idea_collector/static/usage.html) · [Manual setup](#installation-manuelle) · [Screenshots](#captures-d’écran)
 
+![Release radar vs Pulse mail: GitHub release tracking, digest generation, weekly delivery and recent activity (fictional demo)](docs/screenshots/feature-comparison.png)
+
+## De l’idée à une décision technique fondée sur des preuves
+
+Le projet aide à répondre à cinq questions pratiques :
+
+| Question | Ce que le projet fournit | Ce que vous devez décider |
+| --- | --- | --- |
+| **Une solution similaire existe-t-elle déjà ?** | Recherche de dépôts GitHub publics et consultation de leur description, README, activité et versions. | Si l’implémentation et la licence conviennent réellement. |
+| **Quels projets open source réutiliser ?** | Classement par pertinence et actualité, re-classement local RepoSim4Py et comparaison de commits ou modules. | Qualité, architecture, licence, coût de maintenance et d’intégration. |
+| **Le domaine est-il encore maintenu ?** | Actualisation des métadonnées, commits et versions, avec historique d’activité et chronologie. | Le niveau de risque de maintenance acceptable. L’activité récente n’est pas une garantie. |
+| **Existe-t-il des articles ou approches associés ?** | Recherche conjointe GitHub/Crossref et conservation du DOI, résumé, date, citations et DOI référencés. | Les méthodes et affirmations réellement pertinentes pour votre problème. |
+| **Continuer, changer de direction ou arrêter ?** | Association des idées, projets et articles, puis suivi de la décision dans le tableau Kanban. | La décision finale selon les preuves, contraintes et expériences. |
+
+Le flux habituel consiste à vérifier l’idée et les mots-clés publics, chercher dans GitHub et Crossref, comparer l’activité et les preuves, puis documenter la décision localement. Le collector n’impose pas automatiquement une décision : il rend le raisonnement traçable.
+
 ## Vue d’ensemble
 
 Ouvrez le projet à suivre et collez le prompt en anglais dans un assistant de programmation GPT ayant accès aux fichiers locaux et au terminal.

@@ -6,6 +6,22 @@ Idea Auto Collector는 아이디어와 관련된 공개 GitHub 저장소와 연�
 
 [45초 영상 보기](https://vuiora.github.io/idea-auto-collector/) · [칸반 데모](https://vuiora.github.io/idea-auto-collector/demo/) · [사용자 가이드](idea_collector/static/usage.html) · [수동 설정](#수동-설정) · [관련 논문 추적](#관련-논문-추적) · [스크린샷](#스크린샷)
 
+![Release radar vs Pulse mail: GitHub release tracking, digest generation, weekly delivery and recent activity (fictional demo)](docs/screenshots/feature-comparison.png)
+
+## 아이디어에서 근거 기반 기술 의사결정까지
+
+이 프로젝트는 다음 다섯 가지 조사 질문을 지원합니다.
+
+| 질문 | 프로젝트가 제공하는 것 | 사용자가 판단할 것 |
+| --- | --- | --- |
+| **이미 구현된 유사 프로젝트가 있는가?** | 아이디어에서 공개 GitHub 저장소를 검색하고 설명, README, 활동, 릴리스를 확인합니다. | 요구 사항과 라이선스에 실제로 맞는지. |
+| **재사용할 가치가 있는 오픈소스는 무엇인가?** | 관련성과 최신성으로 후보를 정렬하고 RepoSim4Py로 로컬 재정렬하며 고정 커밋과 유사 모듈을 비교합니다. | 품질, 구조, 라이선스, 유지보수 비용과 통합 난이도. |
+| **이 분야는 아직 유지보수되는가?** | 메타데이터, 커밋, 릴리스를 새로 고치고 활동 이력과 타임라인을 보존합니다. | 감당할 수 있는 유지보수 위험. 최근 활동은 보장이 아닙니다. |
+| **관련 논문이나 기술 경로가 있는가?** | GitHub와 Crossref를 함께 검색하고 DOI, 초록, 날짜, 인용 수와 참고 DOI를 저장·갱신합니다. | 문제에 실제로 관련된 방법과 주장. 인용 수는 품질 판정이 아닙니다. |
+| **계속할지, 방향을 바꿀지, 중단할지?** | 아이디어·프로젝트·논문을 연결하고 이력과 칸반 단계를 통해 판단 과정을 기록합니다. | 근거, 제약 조건과 실험에 따른 최종 결정. 자동 go/no-go 결정은 하지 않습니다. |
+
+일반적인 흐름은 아이디어와 공개 검색어를 확인하고 GitHub와 Crossref를 검색한 뒤, 활동·논문·증거를 비교하고 로컬 보드에 결정을 기록하는 것입니다. 이 프로젝트는 자동 추천기가 아니라 판단 근거를 추적할 수 있는 로컬 우선 조사 작업 공간입니다.
+
 ## 주요 기능
 
 - GitHub 공개 프로젝트와 Crossref 연구 논문 검색.
