@@ -94,9 +94,9 @@ def main(argv=None):
             dist_root=args.dist_root,
         )
     except (OSError, RuntimeError) as exc:
-        print(f"打包失败：{exc}", file=sys.stderr)
+        print(f"Build failed: {exc}", file=sys.stderr)
         return 1
-    print(f"已生成 {platform_name()} 产物：{output}")
+    print(f"Built {platform_name()} package: {output}")
     return 0
 
 
