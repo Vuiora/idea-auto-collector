@@ -85,7 +85,7 @@ python -m idea_collector --open
 
 Open [http://127.0.0.1:8766/](http://127.0.0.1:8766/) if the browser does not open automatically. The service listens on loopback only.
 
-The dashboard opens in English by default. Select **中文** in the header to switch to Simplified Chinese or **English** to switch back. Your browser remembers the choice. Saved ideas, public records and model responses keep their original language.
+The dashboard opens in English by default. Use the language selector in the header to choose English, 简体中文, 日本語, 한국어, Deutsch, Français, Español, Português or Русский. Your browser remembers the choice across the dashboard and user guide. Saved ideas, public records and model responses keep their original language. AI collection and cloud module comparisons use the selected output language while keeping category values and GitHub query terms compatible with existing data.
 
 Use **Theme** in the header to choose **System**, **Light**, **Dark** or **Dimmed**. System follows the operating system preference. The selected mode is saved in the current browser and can be changed without reloading the board.
 

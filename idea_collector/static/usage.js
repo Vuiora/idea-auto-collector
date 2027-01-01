@@ -13,7 +13,12 @@ function guideTokenHtml(template, node) {
   const tag = node.tagName.toLowerCase();
   const token = node.dataset.token;
   const value = node.outerHTML;
-  return template.replaceAll(`{{${token}}}`, value).replaceAll("{{value}}", value).replaceAll("{{tag}}", tag);
+  let result = template.replaceAll(`{{${token}}}`, value).replaceAll("{{value}}", value).replaceAll("{{tag}}", tag);
+  // Keep the source link when a locale uses the product name directly.
+  if (token === "wiki" && tag === "a") {
+    result = result.replace(/<code>OpenWiki<\/code>/g, value);
+  }
+  return result;
 }
 
 function setGuideLanguage(language) {
@@ -29,7 +34,10 @@ function setGuideLanguage(language) {
     for (const token of tokens) html = guideTokenHtml(html, token);
     node.innerHTML = html;
   });
-  if (languageSelect) languageSelect.value = code;
+  if (languageSelect) {
+    languageSelect.value = code;
+    languageSelect.setAttribute("aria-label", window.IdeaI18n?.label?.(code) || "Language");
+  }
 }
 
 if (languageSelect && window.IdeaI18n?.bind) {

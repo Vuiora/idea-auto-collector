@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="/driver.css">
 <link rel="stylesheet" href="/ideas.css">
 <link rel="icon" href="/radar.svg">
+<script defer blocking="render" src="/i18n.js"></script>
 <script defer blocking="render" src="/ideas.js"></script>
 </head>
 <body>
@@ -41,6 +42,9 @@
     </div>
   </div>
   <button id="language" type="button" aria-label="Switch to Chinese" lang="zh-CN">中文</button>
+  <label class="languagePicker" aria-label="Language" data-zh-aria-label="语言">
+    <select id="languageSelect" aria-label="Language" data-zh-aria-label="语言"></select>
+  </label>
   <button id="add" class="primary"><i data-i="plus"></i><span data-zh="录入灵感">Add idea</span></button>
 </div></header>
 <main class="frame">
@@ -236,6 +240,7 @@
       <span class="setupIcon"><i data-i="key"></i></span>
       <h2 id="modelSetupTitle" data-zh="设置 OpenRouter">Set up OpenRouter</h2>
       <button id="setupLanguage" type="button" class="plain">中文</button>
+      <select id="setupLanguageSelect" class="setupLanguageSelect" aria-label="Language" data-zh-aria-label="语言"></select>
       <button type="button" class="plain" data-close aria-label="Close" data-zh-aria-label="关闭"><i data-i="x"></i></button>
     </div>
     <p id="modelSetupIntro" data-zh="可选用 OpenRouter 搜集灵感或进行云端对比。搜索 GitHub 和 Crossref、使用本机 RepoSim4Py 均无需模型密钥。">OpenRouter is optional for idea discovery and cloud comparisons. Searches on GitHub and Crossref and local RepoSim4Py scoring work without a model key.</p>

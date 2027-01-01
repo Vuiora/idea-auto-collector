@@ -203,6 +203,8 @@ def exercise(root, case, number, records, argv):
             )
             for name in (
                 "ideas.html",
+                "i18n.js",
+                "guide-locales.js",
                 "ideas.css",
                 "driver.css",
                 "ideas.js",

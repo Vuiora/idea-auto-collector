@@ -36,9 +36,8 @@ const paths = {
 };
 const icon = (name, size=16) => `<svg class="icon" aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`;
 document.querySelectorAll("[data-i]").forEach(el => el.outerHTML=icon(el.dataset.i));
-let language="en";
-try { language=localStorage.getItem("ideaCollector.language")==="zh"?"zh":"en"; } catch {}
-const t=(zh,en)=>language==="en"?en:zh;
+let language=IdeaI18n.current();
+const t=(zh,en,vars)=>IdeaI18n.translate(en,zh,language,vars);
 const themeStorageKey="ideaCollector.theme";
 const themeModes=["system","light","dark","dimmed"];
 const themeIcons={system:"monitor",light:"sun",dark:"moon",dimmed:"contrast"};
@@ -113,12 +112,17 @@ for(const attr of ["","placeholder","title","aria-label"]){
   });
 }
 function applyLanguage() {
-  document.documentElement.lang=t("zh-CN","en");
+  document.documentElement.lang=IdeaI18n.locale(language);
   localized.forEach(update=>update());
   for(const id of ["language","setupLanguage"]){
-    $(id).textContent=t("English","中文");
-    $(id).lang=t("en","zh-CN");
-    $(id).setAttribute("aria-label",t("Switch to English","切换为中文"));
+    const button=$(id);
+    if(!button) continue;
+    button.textContent=language==="en" ? "中文" : "English";
+    button.lang=language==="en" ? "zh-CN" : "en";
+    button.setAttribute("aria-label",t("切换语言", "Switch language"));
+  }
+  for(const id of ["languageSelect","setupLanguageSelect"]){
+    if($(id)) { IdeaI18n.selectOptions($(id)); $(id).value=language; }
   }
   updateThemeMenu();
   updateModelSetup();
@@ -134,11 +138,17 @@ function applyLanguage() {
   }
   if(db) render();
 }
-$("language").onclick=$("setupLanguage").onclick=()=>{
-  language=language==="en"?"zh":"en";
+function setLanguage(next) {
+  if(!IdeaI18n.supported.includes(next)) return;
+  language=next;
   try {localStorage.setItem("ideaCollector.language",language);} catch {}
   applyLanguage();
-};
+}
+$("language").onclick=()=>setLanguage(language==="en"?"zh":"en");
+$("setupLanguage").onclick=()=>setLanguage(language==="en"?"zh":"en");
+IdeaI18n.bind($("languageSelect"),setLanguage);
+IdeaI18n.bind($("setupLanguageSelect"),setLanguage);
+window.addEventListener("ideaCollector:language",event=>setLanguage(event.detail));
 $("themeToggle").onclick=event=>{
   event.stopPropagation();
   setThemeMenu($("themeMenu").hidden,true);
@@ -565,7 +575,11 @@ const translations = {
   "重新检索会保存关键词，已关联的项目将保留。": "Searching again saves your keywords and keeps existing project links."
 };
 // Translate only known UI values. Original values are used for API calls and filters.
-const tr=value=>language==="en" && Object.hasOwn(translations,value)?translations[value]:value;
+const tr=value=>IdeaI18n.translate(
+  Object.hasOwn(translations,value)?translations[value]:value,
+  value,
+  language
+);
 // Previously saved runs include messages from the local server in Chinese.
 // Localize the generated text while leaving user titles and GitHub content intact.
 function feedback(value){
@@ -599,9 +613,9 @@ function feedback(value){
   }).join(" · ");
 }
 function eventText(event){
-  if(["published","metadata","citations"].includes(event.kind) && language==="en")
+  if(["published","metadata","citations"].includes(event.kind) && language!=="zh")
     return tr(event.text).replace(/^Crossref 引用次数变化：/,"Crossref citations changed from ");
-  return event.kind==="push" && language==="en"
+  return event.kind==="push" && language!=="zh"
     ? tr(event.text).replace(/^最近推送于 (\d{4}-\d{2}-\d{2})$/,"Last pushed on $1")
     : event.text;
 }
@@ -1532,7 +1546,7 @@ async function showPaperMap(root, papers) {
     });
     const [map,refs]=await Promise.all([import("/agentero.mjs"),paperReferenceRequest]);
     // Filters, navigation and polling may have replaced this result while loading.
-    if(root.isConnected) map.mount(root,papers,refs,{t,esc,icon,link,citationCount,
+    if(root.isConnected) map.mount(root,papers,refs,{t,language,esc,icon,link,citationCount,
       library:new Set(db.papers.map(p=>p.doi))});
   } catch(error) {
     if(!root.isConnected) return;
@@ -1551,7 +1565,7 @@ async function showProjectMap(root, projects) {
     if(!root.isConnected) return;
     const draw=data=>{
       if(root.isConnected) map.mountProjects(root,projects,focus,data,{
-        t,esc,icon,link,stars,feedback,today:db.today,
+        t,language,esc,icon,link,stars,feedback,today:db.today,
         change:(next,force=false)=>{projectFocus=next;refreshNetwork=force;results();}
       });
     };

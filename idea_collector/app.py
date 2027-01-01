@@ -38,6 +38,8 @@ ASSETS = {
     "/": ("ideas.html", "text/html"),
     "/prompts.md": ("prompts.md", "text/plain"),
     "/ideas.css": ("ideas.css", "text/css"),
+    "/i18n.js": ("i18n.js", "text/javascript"),
+    "/guide-locales.js": ("guide-locales.js", "text/javascript"),
     "/usage.css": ("usage.css", "text/css"),
     "/usage.js": ("usage.js", "text/javascript"),
     "/usage.html": ("usage.html", "text/html"),

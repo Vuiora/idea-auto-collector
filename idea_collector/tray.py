@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import argparse
+import locale
+import os
 import subprocess
 import sys
 import tempfile
@@ -14,6 +16,7 @@ from urllib.parse import urlsplit
 
 from .app import make_server
 from .deployment import AlreadyRunning, verify
+from .locales import LANGUAGES, require_language
 from .store import DATABASE, Radar
 
 
@@ -74,6 +77,27 @@ def window_command():
     return [str(folder / (name + Path(sys.executable).suffix))]
 
 
+def tray_language():
+    """Choose tray copy from the OS locale while retaining English fallback."""
+    raw = " ".join(
+        value for value in (
+            os.environ.get("LANG"),
+            os.environ.get("LC_ALL"),
+            os.environ.get("LANGUAGE"),
+            str(locale.getlocale()[0] or ""),
+        ) if value
+    ).lower()
+    for marker, code in (
+        (("zh", "chinese"), "zh"), (("ja", "japanese"), "ja"),
+        (("ko", "korean"), "ko"), (("de", "german"), "de"),
+        (("fr", "french"), "fr"), (("es", "spanish"), "es"),
+        (("pt", "portuguese"), "pt"), (("ru", "russian"), "ru"),
+    ):
+        if any(item in raw for item in marker):
+            return require_language(code)
+    return LANGUAGES["en"]
+
+
 def run(*, port=8766, db=None, open_on_start=False):
     """Run the dashboard and tray icon until the user selects Quit."""
     try:
@@ -84,11 +108,19 @@ def run(*, port=8766, db=None, open_on_start=False):
         ) from exc
 
     child = None
+    labels = tray_language()
     with dashboard(db, port) as url:
         with tempfile.TemporaryDirectory(prefix="idea-window-") as folder:
 
             def open_item(_icon=None, _item=None):
                 nonlocal child
+                # Source checkouts keep the lightweight browser behavior used
+                # by the development launcher. Packaged builds use the native
+                # window executable so the tray double-click opens the desktop
+                # dashboard in its own window.
+                if not getattr(sys, "frozen", False):
+                    webbrowser.open_new(url)
+                    return
                 if child is not None and child.poll() is None:
                     (Path(folder) / "focus").touch()
                     return
@@ -104,15 +136,15 @@ def run(*, port=8766, db=None, open_on_start=False):
                 )
 
             menu = pystray.Menu(
-                pystray.MenuItem("打开灵感收集器", open_item, default=True),
-                pystray.MenuItem("退出", lambda icon, _item=None: icon.stop()),
+                pystray.MenuItem(labels.tray_open, open_item, default=True),
+                pystray.MenuItem(labels.tray_quit, lambda icon, _item=None: icon.stop()),
                 pystray.MenuItem(
-                    "在浏览器中打开",
+                    "Open in browser" if labels is LANGUAGES["en"] else "在浏览器中打开",
                     lambda _icon=None, _item=None: webbrowser.open_new(url),
                 ),
             )
             icon = pystray.Icon(
-                "idea-auto-collector", _icon_image(), "灵感收集器", menu=menu
+                "idea-auto-collector", _icon_image(), "Idea Auto Collector", menu=menu
             )
             if open_on_start:
                 open_item()
