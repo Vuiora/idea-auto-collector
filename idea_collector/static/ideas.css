@@ -1,5 +1,11 @@
 /* Idea Auto Collector dashboard */
 *{box-sizing:border-box}
+html{
+  scroll-behavior:smooth;
+  scroll-padding-top:16px;
+  scrollbar-gutter:stable;
+  overscroll-behavior-y:contain
+}
 :root{
   color-scheme:dark;
   --bg:#0a0e14;--panel:#111720;--hover:#1a2331;--line:#26303e;--soft:#202936;
@@ -58,7 +64,17 @@
   --kanban-hover-border:#768390;--avatar-border:#545d68;--avatar-bg:#3b444e;--star-text:#c5d1df;--card-meta:#aab7c4;--paper-last:#aab7c4;--warning-border:#8d5b00;--stage-hover-border:#768390;--option-fg:#adbac7;
   --match-muted:#aab7c4;--candidate-bg:#252b31;--candidate-hover-bg:#323942;--candidate-hover-border:#768390;--candidate-confidence:#aab7c4;--candidate-summary:#8cb4ff;--candidate-quote-bg:#22272e;--candidate-quote:#c5d1df;--inbox-bg:#4a3422;--inbox-fg:#f6c177;--client-panel-start:#252b31;--client-panel-border:#545d68;
 }
-body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 "Segoe UI","Microsoft YaHei UI","PingFang SC",sans-serif}
+body{
+  margin:0;
+  min-height:100%;
+  background:var(--bg);
+  color:var(--fg);
+  font:14px/1.5 "Segoe UI","Microsoft YaHei UI","PingFang SC",sans-serif;
+  overscroll-behavior-y:contain;
+  scrollbar-color:var(--scroll-thumb) var(--bg);
+  scrollbar-width:thin
+}
+[id]{scroll-margin-top:16px}
 [hidden]{display:none!important}
 a{color:inherit;text-decoration:none}
 a:hover,.plain:hover{color:var(--accent)}
@@ -106,13 +122,73 @@ nav a.active:after{content:"";position:absolute;inset:auto 0 -22px;height:2px;ba
   padding:24px clamp(22px,2.3vw,40px) 25px
 }
 #hero:before{content:"";position:absolute;inset:0;z-index:-2;background-image:linear-gradient(90deg,var(--hero-grid) 1px,transparent 1px),linear-gradient(var(--hero-grid) 1px,transparent 1px);background-size:32px 32px;mask-image:linear-gradient(90deg,transparent 20%,#000 80%,#0009)}
-.heroMark{position:absolute;right:6%;top:7%;width:300px;height:190px;z-index:-1;opacity:.8}
+.heroMark{
+  position:absolute;right:6%;top:7%;width:300px;height:190px;z-index:-1;opacity:.8;
+  pointer-events:none;contain:layout paint
+}
 .heroMark:before,.heroMark:after,.heroMark span{content:"";position:absolute;display:block;border:1px solid color-mix(in srgb,var(--blue) 20%,transparent);border-radius:50%}
-.heroMark:before{inset:18px 12px 20px 20px;transform:rotate(-18deg)}
-.heroMark:after{inset:0 38px 8px 0;transform:rotate(32deg)}
-.heroMark span:nth-child(1){width:10px;height:10px;right:54px;top:24px;background:var(--accent);border:0;box-shadow:0 0 0 8px color-mix(in srgb,var(--accent) 13%,transparent)}
-.heroMark span:nth-child(2){width:7px;height:7px;left:42px;bottom:31px;background:var(--green);border:0;box-shadow:0 0 0 7px color-mix(in srgb,var(--green) 13%,transparent)}
-.heroMark span:nth-child(3){width:4px;height:4px;right:126px;bottom:4px;background:var(--blue);border:0;box-shadow:0 0 0 8px color-mix(in srgb,var(--blue) 9%,transparent)}
+.heroMark:before,.heroMark:after,.heroMark span{will-change:transform}
+.heroMark:before{
+  inset:18px 12px 20px 20px;
+  transform:rotate(-18deg);
+  animation:radarOrbitWide 38s linear infinite
+}
+.heroMark:after{
+  inset:0 38px 8px 0;
+  transform:rotate(32deg);
+  animation:radarOrbitTall 46s linear infinite reverse
+}
+.heroMark span:nth-child(1){
+  width:10px;height:10px;right:54px;top:24px;background:var(--accent);border:0;
+  box-shadow:0 0 0 8px color-mix(in srgb,var(--accent) 13%,transparent);
+  animation:radarNodeAmber 30s ease-in-out infinite,radarNodePulse 4.8s ease-in-out infinite
+}
+.heroMark span:nth-child(2){
+  width:7px;height:7px;left:42px;bottom:31px;background:var(--green);border:0;
+  box-shadow:0 0 0 7px color-mix(in srgb,var(--green) 13%,transparent);
+  animation:radarNodeGreen 34s ease-in-out -9s infinite,radarNodePulse 5.6s ease-in-out -1.8s infinite
+}
+.heroMark span:nth-child(3){
+  width:4px;height:4px;right:126px;bottom:4px;background:var(--blue);border:0;
+  box-shadow:0 0 0 8px color-mix(in srgb,var(--blue) 9%,transparent);
+  animation:radarNodeBlue 28s ease-in-out -15s infinite,radarNodePulse 4.2s ease-in-out -2.2s infinite
+}
+@keyframes radarOrbitWide{
+  0%,100%{transform:rotate(-18deg)}
+  50%{transform:rotate(18deg)}
+}
+@keyframes radarOrbitTall{
+  0%,100%{transform:rotate(32deg)}
+  50%{transform:rotate(-21deg)}
+}
+@keyframes radarNodeAmber{
+  0%,100%{transform:translate3d(0,0,0)}
+  16%{transform:translate3d(-10px,34px,0)}
+  33%{transform:translate3d(-61px,66px,0)}
+  50%{transform:translate3d(-136px,54px,0)}
+  66%{transform:translate3d(-180px,12px,0)}
+  83%{transform:translate3d(-143px,-24px,0)}
+}
+@keyframes radarNodeGreen{
+  0%,100%{transform:translate3d(0,0,0)}
+  17%{transform:translate3d(27px,-35px,0)}
+  34%{transform:translate3d(92px,-72px,0)}
+  51%{transform:translate3d(170px,-54px,0)}
+  68%{transform:translate3d(194px,-4px,0)}
+  85%{transform:translate3d(123px,33px,0)}
+}
+@keyframes radarNodeBlue{
+  0%,100%{transform:translate3d(0,0,0)}
+  18%{transform:translate3d(34px,-43px,0)}
+  36%{transform:translate3d(99px,-103px,0)}
+  54%{transform:translate3d(157px,-79px,0)}
+  72%{transform:translate3d(166px,-24px,0)}
+  88%{transform:translate3d(91px,14px,0)}
+}
+@keyframes radarNodePulse{
+  0%,100%{opacity:.78}
+  50%{opacity:1}
+}
 .eyebrow{font:600 11px var(--mono);letter-spacing:.18em;color:var(--accent)}
 .eyebrow b{width:23px;height:2px;background:var(--accent)}
 h1{font-size:clamp(26px,2.35vw,36px);letter-spacing:.015em;margin:7px 0 6px;line-height:1.4}
@@ -924,4 +1000,11 @@ dialog .actions{flex-wrap:wrap}
   .desktop-window .top nav a:hover{background:var(--hover)}
   .desktop-window .top nav a.active{background:color-mix(in srgb,var(--accent) 11%,transparent)}
   .desktop-window .top nav a.active:after{display:none}
+}
+@media (prefers-reduced-motion: reduce){
+  html{scroll-behavior:auto}
+  .heroMark:before,.heroMark:after,.heroMark span{
+    animation:none!important;
+    will-change:auto
+  }
 }
