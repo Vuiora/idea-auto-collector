@@ -3,6 +3,8 @@
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
 const paths = {
+  replay: "M3 10a9 9 0 1 1 2 8M3 4v6h6M10 8.5v7l6-3.5z",
+  skip: "M5 4v16l11-8zM19 4v16",
   arrow: "M5 19 19 5M6 5h13v13",
   menu: "M3 6h18M3 12h18M3 18h18",
   github: "M9 22v-3c-4 1-4-2-6-2m12 5v-4c0-1.2-.4-2-1-2.4 3.2-.4 6.4-1.6 6.4-6.2 0-1.4-.5-2.5-1.5-3.5.3-1 .3-2.5-.1-3.7-1.4.1-2.8.8-4.1 1.6a12 12 0 0 0-5.5 0C8 3 6.5 2.3 5.2 2.2c-.4 1.2-.4 2.7-.1 3.7-1 1-1.5 2.1-1.5 3.5 0 4.6 3.2 5.8 6.4 6.2-.6.4-1 1.2-1 2.4v1",

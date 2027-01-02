@@ -4,20 +4,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <meta name="theme-color" content="#fafaf8">
+  <meta name="theme-color" content="#f7fcfb">
   <title>Idea Auto Collector · Find projects and papers for your ideas</title>
   <meta name="description" content="Find open-source projects and research papers for an idea. Follow releases, compare features and track your next step on a local Kanban board.">
   <meta property="og:title" content="Idea Auto Collector">
   <meta property="og:description" content="Find out who's building your idea. Track the projects and papers behind it.">
   <meta property="og:image" content="https://vuiora.github.io/idea-auto-collector/demo/launch-video-poster.png">
-  <link rel="icon" href="demo/logo.svg">
+  <link rel="icon" href="home-mark.svg">
   <link rel="stylesheet" href="home.css">
+  <link rel="stylesheet" href="intro.css">
   <script defer src="home.js"></script>
+  <script defer src="intro.js"></script>
 </head>
 <body id="top">
   <a class="skip" href="#main" data-zh="跳到内容">Skip to content</a>
   <header>
-    <a class="brand" href="#top"><img src="demo/logo.svg" width="32" height="32" alt="">Idea Auto Collector</a>
+    <a class="brand" href="#top"><img src="home-mark.svg" width="32" height="32" alt="">Idea Auto Collector</a>
     <nav id="nav" aria-label="Navigation">
       <a href="#views" data-zh="功能">Features</a>
       <a href="#video" data-zh="45 秒演示">45s video</a>
@@ -42,10 +44,10 @@
       <div class="stage">
         <div class="wires left" aria-hidden="true">
           <svg viewBox="0 0 300 350" preserveAspectRatio="none">
-            <path class="orange" d="M-5 42H82L147 107H300M-5 50H78L143 115H300M-5 58H74L139 123H300"/>
-            <path class="pulse orange" d="M-5 50H78L143 115H300"/>
-            <path class="blue" d="M-5 298H55L119 234H300M-5 306H59L123 242H300M-5 314H63L127 250H300"/>
-            <path class="pulse blue" d="M-5 306H59L123 242H300"/>
+            <path class="mint" d="M-5 42H82L147 107H300M-5 50H78L143 115H300M-5 58H74L139 123H300"/>
+            <path class="pulse mint" d="M-5 50H78L143 115H300"/>
+            <path class="lilac" d="M-5 298H55L119 234H300M-5 306H59L123 242H300M-5 314H63L127 250H300"/>
+            <path class="pulse lilac" d="M-5 306H59L123 242H300"/>
             <path class="aux" d="M-5 158H85L108 181H211L240 152H300M-5 167H81L104 190H215L244 161H300"/>
           </svg>
           <span class="port git"><i data-icon="github"></i><small>GitHub</small></span>
@@ -53,11 +55,11 @@
         </div>
         <div class="wires right" aria-hidden="true">
           <svg viewBox="0 0 300 350" preserveAspectRatio="none">
-            <path class="blue" d="M0 85H75L115 125H210L272 63H305M0 93H71L111 133H214L276 71H305"/>
-            <path class="pulse blue" d="M0 93H71L111 133H214L276 71H305"/>
+            <path class="lilac" d="M0 85H75L115 125H210L272 63H305M0 93H71L111 133H214L276 71H305"/>
+            <path class="pulse lilac" d="M0 93H71L111 133H214L276 71H305"/>
             <path class="aux" d="M0 146H40L78 184H305M0 154H36L74 192H305"/>
-            <path class="orange" d="M0 257H93L127 223H204L269 288H305M0 265H97L131 231H200L265 296H305M0 273H101L135 239H196L261 304H305"/>
-            <path class="pulse orange" d="M0 265H97L131 231H200L265 296H305"/>
+            <path class="mint" d="M0 257H93L127 223H204L269 288H305M0 265H97L131 231H200L265 296H305M0 273H101L135 239H196L261 304H305"/>
+            <path class="pulse mint" d="M0 265H97L131 231H200L265 296H305"/>
           </svg>
           <span class="port change"><i data-icon="branch"></i><small data-zh="提交">Commits</small></span>
           <span class="port shipped"><i data-icon="tag"></i><small data-zh="发布">Releases</small></span>
@@ -78,7 +80,7 @@
                 <p data-zh="汇总多个仓库的版本更新。">Group releases across repositories.</p>
                 <div><i class="dot py"></i>Python <i data-icon="star"></i>3.5k</div>
               </div>
-              <div class="ticket">
+              <div class="ticket" data-paper>
                 <strong><i data-icon="paper"></i><span data-zh="版本摘要生成">Release summaries</span></strong>
                 <div><span class="chip" data-zh="论文">Paper</span>Crossref</div>
               </div>
@@ -98,7 +100,7 @@
                 <p data-zh="按最近的活动筛选仓库。">Rank repositories by recent activity.</p>
                 <div><i class="dot go"></i>Go<i data-icon="star"></i>898</div>
               </div>
-              <div class="ticket">
+              <div class="ticket" data-paper>
                 <strong><i data-icon="paper"></i><span data-zh="更新信号研究">Update signals</span></strong>
                 <div><span class="chip" data-zh="论文">Paper</span>Crossref</div>
               </div>
@@ -121,6 +123,7 @@
           <div class="board-foot"><span><i data-icon="branch"></i><span data-zh="4 个项目">4 projects</span></span><span><i data-icon="paper"></i><span data-zh="2 篇论文">2 papers</span></span><small data-zh="示例数据">Sample data</small></div>
         </div>
       </div>
+      <button type="button" id="replay-intro" hidden><i data-icon="replay"></i><span data-zh="重播开场动画">Replay intro</span></button>
     </section>
 
     <section class="block" id="views">
@@ -210,7 +213,7 @@
     </section>
   </main>
   <footer>
-    <a href="#top" class="brand"><img src="demo/logo.svg" width="26" height="26" alt="">Idea Auto Collector</a>
+    <a href="#top" class="brand"><img src="home-mark.svg" width="26" height="26" alt="">Idea Auto Collector</a>
     <div class="resources">
       <a href="demo/idea-auto-collector-launch-v6-web.mp4" download data-zh="下载视频">Download MP4</a>
       <a href="demo/Idea-Auto-Collector.en.srt" download>English SRT</a>
@@ -218,5 +221,42 @@
       <a href="https://github.com/Vuiora/idea-auto-collector/blob/main/LICENSE">Apache-2.0</a>
     </div>
   </footer>
+  <dialog id="intro" hidden aria-labelledby="intro-label">
+    <span hidden id="intro-label" data-zh="开场演示。一条灵感关联四个项目和两篇论文，汇入看板。">Intro. One idea connects to four projects and two papers on a Kanban board.</span>
+    <div class="intro-stage" aria-hidden="true">
+      <div class="intro-sky"></div>
+      <svg class="intro-traces" fill="none"></svg>
+      <div class="intro-mark">
+        <img src="home-mark.svg" width="72" height="72" alt="">
+        <span>Idea Auto Collector</span>
+      </div>
+      <div class="intro-map">
+        <div class="intro-idea">
+          <div class="bulb"><i data-icon="idea"></i></div>
+          <div><small data-zh="我的灵感">My idea</small><b></b></div>
+        </div>
+        <svg class="intro-fork" fill="none" viewBox="0 0 800 100" preserveAspectRatio="none">
+          <path class="mint" pathLength="1" d="M400 0C400 76 200 21 200 100"/>
+          <path class="lilac" pathLength="1" d="M400 0C400 76 600 21 600 100"/>
+        </svg>
+        <div class="intro-results">
+          <div class="source projects">
+            <div class="source-name"><i data-icon="github"></i>GitHub<span></span></div>
+            <div class="matches"></div>
+          </div>
+          <div class="source papers">
+            <div class="source-name"><i data-icon="paper"></i>Crossref<span></span></div>
+            <div class="matches"></div>
+          </div>
+        </div>
+      </div>
+      <div class="intro-progress">
+        <span data-zh="记下灵感">Capture an idea</span>
+        <span data-zh="关联项目和论文">Link projects and papers</span>
+        <span data-zh="汇入 Kanban 看板">Bring them into Kanban</span>
+      </div>
+    </div>
+    <button id="skip-intro" type="button" autofocus><span data-zh="跳过动画">Skip intro</span><i data-icon="skip"></i></button>
+  </dialog>
 </body>
 </html>
