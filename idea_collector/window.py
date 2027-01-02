@@ -12,7 +12,7 @@ from pathlib import Path
 from .paths import DATABASE
 
 
-def _install_tray_close_behavior(window):
+def _install_tray_close_behavior(window, on_close=None):
     """Turn the native close button into a hide action while tray mode is alive."""
     from PySide6.QtCore import QEvent, QObject
 
@@ -23,6 +23,8 @@ def _install_tray_close_behavior(window):
             ):
                 event.ignore()
                 watched.hide()
+                if on_close is not None:
+                    on_close()
                 return True
             return super().eventFilter(watched, event)
 
@@ -31,6 +33,64 @@ def _install_tray_close_behavior(window):
     window._tray_allow_close = False
     window.installEventFilter(close_filter)
     return close_filter
+
+
+def _install_system_tray(app, window, splash):
+    """Keep the dashboard and its tray icon in one native process."""
+    from PySide6.QtGui import QAction, QIcon
+    from PySide6.QtWidgets import QMenu, QSystemTrayIcon
+
+    if not QSystemTrayIcon.isSystemTrayAvailable():
+        return None
+
+    from .tray import tray_language
+    from .paths import STATIC
+
+    labels = tray_language()
+    tray = QSystemTrayIcon(QIcon(str(STATIC / "brand.svg")), window)
+    tray.setToolTip("Idea Auto Collector")
+    menu = QMenu(window)
+    open_action = QAction(labels.tray_open, menu)
+    quit_action = QAction(labels.tray_quit, menu)
+    menu.addAction(open_action)
+    menu.addSeparator()
+    menu.addAction(quit_action)
+    tray.setContextMenu(menu)
+
+    def show_window():
+        if window.isMinimized():
+            window.showNormal()
+        elif not window.isVisible():
+            window.show()
+        window.raise_()
+        window.activateWindow()
+
+    def quit_app():
+        window._tray_allow_close = True
+        tray.hide()
+        splash.close()
+        window.close()
+        app.quit()
+
+    open_action.triggered.connect(show_window)
+    quit_action.triggered.connect(quit_app)
+
+    def activated(reason):
+        if reason in (
+            QSystemTrayIcon.ActivationReason.Trigger,
+            QSystemTrayIcon.ActivationReason.DoubleClick,
+            QSystemTrayIcon.ActivationReason.MiddleClick,
+        ):
+            show_window()
+
+    tray.activated.connect(activated)
+    tray.show()
+    window._tray_allow_close = False
+    window._system_tray = tray
+    window._tray_close_filter = _install_tray_close_behavior(
+        window, on_close=splash.hide
+    )
+    return tray
 
 
 def _webengine_view(window, splash, url):
@@ -225,10 +285,6 @@ def show_window(url, control=None):
     else:
         window = QMainWindow()
     window.setWindowTitle("Idea Auto Collector · 灵感收集器")
-    if control is not None:
-        # The tray child must keep its Qt event loop alive while its only
-        # dashboard window is hidden after the user clicks the close button.
-        app.setQuitOnLastWindowClosed(False)
     screen = app.screenAt(QCursor.pos()) or app.primaryScreen()
     area = screen.availableGeometry()
     window.resize(min(1400, area.width()), min(900, area.height() - 40))
@@ -241,9 +297,22 @@ def show_window(url, control=None):
     app.processEvents()
     # Keep the view alive for the lifetime of the GUI event loop.
     window.dashboard_view = (_webview2_view if webview2 else _webengine_view)(window, splash, url)
+    # The legacy tray launcher owns its own pystray icon. New single-binary
+    # builds leave control unset and use the Qt tray icon in this process.
+    tray = None if control is not None else _install_system_tray(app, window, splash)
+    if tray is not None:
+        # Closing the dashboard hides it. The tray menu remains available to
+        # restore the same native window or quit the application explicitly.
+        app.setQuitOnLastWindowClosed(False)
+    elif control is not None:
+        # Legacy tray launchers still request hide-on-close even when Qt has no
+        # system tray host available. Their parent process remains the fallback.
+        app.setQuitOnLastWindowClosed(False)
+        _install_tray_close_behavior(window, on_close=splash.hide)
     splash.start()
     if control is not None:
-        _install_tray_close_behavior(window)
+        # Keep compatibility with the old tray launcher while all new builds
+        # use the single-process system tray above.
         timer = QTimer(window)
         timer.timeout.connect(_tray_callback(app, window, splash, control))
         timer.start(250)

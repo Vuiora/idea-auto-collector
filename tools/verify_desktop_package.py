@@ -1,4 +1,4 @@
-"""Check both native launchers and the window's PyInstaller bundle before archiving."""
+"""Check the single native launcher and its embedded dashboard bundle."""
 
 from __future__ import annotations
 
@@ -65,18 +65,27 @@ def _check_window(path: Path, asset: str) -> None:
 def verify(source: Path, asset: str) -> None:
     system, arch = asset.split("-")
     expected = MACHINES[system][arch]
-    for name in ("IdeaAutoCollector", "IdeaAutoCollectorWindow"):
-        paths = [source / (name + ".exe" if system == "Windows" else name)]
-        if system == "macOS":
-            # A onefile build can leave a second launcher alongside each app bundle.
-            bundle = source / f"{name}.app" / "Contents" / "MacOS" / name
-            paths = [bundle] + [path for path in paths if path.exists()]
-        for path in paths:
-            machine = _machine(path, system)
-            if machine != expected:
-                raise ValueError(f"{path}: expected {asset}, found machine {machine:#x}")
-            if name == "IdeaAutoCollectorWindow":
-                _check_window(path, asset)
+    name = "IdeaAutoCollector"
+    paths = [source / (name + ".exe" if system == "Windows" else name)]
+    if system == "macOS":
+        # A windowed onefile build may be emitted as an app bundle. Treat the
+        # bundle's native launcher as the single executable for verification.
+        bundle = source / f"{name}.app" / "Contents" / "MacOS" / name
+        if bundle.exists():
+            if (source / name).exists():
+                raise ValueError("archive contains duplicate macOS launchers")
+            paths = [bundle]
+    extras = [
+        path for path in source.iterdir()
+        if path.name.startswith("IdeaAutoCollectorWindow")
+    ] if source.is_dir() else []
+    if extras:
+        raise ValueError(f"archive contains an obsolete second launcher: {extras[0]}")
+    for path in paths:
+        machine = _machine(path, system)
+        if machine != expected:
+            raise ValueError(f"{path}: expected {asset}, found machine {machine:#x}")
+        _check_window(path, asset)
 
 
 if __name__ == "__main__":

@@ -70,24 +70,24 @@ jobs:
       - name: Install desktop build dependencies
         run: python -m pip install -e ".[packaging]"
 
-      - name: Build tray and native window packages
+      - name: Build single desktop package
         run: >-
           python tools/build_packages.py
           --onefile
           --clean
           --dist-root "dist/IdeaAutoCollector-${{ matrix.asset }}"
 
-      - name: Verify both launchers and the embedded window engine
+      - name: Verify the single launcher and embedded window engine
         run: >-
           python tools/verify_desktop_package.py
           --source "dist/IdeaAutoCollector-${{ matrix.asset }}"
           --asset "${{ matrix.asset }}"
 
-      - name: Load the dashboard in the packaged Windows window
+      - name: Load the dashboard in the packaged Windows application
         if: runner.os == 'Windows'
         run: >-
           python tools/check_packaged_window.py
-          "dist/IdeaAutoCollector-${{ matrix.asset }}/IdeaAutoCollectorWindow.exe"
+          "dist/IdeaAutoCollector-${{ matrix.asset }}/IdeaAutoCollector.exe"
 
       - name: Create release archive
         run: >-
@@ -137,5 +137,10 @@ jobs:
             echo "Tag does not match pyproject.toml" >&2
             exit 1
           fi
-          gh release create "$tag" release-assets/* --target "$GITHUB_SHA" \
-            --repo "$GITHUB_REPOSITORY" --title "Idea Auto Collector $tag" --generate-notes
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Updating existing release $tag"
+            gh release upload "$tag" release-assets/* --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$tag" release-assets/* --target "$GITHUB_SHA" \
+              --repo "$GITHUB_REPOSITORY" --title "Idea Auto Collector $tag" --generate-notes
+          fi

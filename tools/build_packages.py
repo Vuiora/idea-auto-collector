@@ -1,4 +1,4 @@
-"""Build the tray and native window applications with PyInstaller on the current platform.
+"""Build the single native desktop application with PyInstaller.
 
 PyInstaller embeds native Python extensions for the host operating system.
 Run this script separately on Windows, macOS and Linux when producing release
@@ -23,6 +23,16 @@ def platform_name():
         "Darwin": "macOS",
         "Linux": "Linux",
     }.get(platform.system(), platform.system())
+
+
+def _remove_macos_duplicate_launcher(output: Path, name: str) -> None:
+    """Keep the app bundle as the only macOS launcher in the archive."""
+    if platform.system() != "Darwin":
+        return
+    bundle = output / f"{name}.app"
+    root_launcher = output / name
+    if bundle.is_dir() and root_launcher.is_file():
+        root_launcher.unlink()
 
 
 def build(*, onefile=False, clean=False, console=False, dist_root=None):
@@ -66,19 +76,19 @@ def build(*, onefile=False, clean=False, console=False, dist_root=None):
         }.get(platform.system(), "pystray"),
         "--windowed" if not console else "--console",
         "--onefile" if onefile else "--onedir",
-        str(ROOT / "tray_entry.py"),
+        # The window entry owns both the dashboard and the system tray. Keeping
+        # one entry point means every release archive has one executable and
+        # closing the window can hide it without starting a second process.
+        str(ROOT / "window_entry.py"),
     ]
     if clean:
         args.insert(1, "--clean")
-    window_args = args.copy()
-    window_args[args.index(name)] = name + "Window"
-    window_args[-1] = str(ROOT / "window_entry.py")
     if sysconfig.get_platform() == "win-arm64":
         import PySide6
 
         qt = Path(PySide6.__file__).parent
         # QtQml's hook collects the QML import, but not the native WebView2 plugin.
-        window_args[1:1] = [
+        args[1:1] = [
             "--hidden-import", "PySide6.QtQuick",
             "--hidden-import", "PySide6.QtQml",
             "--add-data",
@@ -86,8 +96,8 @@ def build(*, onefile=False, clean=False, console=False, dist_root=None):
             "--add-binary",
             f"{qt / 'plugins' / 'webview' / 'qtwebview_webview2.dll'};PySide6/plugins/webview",
         ]
-    run(window_args)
     run(args)
+    _remove_macos_duplicate_launcher(output, name)
     return output
 
 

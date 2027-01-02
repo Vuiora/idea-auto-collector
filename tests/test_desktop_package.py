@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from tools import verify_desktop_package as package
 
-TRAY, WINDOW = "IdeaAutoCollector", "IdeaAutoCollectorWindow"
+LAUNCHER, OBSOLETE = "IdeaAutoCollector", "IdeaAutoCollectorWindow"
 JS = "idea_collector/static/ideas.js"
 
 
@@ -35,15 +35,11 @@ class DesktopPackageTests(unittest.TestCase):
     def build(self, system, arm):
         self.source = self.root / system
         self.source.mkdir(exist_ok=True)
-        for name in (TRAY, WINDOW):
-            path = self.source / name
-            if system == "macOS":
-                path = self.source / f"{name}.app" / "Contents" / "MacOS" / name
-                path.parent.mkdir(parents=True, exist_ok=True)
-            elif system == "Windows":
-                path = path.with_suffix(".exe")
-            path.write_bytes(launcher(system, arm))
-            path.chmod(0o755)
+        path = self.source / LAUNCHER
+        if system == "Windows":
+            path = path.with_suffix(".exe")
+        path.write_bytes(launcher(system, arm))
+        path.chmod(0o755)
         if system == "Windows":
             browser = (
                 [
@@ -70,26 +66,50 @@ class DesktopPackageTests(unittest.TestCase):
                         with self.assertRaisesRegex(ValueError, "missing"):
                             package.verify(self.source, asset)
 
-    def test_both_launchers_must_match_and_be_executable(self):
+    def test_single_launcher_must_match_and_be_executable(self):
         self.build("Linux", False)
         with patch.object(package.os, "access", return_value=False):
             with self.assertRaisesRegex(ValueError, "execute permission"):
                 package.verify(self.source, "Linux-x64")
-        for name in (TRAY, WINDOW):
-            self.build("Linux", False)
-            (self.source / name).write_bytes(launcher("Linux", True))
-            with self.assertRaisesRegex(ValueError, "expected Linux-x64"):
-                package.verify(self.source, "Linux-x64")
+        self.build("Linux", False)
+        (self.source / LAUNCHER).write_bytes(launcher("Linux", True))
+        with self.assertRaisesRegex(ValueError, "expected Linux-x64"):
+            package.verify(self.source, "Linux-x64")
+
+    def test_obsolete_second_launcher_is_rejected(self):
+        self.build("Linux", False)
+        (self.source / OBSOLETE).write_bytes(launcher("Linux", False))
+        with self.assertRaisesRegex(ValueError, "obsolete second launcher"):
+            package.verify(self.source, "Linux-x64")
 
     def test_macos_checks_optional_root_binary_and_requires_app(self):
         self.build("macOS", True)
-        raw = self.source / WINDOW
+        raw = self.source / LAUNCHER
         raw.write_bytes(launcher("macOS", False))
         raw.chmod(0o755)
         with self.assertRaisesRegex(ValueError, "expected macOS-arm64"):
             package.verify(self.source, "macOS-arm64")
         raw.write_bytes(launcher("macOS", True))
         package.verify(self.source, "macOS-arm64")
-        (self.source / f"{WINDOW}.app" / "Contents" / "MacOS" / WINDOW).unlink()
+        raw.unlink()
         with self.assertRaises(FileNotFoundError):
+            package.verify(self.source, "macOS-arm64")
+
+    def test_macos_app_bundle_is_a_single_launcher(self):
+        self.source = self.root / "macOS-app"
+        path = self.source / f"{LAUNCHER}.app" / "Contents" / "MacOS" / LAUNCHER
+        path.parent.mkdir(parents=True)
+        path.write_bytes(launcher("macOS", True))
+        path.chmod(0o755)
+        self.entries.return_value = [JS, "PySide6/QtWebEngineWidgets.abi3.so", "PySide6/Qt/libexec/QtWebEngineProcess"]
+        package.verify(self.source, "macOS-arm64")
+
+    def test_macos_app_bundle_rejects_root_duplicate(self):
+        self.source = self.root / "macOS-duplicate"
+        path = self.source / f"{LAUNCHER}.app" / "Contents" / "MacOS" / LAUNCHER
+        path.parent.mkdir(parents=True)
+        path.write_bytes(launcher("macOS", True))
+        path.chmod(0o755)
+        (self.source / LAUNCHER).write_bytes(launcher("macOS", True))
+        with self.assertRaisesRegex(ValueError, "duplicate macOS launchers"):
             package.verify(self.source, "macOS-arm64")

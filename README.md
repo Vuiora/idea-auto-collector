@@ -134,7 +134,7 @@ python -m pip install -e ".[packaging]"
 python tools/build_packages.py --onefile --clean
 ```
 
-The build produces two applications. `IdeaAutoCollector` starts the tray service. `IdeaAutoCollectorWindow` starts the Kanban window directly and owns its local service. On Linux, a graphical session and system tray implementation are required.
+The build produces one application. `IdeaAutoCollector` opens the native Kanban window and owns the system tray. Closing the window hides it to the tray, and selecting **Open** restores the same window. On Linux, a graphical session and system tray implementation are required.
 
 The desktop intro shows a weekly digest idea picking up four projects and two
 papers before they land on a Kanban board. These examples stay out of your
@@ -156,11 +156,10 @@ The output is written to `dist/IdeaAutoCollector-Windows/`, `dist/IdeaAutoCollec
 Tagged builds publish ready-to-download archives for Windows x64 and ARM64,
 macOS x64 and ARM64, and Linux x64 and ARM64 in the
 [GitHub Releases](https://github.com/Vuiora/idea-auto-collector/releases) page.
-Each archive contains both `IdeaAutoCollector` (tray) and
-`IdeaAutoCollectorWindow` (native window). The ARM64 targets are compiled on
-native ARM64 GitHub-hosted runners. On Windows ARM64, the native window
-uses the Microsoft Edge WebView2 Runtime. Keep both programs in the same
-directory after extracting the archive.
+Each archive contains one `IdeaAutoCollector` executable that provides both
+the native window and the tray. The ARM64 targets are compiled on native
+ARM64 GitHub-hosted runners. On Windows ARM64, the application uses the
+Microsoft Edge WebView2 Runtime.
 
 Packaged applications keep the SQLite database in a per-user directory. Windows uses `%LOCALAPPDATA%\IdeaAutoCollector`, macOS uses `~/Library/Application Support/IdeaAutoCollector`, and Linux uses `$XDG_DATA_HOME/IdeaAutoCollector` or `~/.local/share/IdeaAutoCollector`. Set `IDEA_COLLECTOR_DATA_DIR` to choose another location.
 
