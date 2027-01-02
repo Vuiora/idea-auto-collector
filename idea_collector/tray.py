@@ -35,7 +35,11 @@ def dashboard(db, port):
     try:
         server = make_server(store, port, fallback=True)
     except AlreadyRunning as exc:
-        yield verify(exc.info)["url"]
+        # A previous desktop build may still own the database listener. Its
+        # API/state can be reused safely even when its static files differ
+        # from this package. Strict asset validation remains available to
+        # deployment and CLI callers.
+        yield verify(exc.info, strict_assets=False)["url"]
         return
     with server:
         thread = threading.Thread(target=server.serve_forever, args=(0.2,), daemon=True)

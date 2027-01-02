@@ -222,18 +222,27 @@ class AlreadyRunning(Exception):
         super().__init__(f"Already running at http://127.0.0.1:{info['port']}/")
 
 
-def verify(info):
+def verify(info, *, strict_assets=True):
+    """Verify a local dashboard and return the data needed by a client.
+
+    Desktop launches can encounter a dashboard left behind by an older build.
+    Its API and state are still safe to reuse, while byte-for-byte static asset
+    checks would incorrectly turn that normal upgrade case into a crash.  Keep
+    the strict check for deployment and CLI verification, and let desktop
+    callers opt into compatibility mode.
+    """
     port = info["port"]
-    for asset in (
-        "ideas.html", "prompts.md", "ideas.css", "i18n.js", "guide-locales.js",
-        "usage.css", "usage.js", "usage.html",
-        "driver.css", "ideas.js", "knowledge.js", "knowledge.css",
-        "agentero.mjs", "driver.mjs", "radar.svg",
-    ):
-        path = "/" if asset == "ideas.html" else "/" + asset
-        expected = (STATIC / asset).read_bytes()
-        if not expected or _get(port, path) != expected:
-            raise ValueError(f"Dashboard file mismatch at {path}")
+    if strict_assets:
+        for asset in (
+            "ideas.html", "prompts.md", "ideas.css", "i18n.js", "guide-locales.js",
+            "usage.css", "usage.js", "usage.html",
+            "driver.css", "ideas.js", "knowledge.js", "knowledge.css",
+            "agentero.mjs", "driver.mjs", "radar.svg",
+        ):
+            path = "/" if asset == "ideas.html" else "/" + asset
+            expected = (STATIC / asset).read_bytes()
+            if not expected or _get(port, path) != expected:
+                raise ValueError(f"Dashboard file mismatch at {path}")
     health = json.loads(_get(port, "/api/health"))
     if health != {"pid": info["pid"], "instance": info["instance"]}:
         raise ValueError("Dashboard identity changed during verification")

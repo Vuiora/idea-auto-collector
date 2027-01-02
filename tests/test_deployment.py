@@ -154,6 +154,10 @@ class DeploymentTests(unittest.TestCase):
                 self.assertRaisesRegex(ValueError, required),
             ):
                 deployment.verify(info)
+            if target == "/ideas.js":
+                with patch.object(deployment, "_get", broken):
+                    reused = deployment.verify(info, strict_assets=False)
+                self.assertEqual(reused["instance"], info["instance"])
 
     def test_startup_race_and_restart_use_one_instance(self):
         ready = Barrier(4, timeout=10)
