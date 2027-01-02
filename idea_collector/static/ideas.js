@@ -2890,8 +2890,13 @@ document.querySelectorAll('a[href^="#"]').forEach(a=>a.addEventListener("click",
 let resizeTimer;
 window.onresize=()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(results,100);};
 applyLanguage();
-loadModelConfig();
-load();
+// Let the static shell paint before parsing the first state response. This is
+// especially important for the embedded Windows WebView2 client.
+const scheduleStartupTask = window.requestIdleCallback
+  ? task => window.requestIdleCallback(task, {timeout: 700})
+  : task => window.setTimeout(task, 0);
+scheduleStartupTask(loadModelConfig);
+window.requestAnimationFrame(() => load());
 setInterval(()=>{
   if(document.hidden||drag) return;
   if(!db || activeIds.size || db.deployments?.some(b=>["排队中","运行中"].includes(b.status)) || pending)load();

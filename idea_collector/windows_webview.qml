@@ -34,11 +34,5 @@ Item {
                         root.themeName = name.replace(/"/g, "")
                 })
         }
-        Timer {
-            interval: 800
-            repeat: true
-            running: page.visible && !page.loading
-            onTriggered: page.syncTheme()
-        }
     }
 }

@@ -130,7 +130,7 @@ nav a.active:after{content:"";position:absolute;inset:auto 0 0;height:2px;backgr
   pointer-events:none;contain:layout paint
 }
 .heroMark:before,.heroMark:after,.heroMark span{content:"";position:absolute;display:block;border:1px solid color-mix(in srgb,var(--blue) 20%,transparent);border-radius:50%}
-.heroMark:before,.heroMark:after,.heroMark span{will-change:transform}
+.heroMark:before,.heroMark:after,.heroMark span{will-change:auto!important;animation:none!important}
 .heroMark:before{
   inset:18px 12px 20px 20px;
   transform:rotate(-18deg);
@@ -1049,7 +1049,7 @@ dialog .actions{flex-wrap:wrap}
   border-color:var(--line);border-radius:22px;box-shadow:0 28px 96px var(--canvas-shadow);
   overflow:hidden;overscroll-behavior:contain
 }
-#quickSetupDialog::backdrop{background:color-mix(in srgb,var(--guide-overlay) 52%,transparent)}
+#quickSetupDialog::backdrop{background:var(--bg)}
 .quickLayout{display:grid;grid-template-columns:42% minmax(0,1fr);min-width:0}
 .quickArt{
   display:flex;flex-direction:column;justify-content:space-between;align-items:center;
