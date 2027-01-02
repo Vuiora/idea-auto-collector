@@ -665,12 +665,18 @@ const views={projects:"board",papers:"board",ideas:"board"};
 const setupKey="ideaCollector.quickSetup";
 const compactKey="ideaCollector.compactTools";
 const setupVersionKey="ideaCollector.quickSetup.version";
-const setupVersion="3";
-let startPage="", compactTools=true, setupVersionSeen=false, toolsExpanded=false;
+const guideSeenKey="ideaCollector.guide.seen";
+// Increment when the first-run flow gains a new required step.  Version 4
+// includes the knowledge-base and conversation-folder entry points, so users
+// who already completed an older setup get one clear chance to configure them.
+const setupVersion="4";
+let startPage="", compactTools=true, setupVersionSeen=false, userGuideSeen=false,
+  toolsExpanded=false, pendingFirstRunGuide=false;
 try {
   startPage=localStorage.getItem(setupKey)||"";
   compactTools=localStorage.getItem(compactKey)===null || localStorage.getItem(compactKey)==="1";
   setupVersionSeen=localStorage.getItem(setupVersionKey)===setupVersion;
+  userGuideSeen=localStorage.getItem(guideSeenKey)==="1";
 } catch {}
 if(startPage==="papers") views.papers="timeline";
 let paperReferenceRequest;
@@ -696,12 +702,27 @@ function guidePageKey() {
 }
 function needsQuickSetup() {
   // A new setup version is shown once, including for users with older saved preferences.
+  // Keep deep links usable without an interrupting modal.  The always-visible
+  // Setup wizard button and the empty-state action remain available there.
   if(location.hash || setupVersionSeen || document.querySelector("dialog[open]")) return false;
   return true;
 }
 function rememberQuickSetup() {
   setupVersionSeen=true;
   try { localStorage.setItem(setupVersionKey,setupVersion); } catch {}
+}
+function rememberUserGuide() {
+  userGuideSeen=true;
+  try { localStorage.setItem(guideSeenKey,"1"); } catch {}
+  if($('guide')) $('guide').hidden=true;
+  document.querySelectorAll("[data-guide]").forEach(button=>{button.hidden=true;});
+}
+function scheduleUserGuide() {
+  if(userGuideSeen || location.hash) return;
+  window.setTimeout(()=>{
+    if(userGuideSeen || location.hash || document.querySelector("dialog[open]")) return;
+    startGuide();
+  },320);
 }
 function updateTools() {
   const compact=compactTools && Object.hasOwn(views,section);
@@ -752,6 +773,10 @@ $("quickSetupDialog").onclose=()=>{
     try {localStorage.setItem(setupKey,startPage);} catch {}
   }
   rememberQuickSetup();
+  if(pendingFirstRunGuide) {
+    pendingFirstRunGuide=false;
+    scheduleUserGuide();
+  }
 };
 $("quickForm").onsubmit=event=>{
   event.preventDefault();
@@ -899,6 +924,7 @@ function guideSteps() {
 async function startGuide() {
   const page=guidePageKey();
   if(!page) return false;
+  if(userGuideSeen) return false;
   if(!db) {
     toast(t("数据尚未加载，请稍候。","Data is still loading. Please wait."));
     return false;
@@ -930,6 +956,7 @@ async function startGuide() {
     });
     updateTools();
     guideDriver.drive();
+    rememberUserGuide();
     return true;
   } catch(error) {
     guideLoading=null;
@@ -1202,7 +1229,12 @@ async function load(force=false) {
       $("category").innerHTML=db.categories.map(option).join("");
       navigate();
       $("quickSetup").disabled=false;
-      if(needsQuickSetup()) openQuickSetup();
+      if(needsQuickSetup()) {
+        pendingFirstRunGuide=true;
+        openQuickSetup();
+      } else {
+        scheduleUserGuide();
+      }
     } else render();
     if (pending) {
       const r=db.runs.find(r=>r.id===pending);
@@ -1616,7 +1648,7 @@ function render() {
   }
   drawNews();
   $("heading").innerHTML=icon({projects:"branch",papers:"book",ideas:"bulb",conversations:"chat",runs:"history",deployments:"box"}[section])+labels[section]();
-  $("guide").hidden=!guidedSections.has(section);
+  $("guide").hidden=userGuideSeen || !guidedSections.has(section);
   updateTools();
   $("knowledgeButton").hidden=section!=="ideas";
   $("modules").hidden=$("preAnalyze").hidden=!tracking;
@@ -1669,7 +1701,11 @@ function emptyProjectBoard() {
     <div class="emptyIntro"><span class="emptyEyebrow">${icon("spark",15)} ${t("从一个问题开始","START WITH A QUESTION")}</span>
       <h3>${t("把灵感变成可持续跟进的项目","Turn an idea into a trackable project")}</h3>
       <p>${t("先记下想法，系统会帮你找到公开项目和文献，再把进展汇入 Kanban。","Capture a thought, find public projects and papers, then bring their progress into Kanban.")}</p>
-      <button class="primary" data-add>${icon("plus",15)} ${tr("录入第一条灵感")}</button>
+      <div class="emptyActions">
+        <button class="primary" data-add>${icon("plus",15)} ${tr("录入第一条灵感")}</button>
+        <button type="button" data-quick-setup>${icon("sliders",15)} ${t("打开配置向导","Open setup")}</button>
+      <button type="button" data-guide${userGuideSeen?" hidden":""}>${icon("help",15)} ${t("查看用户引导","View user guide")}</button>
+      </div>
     </div>
     <div class="emptySteps" aria-label="${t("使用步骤","Getting started")}">
       ${steps.map(([ic,title,copy],index)=>`<div class="emptyStep"><b>${index+1}</b>${icon(ic,18)}<span><strong>${title}</strong><small>${copy}</small></span></div>`).join("")}
@@ -2789,6 +2825,14 @@ document.addEventListener("click",e=>{
   const btn=e.target.closest("button");
   if(!btn||skip)return;
   const d=btn.dataset;
+  if("quickSetup" in d) {
+    openQuickSetup();
+    return;
+  }
+  if("guide" in d) {
+    startGuide();
+    return;
+  }
   if("close" in d)btn.closest("dialog").close();
   if("reset" in d)navigate(section);
   if("addSource" in d) {
