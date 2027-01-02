@@ -48,9 +48,7 @@ async function openMobileMenu(page, width, lang = "en") {
   }), `Theme picker overflows at ${width}px in ${lang}`);
 }
 
-test("theme follows the OS, persists, syncs tabs and tolerates unavailable storage", options, async t => {
-  const browser = await launchBrowser(t);
-  if (!browser) return;
+async function dashboard(t, browser, settings = {}) {
   const child = spawn(process.env.IDEA_COLLECTOR_PYTHON || "python", ["-B", "-X", "utf8", "-c", server], {
     cwd: new URL("../", import.meta.url), stdio: ["pipe", "pipe", "inherit"], windowsHide: true
   });
@@ -59,12 +57,58 @@ test("theme follows the OS, persists, syncs tabs and tolerates unavailable stora
   const lines = createInterface({input: child.stdout});
   const {value: port} = await lines[Symbol.asyncIterator]().next();
   assert.match(port || "", /^\d+$/);
-  const url = `http://127.0.0.1:${port}/#runs`;
-  const context = await browser.newContext({colorScheme: "light"});
+  const base = `http://127.0.0.1:${port}/`;
+  const context = await browser.newContext({colorScheme: "light", ...settings});
   context.setDefaultTimeout(5000);
-  await context.route("**/*", route => route.request().url().startsWith(url.split("#")[0])
+  await context.route("**/*", route => route.request().url().startsWith(base)
     ? route.continue() : route.abort());
   await context.route("**/api/model-config", route => route.fulfill({json: {configured: true}}));
+  return {context, base};
+}
+
+test("dashboard actions stay centered and the local status light fits at 150% scale", options, async t => {
+  const browser = await launchBrowser(t);
+  if (!browser) return;
+  const {context, base} = await dashboard(t, browser, {deviceScaleFactor: 1.5});
+  const page = await context.newPage();
+  await page.addInitScript(() => localStorage.setItem("ideaCollector.guide.seen", "1"));
+  await page.goto(base + "#projects");
+  await page.waitForSelector("#guide");
+  for (const desktop of [true, false]) {
+    await page.evaluate(on => document.documentElement.classList.toggle("desktop-window", on), desktop);
+    for (const lang of ["zh", "en", "fr"]) {
+      await page.selectOption("#languageSelect", lang);
+      for (const width of [1366, 1536]) {
+        await page.setViewportSize({width, height: 800});
+        const label = `${desktop ? "desktop" : "web"} ${lang} ${width}px`;
+        const controls = await page.locator(".heroTitle > :is(button, a):visible").evaluateAll(items =>
+          items.map(item => {
+            const center = rect => rect.top + rect.height / 2;
+            const box = item.getBoundingClientRect();
+            const icon = item.querySelector("svg").getBoundingClientRect();
+            const text = item.querySelector("span").getBoundingClientRect();
+            return [item.id, center(icon) - center(box), center(text) - center(box), text.left - icon.right];
+          }));
+        assert.ok(controls.some(([id]) => id === "manual"), label);
+        for (const [id, iconY, textY, gap] of controls) {
+          assert.ok(Math.abs(iconY) < 1 && Math.abs(textY) < 1 && gap === 8, `${label} #${id}`);
+        }
+        assert.ok(await page.locator("#schedule").evaluate(status => {
+          const light = getComputedStyle(status, "::before");
+          const diameter = parseFloat(light.width) + 2 * parseFloat(light.borderLeftWidth);
+          return diameter === 14 && status.clientHeight >= diameter &&
+            status.clientWidth >= status.scrollWidth && document.documentElement.scrollWidth <= innerWidth;
+        }), label);
+      }
+    }
+  }
+});
+
+test("theme follows the OS, persists, syncs tabs and tolerates unavailable storage", options, async t => {
+  const browser = await launchBrowser(t);
+  if (!browser) return;
+  const {context, base} = await dashboard(t, browser);
+  const url = base + "#runs";
   const errors = [], palettes = new Map();
   context.on("page", tab => tab.on("pageerror", e => errors.push(e.message)));
   const page = await context.newPage(), toggle = page.locator("#themeToggle");

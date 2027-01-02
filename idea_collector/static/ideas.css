@@ -81,17 +81,17 @@ body{
 a{color:inherit;text-decoration:none}
 a:hover,.plain:hover{color:var(--accent)}
 button,input,select,textarea{font:inherit;color:inherit}
-button,select,.search,input,textarea{
+button,#manual,select,.search,input,textarea{
   border:1px solid var(--control-border);border-radius:7px;background:var(--control);color:var(--mid);
   padding:0 13px;font-size:13px;min-height:35px
 }
 button,a,select{cursor:pointer;transition:color .14s,background-color .14s,border-color .14s}
-button,.top,nav,nav a,.brand,#schedule,.eyebrow,#meta,#metrics,#ticker,.heading,#filters,.range,
+button,#manual,.top,nav,nav a,.brand,#schedule,.eyebrow,#meta,#metrics,#ticker,.heading,#filters,.range,
 .switch,.search,.legend,.legend span,.right,.identity,.subline,.dialog-head,.actions,footer,.rowlink,.links{
   display:flex;align-items:center;gap:8px
 }
-button{justify-content:center;white-space:nowrap}
-button:not(.plain):hover,select:hover{background-color:var(--control-hover);border-color:var(--control-hover-border);color:var(--fg)}
+button,#manual{justify-content:center;white-space:nowrap}
+button:not(.plain):hover,#manual:hover,select:hover{background-color:var(--control-hover);border-color:var(--control-hover-border);color:var(--fg)}
 button:disabled{opacity:.5;cursor:default}
 button.primary{background:var(--accent);border-color:var(--accent);color:var(--button-fg);font-weight:700;height:38px;padding:0 17px}
 button.primary:hover{background:var(--button-hover);border-color:var(--button-hover);color:var(--button-hover-fg)}
@@ -106,17 +106,18 @@ h2{font-size:17px;font-weight:650}
 h3{font-size:15px}
 .frame{width:calc(100% - clamp(40px,7vw,126px));max-width:1640px;margin:auto}
 header{border-bottom:1px solid var(--soft);background:var(--header)}
-.top{height:66px;gap:26px}
+.top{gap:26px}
 .brand,.brand:hover{font-size:21px;font-weight:750;color:var(--fg);white-space:nowrap;gap:9px}
 .brand img{width:32px;height:auto;flex:none}
 .brand span{border-left:1px solid var(--brand-divider);margin-left:5px;padding-left:14px;font-size:16px;font-weight:550;color:var(--fg)}
 nav{align-self:stretch;gap:clamp(24px,2.5vw,44px);margin-left:20px}
 nav a{position:relative;white-space:nowrap;color:var(--mid)}
 nav a.active{color:var(--accent-ink);font-weight:600}
-nav a.active:after{content:"";position:absolute;inset:auto 0 -22px;height:2px;background:var(--accent)}
-#schedule{margin-left:auto;font-size:12px;color:var(--mid)}
+nav a.active:after{content:"";position:absolute;inset:auto 0 0;height:2px;background:var(--accent)}
+#schedule{margin-left:auto;font-size:12px;color:var(--mid);gap:4px;flex:none;max-width:15em;overflow:hidden;white-space:nowrap}
 #schedule:before,.dot{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--color,var(--green));flex-shrink:0}
-#schedule:before{box-shadow:0 0 0 4px color-mix(in srgb,var(--green) 8%,transparent)}
+/* Keep the halo inside the indicator box when long status text is clipped. */
+#schedule:before{box-sizing:content-box;background-clip:padding-box;border:4px solid color-mix(in srgb,var(--green) 8%,transparent)}
 #hero{
   position:relative;isolation:isolate;margin:23px auto 0;overflow:hidden;
   border-radius:13px 13px 0 0;border:1px solid var(--hero-border);
@@ -195,15 +196,11 @@ nav a.active:after{content:"";position:absolute;inset:auto 0 -22px;height:2px;ba
 .eyebrow b{width:23px;height:2px;background:var(--accent)}
 h1{font-size:clamp(26px,2.35vw,36px);letter-spacing:.015em;margin:7px 0 6px;line-height:1.4}
 .heroTitle{display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;min-width:0;max-width:100%}
-#prompts,#modelSetup{min-height:30px;padding:0 10px;font-size:13px;border-color:var(--control-border)}
+#guide,#manual,#prompts,#modelSetup{min-height:30px;padding:0 10px}
 #prompts svg,#modelSetup svg{color:var(--accent)}
 #modelSetup.configured svg{color:var(--green)}
-#guide{min-height:30px;padding:0 10px;font-size:13px;border-color:var(--control-border);color:var(--mid)}
 #guide svg{color:var(--cyan)}
-#guide:hover{color:var(--fg);border-color:var(--control-hover-border)}
-#manual{min-height:30px;padding:0 10px;font-size:13px;border:1px solid var(--control-border);border-radius:7px;color:var(--mid)}
 #manual svg{color:var(--green)}
-#manual:hover{color:var(--fg);border-color:var(--control-hover-border);background:var(--control-hover)}
 #modelSetupDialog{width:min(524px,94vw)}
 #modelSetupDialog .dialog-head{margin-bottom:12px}
 .setupIcon{display:grid;place-items:center;width:34px;height:34px;flex:none;background:color-mix(in srgb,var(--accent) 10%,transparent);color:var(--accent);border-radius:9px}
@@ -434,10 +431,9 @@ form p{margin:12px 0;line-height:1.75}
 }
 @media(max-width:740px){
   :root{--label:156px;--end:0px}
-  .top{height:auto;flex-wrap:wrap;gap:4px;padding-top:11px}
+  .top{flex-wrap:wrap;gap:4px;padding-top:11px}
   .brand span{display:block;font-size:14px}
   nav{order:3;width:100%;margin:4px 0 0;justify-content:space-around;height:42px;font-size:13px}
-  nav a.active:after{bottom:0}
   button.primary{height:34px;padding:0 12px}
   #hero{margin-top:14px;padding:18px 15px}
   .heroMark{height:110px;top:1px;right:1%;width:42%;opacity:.6;transform:scale(.8);transform-origin:right top}
@@ -846,7 +842,6 @@ html:lang(en) .brand span{display:none}
 .matchLink .matchBadge,.identity .matchBadge{min-width:0;overflow:hidden}
 .identity .copy{overflow:hidden}
 dialog .actions{flex-wrap:wrap}
-#schedule{overflow:hidden;white-space:nowrap;min-width:0}
 @media(max-width:1200px){
   .top{gap:14px}
   .brand span{display:none}
@@ -972,23 +967,23 @@ dialog .actions{flex-wrap:wrap}
 .conversationActions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:13px;padding-top:10px;border-top:1px solid var(--line)}
 .conversationActions button{min-height:32px;font-size:12px}
 .conversationActions .danger{color:var(--danger);margin-left:auto}
-@media(min-width:1201px) and (max-width:1460px){
+@media(min-width:1201px) and (max-width:1780px){
   .brand span{display:none}
   .top,nav{gap:16px}
   nav{margin-left:0}
 }
+@media(min-width:1081px) and (max-width:1400px){
+  .top,nav{gap:10px}
+}
 @media(min-width:1081px) and (max-width:1350px){
-  .top{gap:10px}
-  nav{gap:14px}
   html:not(.desktop-window) #schedule{display:none}
   html:not(.desktop-window) .themePicker{margin-left:auto}
   html:not(.desktop-window) nav a .icon{display:none}
 }
 @media(min-width:741px) and (max-width:1080px){
-  .top{height:auto;flex-wrap:wrap;padding-top:10px;gap:4px 12px}
+  .top{flex-wrap:wrap;padding-top:10px;gap:4px 12px}
   nav{order:3;width:100%;justify-content:space-evenly;height:40px}
   nav a .icon{display:inline-block}
-  nav a.active:after{bottom:0}
 }
 @media(max-width:740px){
   nav{gap:6px}
@@ -1012,7 +1007,11 @@ dialog .actions{flex-wrap:wrap}
 .desktop-window{scrollbar-color:var(--scroll-thumb) var(--bg);scrollbar-width:thin}
 .desktop-window .top nav{margin-left:0}
 @media(min-width:1081px){
-  .desktop-window .top{height:56px}
+  /* Long translated navigation labels can wrap without squeezing the status light. */
+  .top{min-height:66px}
+  nav{min-width:0;flex-wrap:wrap;align-items:stretch;row-gap:0}
+  nav a{min-height:32px}
+  .desktop-window .top{min-height:56px}
   .desktop-window .top nav{align-items:center;gap:4px}
   .desktop-window .top nav a{padding:8px 11px;border-radius:8px;gap:7px}
   .desktop-window .top nav a:hover{background:var(--hover)}
