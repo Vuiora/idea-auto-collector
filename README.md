@@ -7,9 +7,11 @@ Idea Auto Collector finds public GitHub repositories and research papers related
 
 [Watch the 45-second video](https://vuiora.github.io/idea-auto-collector/) · [Try the Kanban demo](https://vuiora.github.io/idea-auto-collector/demo/) · [Get started with GPT](#get-started-with-gpt) · [User guide](idea_collector/static/usage.html) · [Manual setup](#manual-setup) · [Follow related papers](#follow-related-papers) · [Screenshots](#screenshots) · [Deployment checks](docs/deployment-reliability.md)
 
-![Release radar vs Pulse mail: GitHub release tracking, digest generation, weekly delivery and recent activity (fictional demo)](docs/screenshots/feature-comparison.png)
+![How Idea Auto Collector links GitHub projects and Crossref papers to a local board, compared with GitHub, Zotero, Meld and Kanboard.](docs/screenshots/feature-comparison.png)
 
-*The screenshots use fictional repositories, sample activity and simulated model responses. A new installation starts with an empty board.*
+[Read the comparison and sources](docs/feature-comparison.md)
+
+*The [dashboard screenshots](#screenshots) and demo use fictional repositories, sample activity and simulated model responses. A new installation starts with an empty board.*
 
 ## From an idea to an evidence-backed decision
 
@@ -150,7 +152,9 @@ macOS x64 and ARM64, and Linux x64 and ARM64 in the
 [GitHub Releases](https://github.com/Vuiora/idea-auto-collector/releases) page.
 Each archive contains both `IdeaAutoCollector` (tray) and
 `IdeaAutoCollectorWindow` (native window). The ARM64 targets are compiled on
-native ARM64 GitHub-hosted runners.
+native ARM64 GitHub-hosted runners. On Windows ARM64, the native window
+uses the Microsoft Edge WebView2 Runtime. Keep both programs in the same
+directory after extracting the archive.
 
 Packaged applications keep the SQLite database in a per-user directory. Windows uses `%LOCALAPPDATA%\IdeaAutoCollector`, macOS uses `~/Library/Application Support/IdeaAutoCollector`, and Linux uses `$XDG_DATA_HOME/IdeaAutoCollector` or `~/.local/share/IdeaAutoCollector`. Set `IDEA_COLLECTOR_DATA_DIR` to choose another location.
 

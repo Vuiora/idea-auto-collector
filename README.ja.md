@@ -6,7 +6,9 @@ Idea Auto Collector は、アイデアに関連する公開 GitHub リポジト�
 
 [45 秒の動画を見る](https://vuiora.github.io/idea-auto-collector/) · [カンバンデモ](https://vuiora.github.io/idea-auto-collector/demo/) · [ユーザーガイド](idea_collector/static/usage.html) · [手動セットアップ](#手動セットアップ) · [関連論文を追跡](#関連論文を追跡) · [スクリーンショット](#スクリーンショット)
 
-![Release radar vs Pulse mail: GitHub release tracking, digest generation, weekly delivery and recent activity (fictional demo)](docs/screenshots/feature-comparison.png)
+![GitHub、Zotero、Meld、Kanboard と Idea Auto Collector を使ったプロジェクト調査の手順を比較。](docs/screenshots/feature-comparison.png)
+
+[比較表と出典を見る](docs/feature-comparison.md)
 
 ## アイデアから根拠に基づく技術判断へ
 

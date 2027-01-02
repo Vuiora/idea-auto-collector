@@ -16,6 +16,7 @@ from unittest.mock import patch
 
 from idea_collector.app import collect, main, make_server
 from idea_collector.config import CATEGORIES, TOPICS
+from idea_collector.literature import CrossrefUnavailable
 from idea_collector.store import SCHEMA, Radar
 
 
@@ -381,6 +382,92 @@ class RadarTests(unittest.TestCase):
         self.assertIn("第 2/3 轮搜集失败", result["error"])
         self.assertEqual(len(self.store.state()["ideas"]), 1)
         self.assertEqual(self.search.call_count, 1)
+
+    def test_sync_skips_an_active_idea_but_searches_the_rest(self):
+        self.submit("other")
+        self.search.reset_mock()
+        self.papers.reset_mock()
+        active = self.store.start("录入灵感", manual={"title": "busy"})
+        result = collect(self.store, self.store.start("同步"))
+        self.assertIsNone(result["error"])
+        self.search.assert_called_once_with("other", limit=3)
+        self.papers.assert_called_once_with("other", limit=3)
+        self.assertIsNone(self.store.state()["ideas"][0]["searched"])
+        self.assertIsNone(collect(self.store, active)["error"])
+        self.search.assert_called_with("busy", limit=3)
+        self.papers.assert_called_with("busy", limit=3)
+
+    def test_model_backlog_skips_a_search_replaced_during_discovery(self):
+        previous = self.submit("previous")
+        self.search.reset_mock()
+        self.papers.reset_mock()
+
+        def rescan(*args, **kwargs):
+            job = self.store.start("重新检索", idea_id=previous, query="current")
+            self.assertIsNone(collect(self.store, job)["error"])
+            # Push the completed rescan out of the dashboard's 100-run history.
+            with self.store.connect() as db:
+                db.executemany(
+                    "INSERT INTO runs(label,started,finished) VALUES(?,?,?)",
+                    [("客户端导入", "2026-01-01", "2026-01-01")] * 100,
+                )
+            return []
+
+        self.discover.side_effect = rescan
+        result = collect(self.store, self.store.start("手动搜集"), model=True)
+        self.assertIsNone(result["error"])
+        self.search.assert_called_once_with("current", limit=3)
+        self.papers.assert_called_once_with("current", limit=3)
+
+    def test_crossref_outage_defers_unrequested_searches_without_marking_them_failed(self):
+        self.submit("previous")
+        previous = self.store.state()["ideas"][0]
+        self.papers.reset_mock()
+        self.papers.side_effect = CrossrefUnavailable("Crossref 暂时限流")
+        self.discover.side_effect = [
+            [suggestion()],
+            [dict(suggestion(), title="第二轮灵感", source_url="https://example.org/news/2")],
+        ]
+        result = collect(self.store, self.store.start("手动搜集"), model=True, rounds=2)
+        self.papers.assert_called_once()
+        self.assertIn("暂时限流", result["error"])
+        self.assertIn("暂缓 2 次文献检索", result["summary"])
+        deferred, failed, old = self.store.state()["ideas"]
+        self.assertIsNone(deferred["paper_searched"])
+        self.assertIsNone(deferred["paper_error"])
+        self.assertTrue(deferred["searched"])
+        self.assertIn("暂时限流", failed["paper_error"])
+        self.assertEqual(old["paper_searched"], previous["paper_searched"])
+        self.assertIsNone(old["paper_error"])
+        self.papers.side_effect = None
+        self.assertIsNone(collect(self.store, self.store.start("同步"))["error"])
+        self.assertTrue(all(i["paper_searched"] for i in self.store.state()["ideas"]))
+
+    def test_sync_only_counts_results_saved_for_the_current_query(self):
+        run, idea = self.store.start("录入灵感", manual={"title": "previous"})
+        self.store.finish(run, "ok")
+
+        def change_query():
+            job, _ = self.store.start("重新检索", idea_id=idea, query="current")
+            self.store.finish(job, "ok")
+
+        waiting = Barrier(2, action=change_query, timeout=5)
+
+        def delayed_search(item):
+            def search(*args, **kwargs):
+                waiting.wait()
+                return [item]
+
+            return search
+
+        self.search.side_effect = delayed_search(project())
+        self.papers.side_effect = delayed_search(paper())
+        result = collect(self.store, self.store.start("同步"))
+        self.assertIsNone(result["error"])
+        self.assertIn("匹配 0 个项目，匹配 0 篇文献", result["summary"])
+        self.assertNotIn("RepoSim4Py", result["summary"])
+        self.assertEqual(self.store.state()["projects"], [])
+        self.assertEqual(self.store.state()["papers"], [])
 
     def test_bad_reports_roll_back_the_entire_batch(self):
         second = dict(

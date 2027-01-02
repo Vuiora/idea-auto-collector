@@ -230,6 +230,27 @@ def _add(db, item, origin):
     return None
 
 
+def _index_project_source(db, idea_id, source_url):
+    """Keep the evidence URL intact and index the exact GitHub owner/repo."""
+    from .github import _repo_name
+
+    try:
+        url = urlsplit(source_url or "")
+    except ValueError:
+        return
+    if url.scheme != "https" or url.netloc.lower() != "github.com":
+        return
+    name = _repo_name("/".join(url.path.split("/")[1:3]))
+    if not name:
+        return
+    db.execute("UPDATE ideas SET source_project=? WHERE id=?", (name, idea_id))
+    db.execute(
+        """INSERT OR IGNORE INTO matches(idea_id,full_name)
+           SELECT ?,full_name FROM projects WHERE full_name=?""",
+        (idea_id, name),
+    )
+
+
 def _project(db, p, idea_id=None):
     name = p["full_name"]
     db.execute(
@@ -237,7 +258,7 @@ def _project(db, p, idea_id=None):
            archived,checked) VALUES(?,?,?,?,?,?,?,?)
            ON CONFLICT(full_name) DO UPDATE SET
            stars=excluded.stars, pushed_at=excluded.pushed_at, archived=excluded.archived,
-           description=coalesce(nullif(projects.description,''),excluded.description),
+           description=coalesce(nullif(trim(excluded.description),''),projects.description),
            language=excluded.language, checked=excluded.checked""",
         (
             name,
@@ -252,6 +273,12 @@ def _project(db, p, idea_id=None):
     )
     if idea_id:
         db.execute("INSERT OR IGNORE INTO matches VALUES(?,?)", (idea_id, name))
+    # The source idea can arrive before this repository is found by another search.
+    db.execute(
+        """INSERT OR IGNORE INTO matches(idea_id,full_name)
+           SELECT id,? FROM ideas WHERE source_project=?""",
+        (name, name),
+    )
     events = list(p.get("events", ()))
     if p.get("release"):
         events.append(p["release"])
@@ -482,16 +509,20 @@ class Radar:
                     for field in ("paper_searched", "paper_error"):
                         if field not in columns:
                             db.execute(f"ALTER TABLE ideas ADD COLUMN {field} TEXT")
-                    if "source_doi" not in columns:
-                        db.execute("ALTER TABLE ideas ADD COLUMN source_doi TEXT")
-                        for row in db.execute(
-                            "SELECT id,source_url FROM ideas WHERE origin='AI'"
-                        ).fetchall():
-                            _index_paper_source(db, row["id"], row["source_url"])
-                    db.execute(
-                        "CREATE INDEX IF NOT EXISTS ideas_source_doi ON ideas(source_doi) "
-                        "WHERE source_doi IS NOT NULL"
-                    )
+                    for field, sql_type, index_source in (
+                        ("source_doi", "TEXT", _index_paper_source),
+                        ("source_project", "TEXT COLLATE NOCASE", _index_project_source),
+                    ):
+                        if field not in columns:
+                            db.execute(f"ALTER TABLE ideas ADD COLUMN {field} {sql_type}")
+                            for row in db.execute(
+                                "SELECT id,source_url FROM ideas WHERE origin='AI'"
+                            ).fetchall():
+                                index_source(db, row["id"], row["source_url"])
+                        db.execute(
+                            f"CREATE INDEX IF NOT EXISTS ideas_{field} ON ideas({field}) "
+                            f"WHERE {field} IS NOT NULL"
+                        )
             db.execute("INSERT OR IGNORE INTO config VALUES('board_revision','0')")
             if (
                 seed
@@ -591,7 +622,11 @@ class Radar:
                     raise ValueError("请填写检索关键词")
                 _check_query(query)
                 if query != idea["query"]:
-                    db.execute("UPDATE ideas SET query=? WHERE id=?", (query, idea_id))
+                    db.execute(
+                        """UPDATE ideas SET query=?,searched=NULL,error=NULL,
+                           paper_searched=NULL,paper_error=NULL WHERE id=?""",
+                        (query, idea_id),
+                    )
                     db.execute("DELETE FROM project_similarities WHERE idea_id=?", (idea_id,))
                     db.execute("DELETE FROM paper_similarities WHERE idea_id=?", (idea_id,))
             run = db.execute(
@@ -599,6 +634,18 @@ class Radar:
                 (label, idea_id, now()),
             ).lastrowid
             return run, idea_id
+
+    def claimed_search_ideas(self, run: int) -> set[int]:
+        """Find single-idea jobs competing with a bulk run, beyond the UI history limit."""
+        with self.connect() as db:
+            return {
+                row[0]
+                for row in db.execute(
+                    """SELECT idea_id FROM runs WHERE idea_id IS NOT NULL
+                       AND (finished IS NULL OR id > ?)""",
+                    (run,),
+                )
+            }
 
     def finish(self, run, summary, error=None):
         with self.connect() as db:
@@ -624,12 +671,9 @@ class Radar:
                 idea_id = _add(db, item, "AI")
                 if idea_id:
                     added.append(idea_id)
-                    _index_paper_source(db, idea_id, item["source_url"])
-                    db.execute(
-                        """INSERT OR IGNORE INTO matches SELECT ?,full_name FROM projects
-                           WHERE lower(substr(?,1,length(url)+1))=lower(url || '/')""",
-                        (idea_id, item["source_url"]),
-                    )
+                    source_url = item["source_url"].strip()
+                    _index_paper_source(db, idea_id, source_url)
+                    _index_project_source(db, idea_id, source_url)
             return added
 
     def fill_missing_similarities(self, scorer):
@@ -665,11 +709,12 @@ class Radar:
                 db.execute("UPDATE config SET value=value+1 WHERE key='board_revision'")
         return counts
 
-    def save_search(self, idea_id, projects, error=None, *, query=None):
+    def save_search(self, idea_id, projects, error=None, *, query=None) -> bool:
+        """Return False when the search terms changed while the request was in flight."""
         with self.connect() as db:
             db.execute("BEGIN IMMEDIATE")
             if not _current_search(db, idea_id, query):
-                return
+                return False
             for p in projects:
                 _project(db, p, idea_id)
                 _save_similarity(db, "project", idea_id, p["full_name"], p.get("similarity"))
@@ -677,6 +722,7 @@ class Radar:
                 "UPDATE ideas SET searched=?,error=? WHERE id=?",
                 (now(), error, idea_id),
             )
+            return True
 
     def save_project(self, p):
         with self.connect() as db:
@@ -704,8 +750,8 @@ class Radar:
                 (name, json.dumps(data, ensure_ascii=False)),
             )
 
-    def save_paper_search(self, idea_id, papers, error=None, *, query=None):
-        """Keep past matches on empty results or failure, independently of GitHub."""
+    def save_paper_search(self, idea_id, papers, error=None, *, query=None) -> bool:
+        """Keep past matches on failure. Return False for results from superseded terms."""
         if type(idea_id) is not int or not 1 <= idea_id < 2**63:
             raise ValueError("找不到这条灵感")
         if not isinstance(papers, list):
@@ -717,7 +763,7 @@ class Radar:
         with self.connect() as db:
             db.execute("BEGIN IMMEDIATE")
             if not _current_search(db, idea_id, query):
-                return
+                return False
             stamp = now()
             if not db.execute(
                 "UPDATE ideas SET paper_searched=?,paper_error=? WHERE id=?",
@@ -731,6 +777,7 @@ class Radar:
                     (idea_id, doi),
                 )
                 _save_similarity(db, "paper", idea_id, doi, paper.get("similarity"))
+            return True
 
     def save_paper(self, paper):
         with self.connect() as db:

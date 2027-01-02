@@ -71,6 +71,26 @@ class SimilarityStoreTests(unittest.TestCase):
             (item,) = self.store.state()[key]
             self.assertEqual(item["similarities"][str(first)]["score"], 0.3)
 
+    def test_search_status_belongs_to_the_current_keywords(self):
+        first, second = self.ids
+        for idea in self.ids:
+            self.store.save_search(idea, [], "GitHub offline")
+            self.store.save_paper_search(idea, [], "Crossref offline")
+
+        def status():
+            fields = ("searched", "error", "paper_searched", "paper_error")
+            return {i["id"]: tuple(i[k] for k in fields) for i in self.store.state()["ideas"]}
+
+        before = status()
+        self.assertTrue(all(before[first]))
+        run, _ = self.store.start("重新检索", first, query="workflow")
+        self.assertEqual(status(), before)
+        self.store.finish(run, "ok")
+        self.store.start("重新检索", first, query="changed")
+        self.store.save_search(first, [], "late error", query="workflow")
+        self.store.save_paper_search(first, [], "late error", query="workflow")
+        self.assertEqual(status(), {first: (None,) * 4, second: before[second]})
+
     def test_legacy_links_remain_unscored_and_invalid_scores_roll_back(self):
         first, second = self.ids
         self.store.save_search(first, [self.project])

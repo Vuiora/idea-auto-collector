@@ -11,6 +11,7 @@ import argparse
 import os
 import platform
 import sys
+import sysconfig
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -70,6 +71,19 @@ def build(*, onefile=False, clean=False, console=False, dist_root=None):
     window_args = args.copy()
     window_args[args.index(name)] = name + "Window"
     window_args[-1] = str(ROOT / "window_entry.py")
+    if sysconfig.get_platform() == "win-arm64":
+        import PySide6
+
+        qt = Path(PySide6.__file__).parent
+        # QtQml's hook collects the QML import, but not the native WebView2 plugin.
+        window_args[1:1] = [
+            "--hidden-import", "PySide6.QtQuick",
+            "--hidden-import", "PySide6.QtQml",
+            "--add-data",
+            f"{ROOT / 'idea_collector' / 'windows_webview.qml'};idea_collector",
+            "--add-binary",
+            f"{qt / 'plugins' / 'webview' / 'qtwebview_webview2.dll'};PySide6/plugins/webview",
+        ]
     run(window_args)
     run(args)
     return output

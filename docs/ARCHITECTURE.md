@@ -32,7 +32,11 @@ For a manual idea, `POST /api/ideas` uses the supplied `query`. An omitted or bl
 
 `literature.py` removes GitHub qualifiers from public topic terms and searches Crossref anonymously. It checks dates and title or abstract matches, deduplicates candidates by DOI and title, then reranks them with the local encoder before applying the result limit. The adapter serializes Crossref requests and refreshes tracked metadata by DOI. A normalized DOI identifies one `papers` row across many `paper_matches`. `paper_events` records publication, metadata deposits and observed citation-count changes separately. Partial publication dates retain their original precision. No full text is fetched.
 
-Search scores belong to an idea and one repository or DOI. A keyword change clears that idea's scores and a late response for older keywords is discarded. Historical matches and Kanban stages survive. Without a new score, an unchanged query keeps its most recent successful score.
+Search scores belong to an idea and one repository or DOI. A keyword change clears only that idea's search scores, timestamps and errors for both sources. Late responses for older keywords are discarded and excluded from the run totals. Historical matches and Kanban stages survive. Without a new score, an unchanged query keeps its most recent successful score.
+
+When planning the backlog, bulk runs skip ideas with an active single-idea request or one started after the bulk run began. After a Crossref outage, the failed request records its error. The remaining searches count as deferred and keep their previous status and queue position.
+
+AI suggestions can cite a GitHub repository or a page inside it. The store indexes the exact owner and repository name separately from the original evidence URL and links the two records in either insertion order. Opening an older database backfills the index and missing links once. A repository refresh uses the latest nonempty description.
 
 The Agentero map loads `static/agentero.mjs` and `GET /api/paper-references` on demand. `paper_references` stores citing and cited DOIs separately from the board state. Targets outside the library can contribute to similarity without creating tracked papers. The browser averages normalized overlaps of reference lists and in-library citing works across available channels. Direct citation arrows come only from DOI evidence. Optional local idea links are dashed, never shown as direct citations.
 
@@ -43,6 +47,8 @@ The dashboard loads the local Driver.js stylesheet (`static/driver.css`) with th
 The heading area also exposes a permanent **User guide** link to `static/usage.html`. It is a static nine-language manual rather than a tour, so it remains available after the one-time popover has been dismissed. `i18n.js`, `guide-locales.js` and `usage.js` share the browser language preference across the dashboard and guide. `tools/generate_user_guide.py` optionally invokes the MIT-licensed OpenWiki CLI to generate source-grounded Markdown under `docs/openwiki/`; the dashboard has no runtime dependency on Node.js or OpenWiki.
 
 ## Association and model requests
+
+A search score measures a match to one idea's keywords. The detail panel shows the separate feature comparison regardless of sort order. Saving module settings retains comparisons with the same module rules, candidate evidence and baseline. A pinned repository comparison depends on the reference commit instead of the text brief. For new cloud analyses, an explicit insufficient-evidence summary on either side forces level `-1` and suppresses module suggestions.
 
 `reposim.py` loads a UniXCoder-AdvTest ONNX encoder from `data/reposim/encoder` or the `encoder` directory under `IDEA_COLLECTOR_REPOSIM_ROOT`. The collector extends RepoSim4Py with text comparisons for discovery. `association.rerank` compares the query with repository names and descriptions or with paper titles and available abstracts. Missing encoder assets leave ordinary source ordering intact and never produce placeholder scores. The local path never executes repository code or sends the project brief, module rules or private notes to a cloud service.
 

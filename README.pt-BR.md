@@ -6,7 +6,9 @@ O Idea Auto Collector encontra repositórios públicos do GitHub e artigos de pe
 
 [Watch the 45-second video](https://vuiora.github.io/idea-auto-collector/) · [Try the Kanban demo](https://vuiora.github.io/idea-auto-collector/demo/) · [User guide](idea_collector/static/usage.html) · [Manual setup](#configuração-manual) · [Screenshots](#capturas-de-tela)
 
-![Release radar vs Pulse mail: GitHub release tracking, digest generation, weekly delivery and recent activity (fictional demo)](docs/screenshots/feature-comparison.png)
+![Pesquisa de projetos com GitHub, Zotero, Meld e Kanboard em comparação com o Idea Auto Collector.](docs/screenshots/feature-comparison.png)
+
+[Ver comparação e fontes](docs/feature-comparison.md)
 
 ## Da ideia à decisão técnica baseada em evidências
 

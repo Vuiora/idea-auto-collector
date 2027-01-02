@@ -6,7 +6,9 @@ Idea Auto Collector 会发现与你的想法相关的公开 GitHub 仓库和研�
 
 [观看 45 秒视频](https://vuiora.github.io/idea-auto-collector/) · [试用看板演示](https://vuiora.github.io/idea-auto-collector/demo/) · [用户指南](idea_collector/static/usage.html) · [手动设置](#手动设置) · [关注相关论文](#关注相关论文) · [截图](#截图)
 
-![Release radar vs Pulse mail: GitHub release tracking, digest generation, weekly delivery and recent activity (fictional demo)](docs/screenshots/feature-comparison.png)
+![用 GitHub、Zotero、Meld 和 Kanboard 做项目调研，与用 Idea Auto Collector 关联仓库、文献和看板的操作对比。](docs/screenshots/feature-comparison.zh-CN.png)
+
+[查看文字版对比和资料来源](docs/feature-comparison.md) · [排查检索、项目关联和评分问题](docs/workflow-checks.zh-CN.md)
 
 ## 从想法到有证据的技术决策
 
@@ -45,7 +47,13 @@ Idea Auto Collector 会发现与你的想法相关的公开 GitHub 仓库和研�
 
 仪表板默认使用英文。通过页眉语言选择器选择 9 种语言之一；浏览器会记住仪表板和用户指南的选择。已保存的想法、公开记录和模型响应保留其原始语言。
 
-需要 Python 3.10 或更高版本。基础应用没有第三方运行时依赖。\r?\n\r?\n## 手动设置
+需要 Python 3.10 或更高版本。基础应用没有第三方运行时依赖。
+
+## 桌面版下载
+
+从 [GitHub Releases](https://github.com/Vuiora/idea-auto-collector/releases/latest) 下载 Windows、macOS 或 Linux 的 x64 或 ARM64 压缩包。解压后保留两个程序在同一目录。运行 `IdeaAutoCollector` 使用托盘，运行 `IdeaAutoCollectorWindow` 直接打开看板。Windows ARM64 版需要 Microsoft Edge WebView2 运行时。
+
+## 手动设置
 
 ```powershell
 git clone https://github.com/Vuiora/idea-auto-collector.git

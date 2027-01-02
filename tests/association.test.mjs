@@ -43,10 +43,10 @@ with tempfile.TemporaryDirectory() as folder:
         dict(doi="10.1234/a", title="Task planning", published="2025"),
         dict(doi="10.1234/b", title="Documentation", abstract="docs", published="2025"),
     ])
-    store.finish(run, "ok")
+    store.finish(run, "匹配 5 个项目，匹配 2 篇文献 · 暂缓 2 次文献检索")
     run, second = store.start("录入", manual=dict(title="Docs", category="技术研究"))
     store.save_search(second, [project("a", .9)])
-    store.finish(run, "ok")
+    store.finish(run, "匹配 1 个项目，匹配 0 篇文献 · 暂缓 1 次文献检索")
     with make_server(store) as app:
         threading.Thread(target=app.serve_forever, daemon=True).start()
         print(app.server_port, flush=True)
@@ -54,9 +54,9 @@ with tempfile.TemporaryDirectory() as folder:
         app.shutdown()
 `;
 
-test("RepoSim4Py keeps search areas, project baselines and papers separate after an interrupted comparison", {
-  skip: !chromium && "Requires optional Playwright", timeout: 45000
-}, async t => {
+const options = {skip: !chromium && "Requires optional Playwright", timeout: 45000};
+
+async function startBoard(t) {
   let browser;
   try { browser = await chromium.launch({channel: process.env.THEME_CHROME_CHANNEL}); }
   catch (error) {
@@ -76,15 +76,8 @@ test("RepoSim4Py keeps search areas, project baselines and papers separate after
   page.setDefaultTimeout(5000);
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
-  let batches = 0;
-  await page.route("**/*", route => {
-    const request = route.request();
-    if (!request.url().startsWith(url)) return route.abort();
-    if (request.url() === url + "api/module-comparisons" &&
-        request.postDataJSON().reference === "demo/b" && ++batches === 2)
-      return route.fulfill({status: 502, json: {error: "test interruption"}});
-    return route.continue();
-  });
+  t.after(() => assert.deepEqual(errors, []));
+  await page.route("**/*", route => route.request().url().startsWith(url) ? route.continue() : route.abort());
   await page.addInitScript(() => {
     localStorage.setItem("ideaCollector.guide.seen", "1");
     localStorage.setItem("ideaCollector.language", "zh");
@@ -107,6 +100,19 @@ test("RepoSim4Py keeps search areas, project baselines and papers separate after
   };
 
   await page.goto(url + "#projects");
+  return {page, card, open, compare, detail, url, endpoint: url + "api/module-comparisons"};
+}
+
+test("RepoSim4Py keeps search areas, project baselines and papers separate after an interrupted comparison", options, async t => {
+  const board = await startBoard(t);
+  if (!board) return;
+  const {page, card, open, compare, detail, endpoint} = board;
+  let batches = 0;
+  await page.route(endpoint, route => {
+    if (route.request().postDataJSON().reference === "demo/b" && ++batches === 2)
+      return route.fulfill({status: 502, json: {error: "test interruption"}});
+    return route.continue();
+  });
   await open();
   await page.click("#moduleSearch");
   assert.match(await page.innerText("#editor #rankNotice"), /RepoSim4Py/);
@@ -154,5 +160,121 @@ test("RepoSim4Py keeps search areas, project baselines and papers separate after
   await page.click("#drawer [data-close]");
   await page.click('nav a[href="#papers"]');
   await detail("10.1234/a", /文献文本相似度 · 1\.0000/);
-  assert.deepEqual(errors, []);
+});
+
+test("Saving settings preserves compatible comparisons, including pinned baselines", options, async t => {
+  const board = await startBoard(t);
+  if (!board) return;
+  const {page, card, open, compare, detail} = board;
+  const save = async () => {
+    await page.click("#moduleSettingsActions [type=submit]");
+    await page.reload();
+  };
+  await open();
+  await page.fill("#moduleText", "Tasks: tasks");
+  await page.selectOption("#moduleReference", "demo/a");
+  await compare(/已比较 4 个项目/);
+  await page.click('nav a[href="#papers"]');
+  await card("10.1234/a").waitFor();
+  await open();
+  await page.fill("#projectBrief", "tasks");
+  await compare(/已比较 2 篇文献/);
+  await page.click("#modules");
+  assert.match(await page.innerText("#moduleNotice"), /保留仍有效的分析/);
+  await save();
+  await detail("10.1234/a", /文献文本相似度 · 1\.0000/);
+
+  await page.click("#modules");
+  await page.fill("#projectBrief", "docs");
+  await save();
+  await card("10.1234/a").click();
+  assert.doesNotMatch(await page.innerText("#detail"), /文献文本相似度/);
+  await page.click("#drawer [data-close]");
+  await page.click('nav a[href="#projects"]');
+  await detail("demo/e", /参考仓库 · demo\/a/);
+
+  await page.click("#modules");
+  await page.fill("#moduleText", "Docs: docs");
+  await save();
+  await card("demo/e").click();
+  assert.doesNotMatch(await page.innerText("#detail"), /参考仓库/);
+});
+
+test("A search-sorted card keeps its cloud comparison level in the details", options, async t => {
+  const board = await startBoard(t);
+  if (!board) return;
+  const {page, card, open, compare, endpoint} = board;
+  await page.route(endpoint, route => {
+    const {projects} = route.request().postDataJSON();
+    return route.fulfill({json: {
+      provider: "OpenAI", model: "offline-test",
+      comparisons: Object.fromEntries(projects.map(id => [id, {level: 3, reason: "same workflow", local: "a", external: "b"}])),
+      results: Object.fromEntries(projects.map(id => [id, []]))
+    }});
+  });
+  await open();
+  await page.selectOption("#moduleProvider", "OpenAI");
+  await compare(/已比较 5 个项目/);
+  await page.click('nav a[href="#ideas"]');
+  await page.click('.groupLink[data-related="1"]');
+  assert.match(await card("demo/a").innerText(), /检索 0\.2000/);
+  await card("demo/a").click();
+  assert.match(await page.innerText("#detail h4 .matchBadge"), /OpenAI · 强关联/);
+});
+
+test("A new reference commit invalidates cached comparisons", options, async t => {
+  const board = await startBoard(t);
+  if (!board) return;
+  const {page, card, open, compare, detail, url} = board;
+  await open();
+  await page.selectOption("#moduleReference", "demo/a");
+  await compare(/已比较 4 个项目/);
+  await detail("demo/e", /参考仓库 · demo\/a/);
+  await page.route(url + "api/state", async route => {
+    const response = await route.fetch();
+    const state = await response.json();
+    const ref = state.projects.find(p => p.full_name === "demo/a");
+    ref.activity_url = ref.events[0].url = ref.url + "/commit/" + "f".repeat(40);
+    return route.fulfill({response, json: state});
+  });
+  await page.reload();
+  await card("demo/e").click();
+  assert.doesNotMatch(await page.innerText("#detail"), /参考仓库/);
+});
+
+test("Unsearched ideas retain the Crossref retry action, and deferred runs explain the count", options, async t => {
+  const board = await startBoard(t);
+  if (!board) return;
+  const {page} = board;
+  await page.click('nav a[href="#ideas"]');
+  await page.click('.ideaTitle[data-idea="2"]');
+  assert.match(await page.innerText("#detail"), /Crossref · 尚未检索/);
+  assert.ok(await page.isEnabled('#detail [data-retry-papers="2"]'));
+  await page.click("#drawer [data-close]");
+  await page.click('.ideaTitle[data-idea="1"]');
+  assert.doesNotMatch(await page.innerText("#detail"), /Crossref · 尚未检索/);
+  await page.click("#drawer [data-close]");
+  await page.selectOption("#languageSelect", "en");
+  await page.click('nav a[href="#runs"]');
+  await page.locator("#results .log").first().waitFor();
+  const runs = await page.innerText("#results");
+  assert.match(runs, /1 Crossref search deferred/);
+  assert.match(runs, /2 Crossref searches deferred/);
+});
+
+test("An active first search shows a pending status and disables duplicate requests", options, async t => {
+  const board = await startBoard(t);
+  if (!board) return;
+  const {page, url} = board;
+  await page.route(url + "api/state", async route => {
+    const response = await route.fetch();
+    const state = await response.json();
+    state.runs.find(r => r.idea_id === 2).finished = null;
+    return route.fulfill({response, json: state});
+  });
+  await page.reload();
+  await page.click('nav a[href="#ideas"]');
+  await page.click('.ideaTitle[data-idea="2"]');
+  assert.match(await page.innerText("#detail"), /Crossref · 检索中/);
+  assert.ok(await page.isDisabled('#detail [data-retry-papers="2"]'));
 });

@@ -3,25 +3,21 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
+from importlib import import_module
+from importlib.util import find_spec
 from pathlib import Path
 
 from .paths import DATABASE
 
 
-def show_window(url, control=None):
-    from PySide6.QtCore import QTimer, QUrl
-    from PySide6.QtGui import QColor, QCursor, QDesktopServices, QIcon
+def _webengine_view(window, splash, url):
+    from PySide6.QtCore import QUrl
+    from PySide6.QtGui import QColor, QDesktopServices
     from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineScript
     from PySide6.QtWebEngineWidgets import QWebEngineView
-    from PySide6.QtWidgets import QApplication, QMainWindow
 
-    from .paths import STATIC
-    from .startup import StartupSplash
-
-    app = QApplication(["IdeaAutoCollectorWindow"])
-    app.setApplicationName("Idea Auto Collector")
-    app.setWindowIcon(QIcon(str(STATIC / "brand.svg")))
     home = QUrl(url)
 
     def external(target):
@@ -56,23 +52,6 @@ def show_window(url, control=None):
             elif request.isUserInitiated():
                 external(target)
 
-    if sys.platform == "win32":
-        from .chrome import DesktopWindow
-
-        window = DesktopWindow()
-    else:
-        window = QMainWindow()
-    window.setWindowTitle("Idea Auto Collector · 灵感收集器")
-    screen = app.screenAt(QCursor.pos()) or app.primaryScreen()
-    area = screen.availableGeometry()
-    window.resize(min(1400, area.width()), min(900, area.height() - 40))
-    frame = window.frameGeometry()
-    frame.moveCenter(area.center())
-    window.move(frame.topLeft())
-    splash = StartupSplash(window)
-    # Paint the initial composition before WebEngine's synchronous setup.
-    # Start its motion clock once the event loop can actually draw each frame.
-    splash.show()
     view = QWebEngineView(window)
     page = DashboardPage(view)
     page.setBackgroundColor(QColor("#101620"))
@@ -124,8 +103,65 @@ def show_window(url, control=None):
             splash.complete()
 
     page.loadFinished.connect(load_finished)
-    splash.start()
     view.setUrl(home)
+    return view
+
+
+def _webview2_view(window, splash, url):
+    """Windows ARM64 PySide wheels provide the Qt WebView QML plugin only."""
+    from PySide6.QtCore import QUrl
+    from PySide6.QtWidgets import QWidget
+
+    QQuickView = import_module("PySide6.QtQuick").QQuickView
+    view = QQuickView()
+    view.setResizeMode(QQuickView.ResizeMode.SizeRootObjectToView)
+    view.setSource(QUrl.fromLocalFile(str(Path(__file__).with_name("windows_webview.qml"))))
+    root = view.rootObject()
+    if root is None:
+        raise RuntimeError("\n".join(error.toString() for error in view.errors()))
+    container = QWidget.createWindowContainer(view, window)
+    window.stack.addWidget(container)
+    root.ready.connect(splash.complete)
+    root.captionChanged.connect(lambda: window.set_title(root.property("caption")))
+    root.themeNameChanged.connect(lambda: window.set_theme(root.property("themeName")))
+    root.setProperty("dashboard", url)
+    container.setFocus()
+    return view
+
+
+def show_window(url, control=None):
+    from PySide6.QtCore import QTimer
+    from PySide6.QtGui import QCursor, QIcon
+    from PySide6.QtWidgets import QApplication, QMainWindow
+
+    from .paths import DATA, STATIC
+    from .startup import StartupSplash
+
+    webview2 = sys.platform == "win32" and find_spec("PySide6.QtWebEngineWidgets") is None
+    if webview2:
+        os.environ["QT_WEBVIEW_PLUGIN"] = "webview2"
+        os.environ.setdefault("WEBVIEW2_USER_DATA_FOLDER", str(DATA / "WebView2"))
+    app = QApplication(["IdeaAutoCollectorWindow"])
+    app.setApplicationName("Idea Auto Collector")
+    app.setWindowIcon(QIcon(str(STATIC / "brand.svg")))
+    if sys.platform == "win32":
+        from .chrome import DesktopWindow
+
+        window = DesktopWindow()
+    else:
+        window = QMainWindow()
+    window.setWindowTitle("Idea Auto Collector · 灵感收集器")
+    screen = app.screenAt(QCursor.pos()) or app.primaryScreen()
+    area = screen.availableGeometry()
+    window.resize(min(1400, area.width()), min(900, area.height() - 40))
+    frame = window.frameGeometry()
+    frame.moveCenter(area.center())
+    window.move(frame.topLeft())
+    splash = StartupSplash(window)
+    splash.show()
+    # Keep the view alive for the lifetime of the GUI event loop.
+    window.dashboard_view = (_webview2_view if webview2 else _webengine_view)(window, splash, url)
+    splash.start()
     if control is not None:
 
         def check_tray():

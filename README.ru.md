@@ -6,7 +6,9 @@ Idea Auto Collector находит общедоступные репозитор
 
 [Watch the 45-second video](https://vuiora.github.io/idea-auto-collector/) · [Try the Kanban demo](https://vuiora.github.io/idea-auto-collector/demo/) · [User guide](idea_collector/static/usage.html) · [Manual setup](#ручная-настройка) · [Screenshots](#скриншоты)
 
-![Release radar vs Pulse mail: GitHub release tracking, digest generation, weekly delivery and recent activity (fictional demo)](docs/screenshots/feature-comparison.png)
+![Сравнение работы с GitHub, Zotero, Meld и Kanboard и исследования проектов в Idea Auto Collector.](docs/screenshots/feature-comparison.png)
+
+[Таблица сравнения и источники](docs/feature-comparison.md)
 
 ## От идеи к техническому решению на основе фактов
 

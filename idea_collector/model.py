@@ -480,6 +480,10 @@ def analyze_modules(data, projects, *, router_key=None):
             raise ValueError
         return value
 
+    def missing_summary(value):
+        # The first pass uses a localized sentinel, sometimes with a final stop.
+        return value.rstrip("。.!！?？").strip().casefold() == unknown.casefold()
+
     evidence = (
         "文献仅依据公开标题和摘要概括研究问题、方法、输入与结果，不能由标题臆测实验证据、效果或实现。"
         if papers else
@@ -508,6 +512,7 @@ def analyze_modules(data, projects, *, router_key=None):
             f"""对每项{subject}单独与本项目进行一对一比较，仅以双方的一句话总结为依据。
 按核心用途、处理流程和产出判断整体 level，3 核心功能高度一致，2 部分核心功能相同，1 间接辅助，
 0 无实质关联，资料不足用 -1。共同语言、术语或工具不能证明功能相关。所有 reason 用{output_language}具体说明异同，限150个字符。
+任一总结为“{unknown}”时整体 level 必须为 -1，且 matches 必须为空数组。
 模块名仅供标注，分别判断可复用的最多三个模块，模块 level 仅可为1、2、3，无依据返回空数组。
 每个 id 返回一次，module 为模块名列表从零开始的序号。返回 JSON 对象
 """ + '{"results":[{"id":0,"level":2,"reason":"...","matches":[{"module":0,"level":2,"reason":"..."}]}]}',
@@ -533,6 +538,8 @@ def analyze_modules(data, projects, *, router_key=None):
                 or not 1 <= len(why.strip()) <= 200
             ):
                 raise ValueError
+            if missing_summary(local) or missing_summary(external[i]):
+                score, why = -1, unknown
             comparisons[names[i]] = dict(
                 local=local, external=external[i], level=score, reason=why
             )
@@ -555,7 +562,9 @@ def analyze_modules(data, projects, *, router_key=None):
                 found[j] = dict(
                     name=rules[j]["name"], level=level, reason=reason.strip()
                 )
-            results[names[i]] = sorted(found.values(), key=lambda x: -x["level"])
+            results[names[i]] = (
+                [] if score == -1 else sorted(found.values(), key=lambda x: -x["level"])
+            )
         return dict(
             provider=provider,
             model=model,

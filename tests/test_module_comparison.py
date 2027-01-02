@@ -57,6 +57,32 @@ class ComparisonTests(unittest.TestCase):
         self.assertIn("管理任务。", second["input"])
 
     @patch("idea_collector.model._responses")
+    def test_missing_evidence_cannot_turn_into_a_strong_module_match(self, send):
+        for language, unknown in (
+            ("zh", "主要功能资料不足。"),
+            ("en", "Insufficient information."),
+        ):
+            for missing in ("local", "external", "level"):
+                with self.subTest(language=language, missing=missing):
+                    summary = dict(
+                        local=unknown if missing == "local" else "Track projects.",
+                        projects=[dict(
+                            id=0, summary=unknown if missing == "external" else "Manage tasks."
+                        )],
+                    )
+                    row = dict(
+                        id=0, level=-1 if missing == "level" else 3, reason="Model verdict",
+                        matches=[dict(module=0, level=3, reason="Strong match")],
+                    )
+                    send.side_effect = [reply(summary), reply({"results": [row]})]
+                    result = analyze_modules(dict(self.data, language=language), self.projects)
+                    comparison = result["comparisons"]["demo/test"]
+                    self.assertEqual(comparison["level"], -1)
+                    self.assertEqual(result["results"]["demo/test"], [])
+                    if missing != "level":
+                        self.assertEqual(comparison["reason"], unknown[:-1])
+
+    @patch("idea_collector.model._responses")
     def test_paper_comparisons_only_use_public_title_abstract_then_summaries(self, send):
         paper = dict(
             doi="10.1234/tracking", title="Measuring progress", abstract="Public abstract.",

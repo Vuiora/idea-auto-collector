@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "idea-auto-collector"
-version = "0.1.0"
+version = "0.1.1"
 description = "A local Kanban dashboard that collects evidence-backed project ideas"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -30,11 +30,13 @@ reposim-setup = [
 desktop = [
     "Pillow>=10",
     "PySide6>=6.7",
+    "PySide6>=6.12; sys_platform == 'win32' and platform_machine == 'ARM64'",
     "pystray>=0.19.5",
 ]
 packaging = [
     "Pillow>=10",
     "PySide6>=6.7",
+    "PySide6>=6.12; sys_platform == 'win32' and platform_machine == 'ARM64'",
     "pyinstaller>=6.11",
     "pystray>=0.19.5",
 ]
@@ -52,7 +54,7 @@ include-package-data = true
 include = ["idea_collector*"]
 
 [tool.setuptools.package-data]
-idea_collector = ["examples.json", "static/*"]
+idea_collector = ["examples.json", "static/*", "windows_webview.qml"]
 
 [tool.ruff]
 target-version = "py310"

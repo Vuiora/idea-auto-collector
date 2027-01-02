@@ -641,6 +641,7 @@ function runText(value){
     .replace(/刷新 (\d+) 篇文献，/,(_,n)=>paperCount(+n)+" refreshed · ")
     .replace(/匹配 (\d+) 个项目(，|$)/,(_,n,end)=>projectCount(+n)+" matched"+(end?" · ":""))
     .replace(/匹配 (\d+) 篇文献/,(_,n)=>paperCount(+n)+" matched")
+    .replace(/暂缓 (\d+) 次文献检索/,(_,n)=>n+" Crossref "+(+n===1?"search":"searches")+" deferred")
     .replace("未使用 RepoSim4Py，保留原排序","used source ordering without RepoSim4Py")
     .replace(/^通过 (\d+) 个，失败 (\d+) 个，跳过 (\d+) 个$/,"$1 passed · $2 failed · $3 skipped");
 }
@@ -1253,12 +1254,17 @@ function updateAllModules(){
   db.projects.forEach(updateModules);
   db.papers.forEach(updateModules);
 }
-function updateModules(p){
+function cachedComparison(p,rules,brief){
   const saved=comparisons[comparisonId(p)];
-  p.comparison=null;
-  const refOk=!saved?.reference || db.projects.some(item=>pinned(item)===saved.reference);
-  if(saved && refOk && saved.snapshot===snapshot(p) && saved.rules===moduleText && (saved.reference || saved.brief===savedBrief)){
-    p.comparison=saved;
+  if(!saved || saved.rules!==rules || saved.snapshot!==snapshot(p)) return null;
+  // A pinned reference replaces the brief, but it must still point to the same commit.
+  const valid=saved.reference?db.projects.some(item=>pinned(item)===saved.reference):saved.brief===brief;
+  return valid?saved:null;
+}
+function updateModules(p){
+  const saved=cachedComparison(p,moduleText,savedBrief);
+  p.comparison=saved;
+  if(saved){
     p.relevance=saved.level;
     p.modules=saved.matches;
     return;
@@ -1280,6 +1286,10 @@ function projectBadge(p){
     return `<span class="matchBadge level2">RepoSim4Py · ${kind} ${fmtScore(score)}</span>`;
   }
   if(!c) return p.modules.length?tr("初筛")+" · "+moduleBadge(p.modules[0],p.modules.length-1):tr("待功能分析");
+  return comparisonBadge(p);
+}
+function comparisonBadge(p){
+  const c=p.comparison;
   const label=c.provider==="RepoSim4Py"?(Number.isFinite(c.score)?fmtScore(c.score):tr("资料不足")):
     ["资料不足","无关联","弱关联","中关联","强关联"].map(tr)[c.level+1];
   return `<span class="matchBadge level${Math.max(0,c.level)}"><span class="ell">${esc(c.provider)} · ${label}${p.modules.length?" · "+esc(p.modules[0].name):""}</span></span>`;
@@ -1302,7 +1312,7 @@ function moduleDetails(p){
   const c=p.comparison;
   const settings=`<button data-configure="${p.doi?"papers":"projects"}">${tr("模块设置")}</button>`;
   if(c?.provider==="RepoSim4Py") return localDetails(p)+settings;
-  if(c) return `<h4>${p.doi?t("研究与项目的关联","Research relevance"):tr("主要功能对比")} · ${projectBadge(p)}</h4>
+  if(c) return `<h4>${p.doi?t("研究与项目的关联","Research relevance"):tr("主要功能对比")} · ${comparisonBadge(p)}</h4>
     <p>${esc(c.reason)}</p><h4>${tr("本项目")}</h4><p>${esc(c.local)}</p>
     <h4>${esc(p.title||p.full_name)}</h4><p>${esc(c.external)}</p>
     <h4>${tr("可关联模块")}</h4>${p.modules.map(m=>`<div class="matchRow">${moduleBadge(m)}<p>${esc(m.reason)}</p></div>`).join("")||tr("暂无明确关联模块")}
@@ -1327,6 +1337,9 @@ function updateModuleNotice(){
   const info=papers?t("按标题和可用摘要比较文献，不下载全文。","Papers use titles and available abstracts. No full text is downloaded."):
     t("按固定提交抽样读取 Python 函数、文档字符串、依赖和 README。可选已收录仓库作为比较基准。","Samples Python functions, docstrings, dependencies and README at pinned commits. Optionally select a tracked repository as a reference.");
   $("moduleNotice").textContent=!local?cloud:!reposimConfigured?rankingNotice():info+t(" 模块和说明只在本机计算。"," Your modules and brief stay on this device.");
+  if(!$("moduleSettingsActions").hidden) $("moduleNotice").textContent+=t(
+    " 保存设置会更新关键词匹配，保留仍有效的分析。需要重新评分时，请启动关联分析。",
+    " Saving updates keyword matches and keeps valid comparisons. Start a comparison to recalculate scores.");
   $("moduleAnalyze").textContent=local?t("开始本地关联分析","Start local comparison"):tr("开始关联分析");
 }
 function openModuleDialog(analysis,collection=section){
@@ -1428,8 +1441,17 @@ $("moduleForm").onsubmit=e=>{
   try {rules=parseModules(value);}
   catch(error){$("moduleError").textContent=error.message;return;}
   const brief=$("projectBrief").parentElement.hidden?savedBrief:$("projectBrief").value.trim();
-  try {localStorage.setItem(moduleKey,value);localStorage.setItem(moduleKey+".brief",brief);localStorage.removeItem(comparisonKey);comparisons={};}
-  catch {$("moduleError").textContent=tr("浏览器无法保存设置，请允许本站使用本地存储。");return;}
+  const retained={};
+  for(const p of [...db.projects,...db.papers]){
+    const saved=cachedComparison(p,value,brief);
+    if(saved) retained[comparisonId(p)]=saved;
+  }
+  try {
+    localStorage.setItem(moduleKey,value);
+    localStorage.setItem(moduleKey+".brief",brief);
+    localStorage.setItem(comparisonKey,JSON.stringify(retained));
+  } catch {$("moduleError").textContent=tr("浏览器无法保存设置，请允许本站使用本地存储。");return;}
+  comparisons=retained;
   savedBrief=brief;
   moduleText=value;customModules=true;
   moduleRules=rules;
@@ -2230,6 +2252,9 @@ function ideaDetail(i){
   const projects=related(i.id);
   const papers=relatedPapers(i.id);
   const local=i.origin==="对话采集";
+  const searching=active(i.id);
+  const paperStatus=i.paper_searched?conversationDate(i.paper_searched):
+    searching?tr("检索中"):local?"":t("尚未检索","Not searched yet");
   drawer(tr("灵感详情"),`${tag(i.category)}<h3>${esc(i.title)}</h3>
     <div class="links">${esc(tr(i.origin))} · #${i.id} · ${stamp(i.created)} ${sourceLink(i)}</div>
     <p>${esc(i.detail)}</p><h4>${t("公开检索关键词","Public search keywords")}</h4>
@@ -2237,16 +2262,16 @@ function ideaDetail(i){
     <div class="keywordTools"></div>
     <p class="hint">${local?t("只把上方公开关键词发给 GitHub 和 Crossref。本次检索后，自动更新会跳过这条灵感的关键词。","Only these public keywords go to GitHub and Crossref. Automatic searches skip this conversation idea."):t("使用上方关键词检索 GitHub 和 Crossref，保留已关联的项目和文献。","Search GitHub and Crossref with these terms. Existing matches are kept.")}</p>
     <p class="warning" id="queryError">${i.error?"GitHub · "+esc(feedback(i.error)):""}</p>
-    <div class="links"><button data-rescan="${i.id}" ${active(i.id)?"disabled":""}>${icon("sync")}${local?t("搜索项目和文献","Search projects and papers"):tr("重新检索")}</button>
+    <div class="links"><button data-rescan="${i.id}" ${searching?"disabled":""}>${icon("sync")}${local?t("搜索项目和文献","Search projects and papers"):tr("重新检索")}</button>
     <button data-related="${i.id}">${icon("board")}${tr("查看关联项目")}</button>
     <button data-papers="${i.id}">${icon("book")}${tr("查看关联文献")}</button>${projects.length?`<button data-compare="${i.id}">${tr("部署比较")}</button>`:""}</div>
     <h4>${tr("关联项目")} · ${projects.length}</h4>
     ${recordLinks(projects,i.id).join("")||tr("尚无匹配记录")}
     <h4>${tr("关联文献")} · ${papers.length}</h4>
-    ${i.paper_searched?`<p class="hint">Crossref · ${esc(conversationDate(i.paper_searched))}</p>`:""}
+    ${paperStatus?`<p class="hint">Crossref · ${esc(paperStatus)}</p>`:""}
     ${i.paper_error?`<p class="warning">${esc(feedback(i.paper_error))}</p>`:""}
-    ${!local&&(!i.paper_searched||i.paper_error||!papers.length)?`<button data-retry-papers="${i.id}" ${active(i.id)?"disabled":""}>${icon("sync")}${t("用已保存的关键词查文献","Search papers with saved terms")}</button>`:""}
-    ${recordLinks(papers,i.id).join("")||tr("尚无匹配记录")}`);
+    ${!local&&(!i.paper_searched||i.paper_error||!papers.length)?`<button data-retry-papers="${i.id}" ${searching?"disabled":""}>${icon("sync")}${t("用已保存的关键词查文献","Search papers with saved terms")}</button>`:""}
+    ${recordLinks(papers,i.id).join("")||(i.paper_searched?tr("尚无匹配记录"):"")}`);
   bindKeywords($("newQuery"),i);
 }
 async function sync(id=null,papersOnly=!id&&section==="papers") {

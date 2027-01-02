@@ -67,10 +67,11 @@ def collect(
     unranked = set()
     updated = paper_updates = completed = 0
 
-    paper_outage = None
+    paper_outage = False
+    deferred_papers = 0
 
     def match(ideas, papers):
-        nonlocal paper_outage
+        nonlocal paper_outage, deferred_papers
         # Each source writes its own status. A failed lookup preserves all previous links.
         if papers:
             search, save, hits, key = search_papers, store.save_paper_search, paper_matches, "doi"
@@ -78,19 +79,25 @@ def collect(
             search, save, hits, key = search_projects, store.save_search, matched, "full_name"
         for idea in ideas:
             if papers and paper_outage:
-                save(idea["id"], [], paper_outage, query=idea["query"])
+                # An unattempted lookup keeps its previous status and queue position.
+                deferred_papers += 1
                 continue
             try:
                 found = search(idea["query"], limit=3)
-                save(idea["id"], found, query=idea["query"])
+                if not save(idea["id"], found, query=idea["query"]):
+                    # The user changed the terms while the lookup was in flight.
+                    continue
                 if found and not any("similarity" in item for item in found):
                     unranked.add("Crossref" if papers else "GitHub")
                 hits.update(p[key].casefold() for p in found)
             except (RuntimeError, ValueError, OSError, HTTPException) as exc:
                 message = str(exc)[:500]
                 if isinstance(exc, CrossrefUnavailable):
-                    paper_outage = message
-                save(idea["id"], [], message, query=idea["query"])
+                    paper_outage = True
+                if not save(idea["id"], [], message, query=idea["query"]):
+                    if isinstance(exc, CrossrefUnavailable):
+                        errors.append(f"Crossref：{message}")
+                    continue
                 title = "对话灵感" if idea["origin"] == "对话采集" else idea["title"]
                 errors.append(f"{'Crossref' if papers else 'GitHub'} · {title}：{message}")
 
@@ -150,6 +157,7 @@ def collect(
                 errors.append(f"灵感搜集失败：{exc}")
         # Keep the original backlog separate from ideas matched during this job.
         state = store.state()
+        skip = store.claimed_search_ideas(run) if idea_id is None else set()
         if model:
             from .model import discover
 
@@ -174,6 +182,8 @@ def collect(
                     new = [i for i in store.state()["ideas"] if i["id"] in ids]
                     match_batches(new, new)
             store.progress(run, f"已完成 {completed}/{rounds} 轮，正在更新项目和文献")
+            # Don't replay an old query after a user search during discovery.
+            skip.update(store.claimed_search_ideas(run))
 
         def pending(papers):
             if idea_id is not None:
@@ -183,7 +193,7 @@ def collect(
             prefix = "paper_" if papers else ""
             eligible = [
                 i for i in state["ideas"]
-                if i["origin"] != "对话采集"
+                if i["id"] not in skip and i["origin"] != "对话采集"
                 and (i["origin"] != "精选" or i["id"] not in linked or i[prefix + "error"])
             ]
             # Prioritize newly imported reports, then rotate each source independently.
@@ -206,6 +216,8 @@ def collect(
         if source != "papers":
             refresh = f"刷新 {updated} 个项目，新增 {len(added)} 条灵感，" + refresh
         summary = rounds_text + refresh + summary
+    if deferred_papers:
+        summary += f" · 暂缓 {deferred_papers} 次文献检索"
     if unranked:
         summary += f" · {' / '.join(sorted(unranked))} 未使用 RepoSim4Py，保留原排序"
     error = "；".join(errors[:3])
