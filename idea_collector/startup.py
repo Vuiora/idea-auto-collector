@@ -124,10 +124,12 @@ class StartupSplash(QWidget):
                 self.skip()
                 return
             self._fade_start = now
-            self._window.setWindowOpacity(0)
+            if not getattr(self._window, "_disable_opacity_fade", False):
+                self._window.setWindowOpacity(0)
             self._window.show()
         t = ramp(now, self._fade_start, self.FADE_MS)
-        self._window.setWindowOpacity(glide(t))
+        if not getattr(self._window, "_disable_opacity_fade", False):
+            self._window.setWindowOpacity(glide(t))
         self.setWindowOpacity(1 - t * t)
         if t >= 1:
             self.skip()

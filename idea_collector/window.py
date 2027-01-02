@@ -314,7 +314,7 @@ def show_window(url, control=None):
         # Force software compositing before QApplication initializes Qt.
         os.environ.setdefault(
             "QTWEBENGINE_CHROMIUM_FLAGS",
-            "--disable-gpu --disable-gpu-compositing",
+            "--disable-gpu --disable-gpu-compositing --disable-features=VizDisplayCompositor",
         )
         QCoreApplication.setAttribute(
             Qt.ApplicationAttribute.AA_UseSoftwareOpenGL, True
@@ -326,6 +326,10 @@ def show_window(url, control=None):
         from .chrome import DesktopWindow
 
         window = DesktopWindow()
+        # QWebEngineView is a native child surface on Windows.  Window-level
+        # opacity animation can leave that surface white after the splash
+        # fades, so keep the dashboard opaque while the splash animates.
+        window._disable_opacity_fade = not webview2
     else:
         window = QMainWindow()
     window.setWindowTitle("Idea Auto Collector · 灵感收集器")
