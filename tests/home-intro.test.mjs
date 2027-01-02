@@ -113,6 +113,28 @@ test("homepage intro and Kanban handoff", {
     assert.ok(await page.isVisible("#board"));
   });
 
+  await t.test("feature tabs and full-size screenshots follow the selected language", async t => {
+    const page = await open(t, "?lang=en#views", {reducedMotion: "reduce"});
+    const image = page.locator("#feature-image");
+    for (const [index, name] of ["capture", "kanban", "timeline"].entries()) {
+      const tab = page.locator(`[data-shot="${index}"]`);
+      await tab.click();
+      for (const lang of ["en", "zh"]) {
+        assert.equal(await tab.getAttribute("aria-pressed"), "true");
+        const path = `screenshots/home-${name}-${lang}.png`;
+        assert.equal(await image.getAttribute("src"), path);
+        assert.equal(await page.getAttribute("#views .screenshot", "href"), path);
+        await image.scrollIntoViewIfNeeded();
+        const [width, height] = await image.evaluate(async img => {
+          await img.decode();
+          return [img.naturalWidth, img.naturalHeight];
+        });
+        assert.equal(width * 9, height * 16);
+        await page.click("#language");
+      }
+    }
+  });
+
   await t.test("reduced motion and direct download links bypass autoplay", async t => {
     const reduced = await open(t, "?lang=en", {reducedMotion: "reduce"});
     assert.ok(await reduced.isHidden("#intro"));

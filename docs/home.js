@@ -30,13 +30,13 @@ function icon(key) {
 $$("[data-icon]").forEach(node => { node.outerHTML = icon(node.dataset.icon); });
 const copy = $$("[data-zh]").map(node => [node, node.textContent]);
 const preview = [
-  ["screenshots/idea-form.png", "Start with a question.", "从你的问题开始。", $("#feature-text").textContent, $("#feature-text").dataset.zh,
-   "Idea form with suggested search terms", "表单中的想法和建议关键词"],
-  ["demo/screenshot-desktop.png", "Decide what to try next.", "决定下一步试什么。",
+  ["capture", "Start with a question.", "从你的问题开始。", $("#feature-text").textContent, $("#feature-text").dataset.zh,
+   "Idea form with a weekly release digest and suggested keywords", "录入 GitHub 版本周报的需求和检索关键词"],
+  ["kanban", "Decide what to try next.", "决定下一步试什么。",
    "See which idea led you to a repository. Move its card from research to validation when you’re ready to test it. The stage records your decision, independent of the project’s release cycle.",
    "打开仓库卡片，回看当初关注它的原因。准备动手时，把它从「调研中」拖到「验证中」。仓库发布了新版本，你的跟进阶段仍由自己决定。",
-   "Sample Kanban board for project research", "项目调研示例看板"],
-  ["screenshots/project-timeline.png", "Check what actually shipped.", "确认功能何时发布。",
+   "Four repositories on a Kanban board, from To assess to Adopted", "四个仓库分别处于待评估、调研中、验证中和已采纳阶段"],
+  ["timeline", "Check what actually shipped.", "确认功能何时发布。",
    "A commit can land weeks before a release. Check both on the timeline, then follow the source link to see exactly what changed.",
    "代码合并后，可能还要几周才会发版。在时间轴上对照提交和发布记录，点开原始链接核实具体变化。",
    "Timeline of commits and releases", "仓库提交和版本发布时间轴"]
@@ -52,8 +52,9 @@ function showShot(index) {
   const item = preview[index];
   $("#feature-title").textContent = item[zh ? 2 : 1];
   $("#feature-text").textContent = item[zh ? 4 : 3];
-  $("#feature-image").src = item[0];
-  $(".screenshot").href = item[0];
+  const src = `screenshots/home-${item[0]}-${zh ? "zh" : "en"}.png`;
+  $("#feature-image").src = src;
+  $(".screenshot").href = src;
   $("#feature-image").alt = item[zh ? 6 : 5];
   $$("[data-shot]").forEach((button, i) => button.setAttribute("aria-pressed", i === index));
 }

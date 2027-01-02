@@ -108,7 +108,7 @@ h2{font-size:clamp(40px,4.5vw,70px);line-height:1.11}
 .inline{font-weight:600;width:fit-content}
 .feature img,video{width:100%;height:auto;display:block;border:1px solid #10131c20;border-radius:13px;box-shadow:0 14px 34px -20px #2030405c}
 .screenshot{display:block;position:relative}
-.screenshot .icon{position:absolute;top:14px;right:14px;padding:6px;width:30px;height:30px;color:#141820;background:#fff;border-radius:50%}
+.screenshot .icon{position:absolute;top:10px;right:10px;padding:6px;width:30px;height:30px;color:var(--accent);background:#fff;border-radius:50%;box-shadow:0 2px 8px #10343d1a}
 .feature img{aspect-ratio:16/9;object-fit:cover;object-position:top}
 video{aspect-ratio:16/9;background:#0e1420}
 figcaption{display:flex;justify-content:space-between;align-items:center;gap:14px;font-size:14px;color:var(--text);padding:18px 0}
@@ -198,6 +198,7 @@ footer .resources{color:var(--text)}
   .switches button,.feature p,.intro{font-size:16px}
   .feature p{margin:10px 0 17px}
   .feature{gap:24px}
+  .screenshot .icon{top:6px;right:6px;width:22px;height:22px;padding:4px}
   .intro{margin-bottom:22px}
   figcaption{flex-wrap:wrap;font-size:13px}
   summary{font-size:17px;padding:18px 0}
