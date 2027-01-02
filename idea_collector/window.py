@@ -12,6 +12,25 @@ from pathlib import Path
 from .paths import DATABASE
 
 
+def _use_webview2():
+    """Select the native Windows WebView2 backend when it is safer locally.
+
+    Qt WebEngine starts a Chromium subprocess.  The Python 3.14 desktop
+    environment used for local Windows builds can terminate that subprocess
+    with ``STATUS_BREAKPOINT`` before the window is shown.  Qt WebView uses
+    the installed Edge WebView2 runtime instead and avoids that crash.  The
+    explicit environment override keeps the backend selectable for diagnosis.
+    """
+    if sys.platform != "win32":
+        return False
+    mode = os.environ.get("IDEA_COLLECTOR_WEBVIEW", "").strip().lower()
+    if mode in {"webview2", "webview"}:
+        return True
+    if mode in {"webengine", "chromium"}:
+        return False
+    return find_spec("PySide6.QtWebEngineWidgets") is None or sys.version_info >= (3, 14)
+
+
 def _install_tray_close_behavior(window, on_close=None):
     """Turn the native close button into a hide action while tray mode is alive."""
     from PySide6.QtCore import QEvent, QObject
@@ -279,7 +298,7 @@ def show_window(url, control=None):
     from .paths import DATA, STATIC
     from .startup import StartupSplash
 
-    webview2 = sys.platform == "win32" and find_spec("PySide6.QtWebEngineWidgets") is None
+    webview2 = _use_webview2()
     if webview2:
         os.environ["QT_WEBVIEW_PLUGIN"] = "webview2"
         os.environ.setdefault("WEBVIEW2_USER_DATA_FOLDER", str(DATA / "WebView2"))

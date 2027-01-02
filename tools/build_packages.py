@@ -83,18 +83,25 @@ def build(*, onefile=False, clean=False, console=False, dist_root=None):
     ]
     if clean:
         args.insert(1, "--clean")
-    if sysconfig.get_platform() == "win-arm64":
+    if platform.system() == "Windows" and (
+        sysconfig.get_platform() == "win-arm64" or sys.version_info >= (3, 14)
+    ):
         import PySide6
 
         qt = Path(PySide6.__file__).parent
-        # QtQml's hook collects the QML import, but not the native WebView2 plugin.
+        # QtQml's hook collects the QML import, but not the native WebView2
+        # plugin or the QtWebView QML module. Include both for local Python
+        # 3.14 builds, which use WebView2 to avoid Qt WebEngine startup crashes.
         args[1:1] = [
             "--hidden-import", "PySide6.QtQuick",
             "--hidden-import", "PySide6.QtQml",
+            "--hidden-import", "PySide6.QtWebView",
             "--add-data",
-            f"{ROOT / 'idea_collector' / 'windows_webview.qml'};idea_collector",
+            f"{ROOT / 'idea_collector' / 'windows_webview.qml'}{os.pathsep}idea_collector",
+            "--add-data",
+            f"{qt / 'qml' / 'QtWebView'}{os.pathsep}PySide6/qml/QtWebView",
             "--add-binary",
-            f"{qt / 'plugins' / 'webview' / 'qtwebview_webview2.dll'};PySide6/plugins/webview",
+            f"{qt / 'plugins' / 'webview' / 'qtwebview_webview2.dll'}{os.pathsep}PySide6/plugins/webview",
         ]
     run(args)
     _remove_macos_duplicate_launcher(output, name)
