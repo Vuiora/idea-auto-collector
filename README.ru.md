@@ -4,7 +4,7 @@
 
 Idea Auto Collector находит общедоступные репозитории GitHub и научные публикации, связанные с вашими идеями. Локальная канбан-доска помогает отслеживать коммиты, релизы, изменения записей Crossref и собственные исследовательские решения.
 
-[Watch the 45-second video](https://vuiora.github.io/idea-auto-collector/) · [Try the Kanban demo](https://vuiora.github.io/idea-auto-collector/demo/) · [User guide](idea_collector/static/usage.html) · [Manual setup](#ручная-настройка) · [Screenshots](#скриншоты)
+[Главная](https://vuiora.github.io/idea-auto-collector/) · [Watch the 45-second video](https://vuiora.github.io/idea-auto-collector/#video) · [Try the Kanban demo](https://vuiora.github.io/idea-auto-collector/demo/) · [User guide](idea_collector/static/usage.html) · [Manual setup](#ручная-настройка) · [Screenshots](#скриншоты)
 
 ![Сравнение работы с GitHub, Zotero, Meld и Kanboard и исследования проектов в Idea Auto Collector.](docs/screenshots/feature-comparison.png)
 

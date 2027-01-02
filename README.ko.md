@@ -4,7 +4,7 @@
 
 Idea Auto Collector는 아이디어와 관련된 공개 GitHub 저장소와 연구 논문을 찾습니다. 로컬 칸반 보드에서 커밋, 릴리스, Crossref 레코드 변경 사항과 자체 연구 결정을 추적할 수 있습니다.
 
-[45초 영상 보기](https://vuiora.github.io/idea-auto-collector/) · [칸반 데모](https://vuiora.github.io/idea-auto-collector/demo/) · [사용자 가이드](idea_collector/static/usage.html) · [수동 설정](#수동-설정) · [관련 논문 추적](#관련-논문-추적) · [스크린샷](#스크린샷)
+[홈페이지](https://vuiora.github.io/idea-auto-collector/) · [45초 영상 보기](https://vuiora.github.io/idea-auto-collector/#video) · [칸반 데모](https://vuiora.github.io/idea-auto-collector/demo/) · [사용자 가이드](idea_collector/static/usage.html) · [수동 설정](#수동-설정) · [관련 논문 추적](#관련-논문-추적) · [스크린샷](#스크린샷)
 
 ![GitHub, Zotero, Meld, Kanboard와 Idea Auto Collector의 프로젝트 조사 방식 비교.](docs/screenshots/feature-comparison.png)
 

@@ -4,7 +4,7 @@
 
 Idea Auto Collector は、アイデアに関連する公開 GitHub リポジトリと研究論文を見つけます。ローカルのカンバンボードでコミット、リリース、Crossref レコードの変更と、自分の調査判断を追跡できます。
 
-[45 秒の動画を見る](https://vuiora.github.io/idea-auto-collector/) · [カンバンデモ](https://vuiora.github.io/idea-auto-collector/demo/) · [ユーザーガイド](idea_collector/static/usage.html) · [手動セットアップ](#手動セットアップ) · [関連論文を追跡](#関連論文を追跡) · [スクリーンショット](#スクリーンショット)
+[ホーム](https://vuiora.github.io/idea-auto-collector/) · [45 秒の動画を見る](https://vuiora.github.io/idea-auto-collector/#video) · [カンバンデモ](https://vuiora.github.io/idea-auto-collector/demo/) · [ユーザーガイド](idea_collector/static/usage.html) · [手動セットアップ](#手動セットアップ) · [関連論文を追跡](#関連論文を追跡) · [スクリーンショット](#スクリーンショット)
 
 ![GitHub、Zotero、Meld、Kanboard と Idea Auto Collector を使ったプロジェクト調査の手順を比較。](docs/screenshots/feature-comparison.png)
 

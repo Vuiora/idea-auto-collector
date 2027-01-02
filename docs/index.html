@@ -4,132 +4,219 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <title>Idea Auto Collector · 45-second walkthrough</title>
-  <meta name="description" content="Find GitHub projects for an idea, check what shipped and decide what to try next. Watch the walkthrough or explore a sample Kanban board.">
+  <meta name="theme-color" content="#fafaf8">
+  <title>Idea Auto Collector · Find projects and papers for your ideas</title>
+  <meta name="description" content="Find open-source projects and research papers for an idea. Follow releases, compare features and track your next step on a local Kanban board.">
   <meta property="og:title" content="Idea Auto Collector">
-  <meta property="og:description" content="From one idea to a shortlist of GitHub projects in 45 seconds.">
+  <meta property="og:description" content="Find out who's building your idea. Track the projects and papers behind it.">
   <meta property="og:image" content="https://vuiora.github.io/idea-auto-collector/demo/launch-video-poster.png">
   <link rel="icon" href="demo/logo.svg">
-  <style>
-    :root {color-scheme:dark;--orange:#ff984f;--line:#29384c;--muted:#afbed1}
-    * {box-sizing:border-box}
-    body {margin:0;background:radial-gradient(ellipse at 65% 35%,#15253a 0,transparent 63%),#080e17;
-      color:#f3f7fc;font:16px/1.55 "Segoe UI",system-ui,sans-serif;min-height:100vh}
-    main {width:min(1240px,91%);margin:auto}
-    header,nav,footer,.links,.brand,.eyebrow,.button {display:flex;align-items:center;gap:12px}
-    header,footer {justify-content:space-between;flex-wrap:wrap;padding:22px 0}
-    header {border-bottom:1px solid var(--line)}
-    .brand {font-weight:700;letter-spacing:-.6px;font-size:21px}
-    a {color:inherit;text-decoration:none}
-    a:hover,summary:hover {color:var(--orange)}
-    :focus-visible {outline:3px solid var(--orange);outline-offset:5px}
-    nav,.links {font-size:14px;gap:22px;flex-wrap:wrap;color:#d4dfed}
-    article {display:grid;grid-template-columns:2fr 3.55fr;align-items:center;gap:5%;padding:clamp(48px,8vw,112px) 0}
-    h1 {font-size:clamp(38px,4.25vw,64px);line-height:1.06;letter-spacing:-.053em;margin:20px 0}
-    .eyebrow {color:#bed1e7;font:600 12px/1.4 Consolas,monospace;letter-spacing:.085em}
-    .eyebrow::before {content:"";width:8px;height:8px;border-radius:50%;background:#52dfb4}
-    p {color:var(--muted);margin:0 0 24px}
-    .button {width:fit-content;border-radius:10px;background:var(--orange);color:#10151b;
-      padding:12px 19px;font-weight:650}
-    .button:hover {background:#ffb27b;color:#10151b}
-    figure {margin:0;min-width:0}
-    video {width:100%;display:block;aspect-ratio:16/9;border-radius:16px;box-shadow:0 18px 65px #0005;
-      border:1px solid #3b5069;background:#080e17}
-    video::cue {background:#080e17e6;color:white;font-size:max(13px,92%)}
-    figcaption {margin-top:14px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
-      font-size:13px;color:var(--muted)}
-    select {margin-left:5px;font:inherit;color:#e7efff;background:#101b29;border:1px solid #3b5069;
-      padding:5px 8px;border-radius:7px;cursor:pointer}
-    details[open] {flex-basis:100%}
-    summary {cursor:pointer;color:#d9e7f6}
-    details p {max-width:72ch;margin:12px 0 0}
-    footer {border-top:1px solid var(--line);color:var(--muted);font-size:14px}
-    @media (max-width:860px){
-      main {width:min(680px,91%)}
-      article {grid-template-columns:1fr;gap:28px;padding:36px 0}
-      h1 {font-size:clamp(36px,7.5vw,52px);max-width:17ch;margin:12px 0}
-      header,footer {padding:16px 0}
-      .brand {font-size:18px;gap:8px}
-      nav,.links {gap:14px;font-size:13px}
-      p {margin-bottom:18px}
-    }
-    @media (max-width:480px){
-      nav a:first-child {display:none}
-      .brand {font-size:16px}
-      video {border-radius:9px}
-    }
-  </style>
+  <link rel="stylesheet" href="home.css">
+  <script defer src="home.js"></script>
 </head>
-<body>
-  <main>
-    <header>
-      <div class="brand"><img src="demo/logo.svg" width="32" height="32" alt="">Idea Auto Collector</div>
-      <nav aria-label="Project">
-        <a href="https://github.com/Vuiora/idea-auto-collector#manual-setup">Run locally</a>
-        <a href="https://github.com/Vuiora/idea-auto-collector">GitHub ↗</a>
-      </nav>
-    </header>
-    <article>
-      <section>
-        <div class="eyebrow">45-SECOND WALKTHROUGH</div>
-        <h1>Did that feature ever ship?</h1>
-        <p>Save the idea that made you star a repo. Find related projects, check their releases and move the ones worth trying onto your Kanban board.</p>
-        <a class="button" href="demo/">Try the sample board <span aria-hidden="true">→</span></a>
-      </section>
+<body id="top">
+  <a class="skip" href="#main" data-zh="跳到内容">Skip to content</a>
+  <header>
+    <a class="brand" href="#top"><img src="demo/logo.svg" width="32" height="32" alt="">Idea Auto Collector</a>
+    <nav id="nav" aria-label="Navigation">
+      <a href="#views" data-zh="功能">Features</a>
+      <a href="#video" data-zh="45 秒演示">45s video</a>
+      <a href="#faq" data-zh="常见问题">FAQ</a>
+      <a href="https://github.com/Vuiora/idea-auto-collector#manual-setup" data-guide data-zh="文档">Docs</a>
+    </nav>
+    <div class="actions">
+      <a class="outline repo" href="https://github.com/Vuiora/idea-auto-collector"><i data-icon="github"></i>GitHub</a>
+      <button class="outline" id="language" lang="zh-CN" aria-label="切换到中文">中文</button>
+      <a class="pill" href="#download" data-zh="下载">Download</a>
+      <button class="mobile" aria-controls="nav" aria-expanded="false" aria-label="Menu"><i data-icon="menu"></i></button>
+    </div>
+  </header>
+  <main id="main">
+    <section class="hero" aria-labelledby="headline">
+      <h1 id="headline" data-zh="你的想法，谁在做？">Who’s building your idea?</h1>
+      <p data-zh="找到相关的 GitHub 项目和论文，在本地看板上跟进每一次更新。">Find GitHub projects and papers. Follow their progress on one local board.</p>
+      <div class="cta">
+        <a class="pill" id="primary" href="#download"><i data-icon="download"></i><span data-zh="下载桌面版">Download the app</span></a>
+        <a class="try" href="demo/"><span data-zh="在线试用">Try the demo</span><i data-icon="arrow"></i></a>
+      </div>
+      <div class="stage">
+        <div class="wires left" aria-hidden="true">
+          <svg viewBox="0 0 300 350" preserveAspectRatio="none">
+            <path class="orange" d="M-5 42H82L147 107H300M-5 50H78L143 115H300M-5 58H74L139 123H300"/>
+            <path class="pulse orange" d="M-5 50H78L143 115H300"/>
+            <path class="blue" d="M-5 298H55L119 234H300M-5 306H59L123 242H300M-5 314H63L127 250H300"/>
+            <path class="pulse blue" d="M-5 306H59L123 242H300"/>
+            <path class="aux" d="M-5 158H85L108 181H211L240 152H300M-5 167H81L104 190H215L244 161H300"/>
+          </svg>
+          <span class="port git"><i data-icon="github"></i><small>GitHub</small></span>
+          <span class="port paper"><i data-icon="paper"></i><small>Crossref</small></span>
+        </div>
+        <div class="wires right" aria-hidden="true">
+          <svg viewBox="0 0 300 350" preserveAspectRatio="none">
+            <path class="blue" d="M0 85H75L115 125H210L272 63H305M0 93H71L111 133H214L276 71H305"/>
+            <path class="pulse blue" d="M0 93H71L111 133H214L276 71H305"/>
+            <path class="aux" d="M0 146H40L78 184H305M0 154H36L74 192H305"/>
+            <path class="orange" d="M0 257H93L127 223H204L269 288H305M0 265H97L131 231H200L265 296H305M0 273H101L135 239H196L261 304H305"/>
+            <path class="pulse orange" d="M0 265H97L131 231H200L265 296H305"/>
+          </svg>
+          <span class="port change"><i data-icon="branch"></i><small data-zh="提交">Commits</small></span>
+          <span class="port shipped"><i data-icon="tag"></i><small data-zh="发布">Releases</small></span>
+        </div>
+        <div class="instrument">
+          <div class="board-head">
+            <div class="example-title"><span><i data-icon="idea"></i></span><b data-zh="GitHub 版本周报">Weekly release digest</b></div>
+            <div class="modes" role="group" aria-label="Preview">
+              <button aria-pressed="true" data-mode="board"><i data-icon="board"></i><span data-zh="看板">Board</span></button>
+              <button aria-pressed="false" data-mode="timeline"><i data-icon="time"></i><span data-zh="时间轴">Timeline</span></button>
+            </div>
+          </div>
+          <div class="lanes" id="board">
+            <div class="lane assess">
+              <h3><em></em><span data-zh="待评估">To assess</span><small>2</small></h3>
+              <div class="ticket">
+                <strong><i data-icon="github"></i>release-radar</strong>
+                <p data-zh="汇总多个仓库的版本更新。">Group releases across repositories.</p>
+                <div><i class="dot py"></i>Python <i data-icon="star"></i>3.5k</div>
+              </div>
+              <div class="ticket">
+                <strong><i data-icon="paper"></i><span data-zh="版本摘要生成">Release summaries</span></strong>
+                <div><span class="chip" data-zh="论文">Paper</span>Crossref</div>
+              </div>
+            </div>
+            <div class="lane research">
+              <h3><em></em><span data-zh="调研中">Researching</span><small>1</small></h3>
+              <div class="ticket">
+                <strong><i data-icon="github"></i>pulse-mail</strong>
+                <p data-zh="每周定时发送邮件摘要。">Schedule a weekly email digest.</p>
+                <div><i class="dot js"></i>JavaScript<i data-icon="star"></i>990</div>
+              </div>
+            </div>
+            <div class="lane validate">
+              <h3><em></em><span data-zh="验证中">Validating</span><small>2</small></h3>
+              <div class="ticket">
+                <strong><i data-icon="github"></i>repo-lens</strong>
+                <p data-zh="按最近的活动筛选仓库。">Rank repositories by recent activity.</p>
+                <div><i class="dot go"></i>Go<i data-icon="star"></i>898</div>
+              </div>
+              <div class="ticket">
+                <strong><i data-icon="paper"></i><span data-zh="更新信号研究">Update signals</span></strong>
+                <div><span class="chip" data-zh="论文">Paper</span>Crossref</div>
+              </div>
+            </div>
+            <div class="lane adopted">
+              <h3><em><i data-icon="check"></i></em><span data-zh="已采纳">Adopted</span><small>1</small></h3>
+              <div class="ticket">
+                <strong><i data-icon="github"></i>idea-shelf</strong>
+                <p data-zh="记录值得跟进的项目。">Keep a shortlist for the next issue.</p>
+                <div><i class="dot ts"></i>TypeScript<i data-icon="star"></i>318</div>
+              </div>
+            </div>
+          </div>
+          <div id="timeline" hidden>
+            <div class="event"><time>06.18</time><i data-icon="tag"></i><b>release-radar</b><span data-zh="v1.12.0 · 新增版本摘要">v1.12.0 · Release digest</span></div>
+            <div class="event"><time>06.14</time><i data-icon="branch"></i><b>repo-lens</b><span data-zh="按最近活动排序">Rank results by recent activity</span></div>
+            <div class="event"><time>06.12</time><i data-icon="branch"></i><b>pulse-mail</b><span data-zh="加入每周邮件模板">Add weekly email templates</span></div>
+            <div class="event"><time>06.09</time><i data-icon="tag"></i><b>idea-shelf</b><span data-zh="v1.8.0 · 保存筛选条件">v1.8.0 · Saved filters</span></div>
+          </div>
+          <div class="board-foot"><span><i data-icon="branch"></i><span data-zh="4 个项目">4 projects</span></span><span><i data-icon="paper"></i><span data-zh="2 篇论文">2 papers</span></span><small data-zh="示例数据">Sample data</small></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" id="views">
+      <h2 data-zh="从记录灵感到跟进项目">From first idea to follow-up.</h2>
+      <div class="switches" role="group" aria-label="Explore the app">
+        <button data-shot="0" aria-pressed="true" data-zh="录入灵感">Capture</button>
+        <button data-shot="1" aria-pressed="false" data-zh="项目看板">Kanban</button>
+        <button data-shot="2" aria-pressed="false" data-zh="跟进更新">Timeline</button>
+      </div>
+      <div class="feature">
+        <div>
+          <h3 id="feature-title" data-zh="从你的问题开始。">Start with a question.</h3>
+          <p id="feature-text" data-zh="想把关注的仓库更新做成每周邮件？写下需求，确认公开检索词。收集器会搜索 GitHub 和 Crossref，把仓库和论文关联到这条灵感。">Want a weekly email about the repositories you follow? Describe it and review the keywords. The collector searches GitHub and Crossref, then links the results to your idea.</p>
+          <a class="inline" href="demo/"><span data-zh="打开示例看板">Explore the sample board</span><i data-icon="arrow"></i></a>
+        </div>
+        <a class="screenshot" href="screenshots/idea-form.png" target="_blank" rel="noopener">
+          <img id="feature-image" width="1600" height="900" loading="lazy" src="screenshots/idea-form.png" alt="Idea form with a weekly release digest and suggested keywords">
+          <i data-icon="arrow"></i>
+        </a>
+      </div>
+    </section>
+    <section class="block" id="video">
+      <h2 data-zh="收藏的项目，后来怎样了？">Did that feature ever ship?</h2>
+      <p class="intro" data-zh="用 45 秒看看，怎么从一个周报想法找到项目，再核实它是否支持定时发送。">In 45 seconds, see how to find a release tracker and check whether it can send a weekly email.</p>
       <figure>
-        <video controls playsinline preload="none" poster="demo/launch-video-poster.png"
-               aria-label="Find and evaluate GitHub projects for a weekly release digest">
+        <video controls playsinline preload="none" poster="demo/launch-video-poster.png" aria-label="Idea Auto Collector">
           <source src="demo/idea-auto-collector-launch-v6-web.mp4" type="video/mp4">
           <track kind="subtitles" src="demo/Idea-Auto-Collector.en.vtt" srclang="en" label="English" default>
           <track kind="subtitles" src="demo/Idea-Auto-Collector.zh-CN.vtt" srclang="zh-CN" label="简体中文">
-          <a href="demo/idea-auto-collector-launch-v6-web.mp4">Download the video</a>
+          <a href="demo/idea-auto-collector-launch-v6-web.mp4">Download MP4</a>
         </video>
         <figcaption>
-          <span>Fictional projects · Simulated AI comparisons</span>
-          <label hidden id="subtitles">Subtitles
+          <span data-zh="演示使用虚构项目和模拟分析结果">Fictional projects and simulated AI comparisons</span>
+          <label hidden id="subtitles"><span data-zh="字幕">Subtitles</span>
             <select>
               <option value="en">English</option>
               <option value="zh-CN" lang="zh-CN">简体中文</option>
-              <option value="">Off</option>
+              <option value="" data-zh="关闭">Off</option>
             </select>
           </label>
-          <details>
-            <summary>Read transcript</summary>
-            <p>Ever star a GitHub project and forget why? Start with the idea instead. I want a weekly digest of GitHub releases.</p>
-            <p>Idea Auto Collector finds three related projects. Compare what each one actually does. It groups releases, but can it send them weekly?</p>
-            <p>Check the commits and releases. Version one point twelve adds a digest. The schedule is still an open question. Drag it into Researching so you know what to check next.</p>
-            <p>Try Idea Auto Collector on GitHub. It’s free and open source.</p>
-          </details>
         </figcaption>
+        <details class="transcript">
+          <summary data-zh="阅读视频文字稿">Read transcript</summary>
+          <p data-zh="有没有收藏过一个 GitHub 项目，过后却忘了为什么？不妨从想法开始。我想每周收到一份 GitHub 版本更新摘要。">Ever star a GitHub project and forget why? Start with the idea instead. I want a weekly digest of GitHub releases.</p>
+          <p data-zh="Idea Auto Collector 找到三个相关项目。逐个对比它们的功能。有个项目能汇总版本更新，它也能每周发送吗？">Idea Auto Collector finds three related projects. Compare what each one actually does. It groups releases, but can it send them weekly?</p>
+          <p data-zh="看看提交和发布记录。1.12 版增加了摘要功能，定时发送还需要核实。把卡片拖到「调研中」，下次打开就知道要查什么。">Check the commits and releases. Version one point twelve adds a digest. The schedule is still an open question. Drag it into Researching so you know what to check next.</p>
+          <p data-zh="在 GitHub 上试用 Idea Auto Collector。它免费且开源。">Try Idea Auto Collector on GitHub. It’s free and open source.</p>
+        </details>
       </figure>
-    </article>
-    <footer>
-      <span>Free · Open source · Runs locally</span>
-      <div class="links">
-        <a href="demo/Idea-Auto-Collector-Demo.html" download>Offline demo</a>
-        <a href="demo/idea-auto-collector-launch-v6-web.mp4" download>Download MP4</a>
-        <a href="demo/Idea-Auto-Collector.en.srt" download>English SRT</a>
-        <a href="demo/Idea-Auto-Collector.zh-CN.srt" download lang="zh-CN">中文字幕</a>
+    </section>
+    <section class="block faq" id="faq">
+      <h2 data-zh="常见问题">Common questions.</h2>
+      <div>
+        <details><summary data-zh="一定要填大模型 API Key 吗？">Do I need an AI key?</summary><p data-zh="搜索 GitHub、检索论文、同步进展和使用看板都不需要密钥。需要每天搜集新想法时，可以配置 OpenRouter 或 OpenAI，再设置系统计划任务。模型服务可能收费。">Search, sync and Kanban work without an AI key. For daily idea suggestions, configure OpenRouter or OpenAI and schedule the collector on your computer. Model providers may charge for requests.</p></details>
+        <details><summary data-zh="哪些内容保存在本机？">What stays on my computer?</summary><p data-zh="灵感、关联记录和跟进阶段保存在本地 SQLite 数据库。检索时会把公开关键词发给 GitHub 和 Crossref。使用云端关联分析时，所选服务商会收到项目说明、模块和公开资料。">Ideas, links and stages live in a local SQLite database. Public search terms go to GitHub and Crossref. Cloud comparisons send your brief, modules and public evidence to the selected provider.</p></details>
+        <details><summary data-zh="怎么判断项目和我的需求是否匹配？">How do I compare a project with my idea?</summary><p data-zh="填入项目的主要功能和模块。关键词可以先筛选候选项。进一步比较时，可另行配置 RepoSim4Py 做本地评分，或选择云端模型总结双方功能，再查看关联依据。">Describe your project and modules. Use keyword matches for a first pass. For deeper comparisons, set up the optional RepoSim4Py encoder locally or use a cloud model to summarize both projects and explain the match.</p></details>
+        <details><summary data-zh="使用需要付费或注册吗？">Is the app free to use?</summary><p data-zh="可以免费使用，无需注册。源码采用 Apache-2.0 许可证。可以下载桌面版，也可以使用 Python 3.10 或更高版本运行。">Yes. There’s no sign-up. The source is available under Apache-2.0. Download the desktop app or run the collector with Python 3.10 or newer.</p></details>
       </div>
-    </footer>
+    </section>
+    <section class="block downloads" id="download">
+      <h2 data-zh="下载 Idea Auto Collector">Download Idea Auto Collector.</h2>
+      <p class="intro" data-zh="解压后将两个程序放在一起。运行 IdeaAutoCollector 使用托盘，或直接打开 IdeaAutoCollectorWindow。">Keep both programs together. Launch IdeaAutoCollector for the tray or IdeaAutoCollectorWindow for the board.</p>
+      <div class="platforms">
+        <div id="windows">
+          <h3><i data-icon="windows"></i>Windows</h3>
+          <a href="https://github.com/Vuiora/idea-auto-collector/releases/latest/download/IdeaAutoCollector-Windows-x64.zip" data-arch="x64">x64<i data-icon="download"></i></a>
+          <a href="https://github.com/Vuiora/idea-auto-collector/releases/latest/download/IdeaAutoCollector-Windows-arm64.zip" data-arch="arm64">ARM64<i data-icon="download"></i></a>
+        </div>
+        <div id="macos">
+          <h3><i data-icon="macos"></i>macOS</h3>
+          <a href="https://github.com/Vuiora/idea-auto-collector/releases/latest/download/IdeaAutoCollector-macOS-x64.tar.gz" data-arch="x64">Intel · x64<i data-icon="download"></i></a>
+          <a href="https://github.com/Vuiora/idea-auto-collector/releases/latest/download/IdeaAutoCollector-macOS-arm64.tar.gz" data-arch="arm64">Apple silicon · ARM64<i data-icon="download"></i></a>
+        </div>
+        <div id="linux">
+          <h3><i data-icon="linux"></i>Linux</h3>
+          <a href="https://github.com/Vuiora/idea-auto-collector/releases/latest/download/IdeaAutoCollector-Linux-x64.tar.gz" data-arch="x64">x64<i data-icon="download"></i></a>
+          <a href="https://github.com/Vuiora/idea-auto-collector/releases/latest/download/IdeaAutoCollector-Linux-arm64.tar.gz" data-arch="arm64">ARM64<i data-icon="download"></i></a>
+        </div>
+      </div>
+      <p class="note" data-zh="Windows ARM64 版需要 Microsoft Edge WebView2 运行时。">Windows ARM64 requires the Microsoft Edge WebView2 Runtime.</p>
+      <div class="resources">
+        <a href="https://github.com/Vuiora/idea-auto-collector/releases/latest" data-zh="发布说明">Release notes</a>
+        <a href="https://github.com/Vuiora/idea-auto-collector/releases/latest/download/SHA256SUMS.txt" data-zh="SHA256 校验值">SHA256 checksums</a>
+        <a href="https://github.com/Vuiora/idea-auto-collector" data-zh="查看源码">Source code</a>
+        <a href="demo/Idea-Auto-Collector-Demo.html" download data-zh="离线演示">Offline demo</a>
+      </div>
+    </section>
   </main>
-  <script>
-    const tracks = document.querySelector("video").textTracks;
-    const menu = document.querySelector("#subtitles select");
-    function syncSubtitles() {
-      const active = Array.from(tracks).find(track => track.mode === "showing");
-      menu.value = active ? active.language : "";
-    }
-    if (tracks && tracks.length) {
-      menu.addEventListener("change", () => {
-        for (const track of Array.from(tracks)) {
-          track.mode = track.language === menu.value ? "showing" : "disabled";
-        }
-      });
-      tracks.addEventListener("change", syncSubtitles);
-      document.querySelector("#subtitles").hidden = false;
-      syncSubtitles();
-    }
-  </script>
+  <footer>
+    <a href="#top" class="brand"><img src="demo/logo.svg" width="26" height="26" alt="">Idea Auto Collector</a>
+    <div class="resources">
+      <a href="demo/idea-auto-collector-launch-v6-web.mp4" download data-zh="下载视频">Download MP4</a>
+      <a href="demo/Idea-Auto-Collector.en.srt" download>English SRT</a>
+      <a href="demo/Idea-Auto-Collector.zh-CN.srt" download lang="zh-CN">中文字幕</a>
+      <a href="https://github.com/Vuiora/idea-auto-collector/blob/main/LICENSE">Apache-2.0</a>
+    </div>
+  </footer>
 </body>
 </html>

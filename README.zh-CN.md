@@ -4,7 +4,7 @@
 
 Idea Auto Collector 会发现与你的想法相关的公开 GitHub 仓库和研究论文。你可以使用本地看板跟踪提交、发布和 Crossref 记录变化，并记录自己的研究决策。
 
-[观看 45 秒视频](https://vuiora.github.io/idea-auto-collector/) · [试用看板演示](https://vuiora.github.io/idea-auto-collector/demo/) · [用户指南](idea_collector/static/usage.html) · [手动设置](#手动设置) · [关注相关论文](#关注相关论文) · [截图](#截图)
+[项目主页](https://vuiora.github.io/idea-auto-collector/?lang=zh) · [观看 45 秒视频](https://vuiora.github.io/idea-auto-collector/?lang=zh#video) · [试用看板演示](https://vuiora.github.io/idea-auto-collector/demo/) · [用户指南](idea_collector/static/usage.html) · [手动设置](#手动设置) · [关注相关论文](#关注相关论文) · [截图](#截图)
 
 ![用 GitHub、Zotero、Meld 和 Kanboard 做项目调研，与用 Idea Auto Collector 关联仓库、文献和看板的操作对比。](docs/screenshots/feature-comparison.zh-CN.png)
 

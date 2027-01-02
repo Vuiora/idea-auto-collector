@@ -5,7 +5,7 @@
 
 Idea Auto Collector finds public GitHub repositories and research papers related to your ideas. Use a local Kanban board to follow commits, releases and changes to Crossref records alongside your own research decisions.
 
-[Watch the 45-second video](https://vuiora.github.io/idea-auto-collector/) · [Try the Kanban demo](https://vuiora.github.io/idea-auto-collector/demo/) · [Get started with GPT](#get-started-with-gpt) · [User guide](idea_collector/static/usage.html) · [Manual setup](#manual-setup) · [Follow related papers](#follow-related-papers) · [Screenshots](#screenshots) · [Deployment checks](docs/deployment-reliability.md)
+[Homepage](https://vuiora.github.io/idea-auto-collector/) · [Watch the 45-second video](https://vuiora.github.io/idea-auto-collector/#video) · [Try the Kanban demo](https://vuiora.github.io/idea-auto-collector/demo/) · [Get started with GPT](#get-started-with-gpt) · [User guide](idea_collector/static/usage.html) · [Manual setup](#manual-setup) · [Follow related papers](#follow-related-papers) · [Screenshots](#screenshots) · [Deployment checks](docs/deployment-reliability.md)
 
 ![How Idea Auto Collector links GitHub projects and Crossref papers to a local board, compared with GitHub, Zotero, Meld and Kanboard.](docs/screenshots/feature-comparison.png)
 
@@ -235,15 +235,15 @@ In **Projects**, choose **Timeline** to see when each project shipped a release.
 
 ## Interactive demo
 
-[Try the sample board](https://vuiora.github.io/idea-auto-collector/demo/) or choose **Offline demo** on the [video page](https://vuiora.github.io/idea-auto-collector/) to download a single HTML file. Select **Get a weekly digest of GitHub releases**, save the example and view its three matches. Check whether Release radar supports weekly delivery, then move it to **Researching**.
+[Try the sample board](https://vuiora.github.io/idea-auto-collector/demo/) or choose **Offline demo** on the [download page](https://vuiora.github.io/idea-auto-collector/#download) to download a single HTML file. Select **Get a weekly digest of GitHub releases**, save the example and view its three matches. Check whether Release radar supports weekly delivery, then move it to **Researching**.
 
 In either demo, open **Theme** in the header to choose **System**, **Light**, **Dark** or **Dimmed**. On small screens, tap the icon next to **Add idea**. **Reset demo** clears your sample changes and keeps your theme.
 
 The demo searches eight fictional projects in your browser. It uses sample activity and simulated comparisons. The installed app can search GitHub and Crossref and run optional model comparisons.
 
-[![Watch the walkthrough showing three matches for a weekly release digest](docs/demo/launch-video-poster.png)](https://vuiora.github.io/idea-auto-collector/)
+[![Watch the walkthrough showing three matches for a weekly release digest](docs/demo/launch-video-poster.png)](https://vuiora.github.io/idea-auto-collector/#video)
 
-[Watch with subtitles](https://vuiora.github.io/idea-auto-collector/) · [MP4](docs/demo/idea-auto-collector-launch-v6-web.mp4) · [English subtitles](docs/demo/Idea-Auto-Collector.en.srt) · [中文字幕](docs/demo/Idea-Auto-Collector.zh-CN.srt)
+[Watch with subtitles](https://vuiora.github.io/idea-auto-collector/#video) · [MP4](docs/demo/idea-auto-collector-launch-v6-web.mp4) · [English subtitles](docs/demo/Idea-Auto-Collector.en.srt) · [中文字幕](docs/demo/Idea-Auto-Collector.zh-CN.srt)
 
 | Project board | Feature comparison |
 | --- | --- |

@@ -4,7 +4,7 @@
 
 O Idea Auto Collector encontra repositórios públicos do GitHub e artigos de pesquisa relacionados às suas ideias. Use um quadro Kanban local para acompanhar commits, lançamentos, alterações nos registros do Crossref e suas decisões de pesquisa.
 
-[Watch the 45-second video](https://vuiora.github.io/idea-auto-collector/) · [Try the Kanban demo](https://vuiora.github.io/idea-auto-collector/demo/) · [User guide](idea_collector/static/usage.html) · [Manual setup](#configuração-manual) · [Screenshots](#capturas-de-tela)
+[Início](https://vuiora.github.io/idea-auto-collector/) · [Watch the 45-second video](https://vuiora.github.io/idea-auto-collector/#video) · [Try the Kanban demo](https://vuiora.github.io/idea-auto-collector/demo/) · [User guide](idea_collector/static/usage.html) · [Manual setup](#configuração-manual) · [Screenshots](#capturas-de-tela)
 
 ![Pesquisa de projetos com GitHub, Zotero, Meld e Kanboard em comparação com o Idea Auto Collector.](docs/screenshots/feature-comparison.png)
 

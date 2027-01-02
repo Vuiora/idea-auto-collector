@@ -4,7 +4,7 @@
 
 Idea Auto Collector findet öffentliche GitHub-Repositories und Forschungspublikationen zu deinen Ideen. Mit einem lokalen Kanban-Board kannst du Commits, Releases, Änderungen an Crossref-Datensätzen und deine eigenen Rechercheentscheidungen verfolgen.
 
-[Watch the 45-second video](https://vuiora.github.io/idea-auto-collector/) · [Try the Kanban demo](https://vuiora.github.io/idea-auto-collector/demo/) · [User guide](idea_collector/static/usage.html) · [Manual setup](#manuelle-einrichtung) · [Screenshots](#screenshots)
+[Startseite](https://vuiora.github.io/idea-auto-collector/) · [Watch the 45-second video](https://vuiora.github.io/idea-auto-collector/#video) · [Try the Kanban demo](https://vuiora.github.io/idea-auto-collector/demo/) · [User guide](idea_collector/static/usage.html) · [Manual setup](#manuelle-einrichtung) · [Screenshots](#screenshots)
 
 ![Projektrecherche mit GitHub, Zotero, Meld und Kanboard im Vergleich zu Idea Auto Collector.](docs/screenshots/feature-comparison.png)
 
