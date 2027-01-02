@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import os
-import platform
 import sys
 from importlib import import_module
 from importlib.util import find_spec
@@ -14,12 +13,12 @@ from .paths import DATABASE
 
 
 def _use_webview2():
-    """Use WebView2 only when the Qt WebEngine widget is unavailable.
+    """Prefer the responsive native WebView2 backend on Windows.
 
-    The QWidget WebEngine backend is the stable path for Windows x64.  ARM64
-    wheels may ship Qt WebView2 without Qt WebEngine, so that architecture
-    keeps the QML fallback.  The environment override remains useful for
-    diagnostics and for machines that have a broken WebEngine installation.
+    Qt WebEngine is kept as an explicit fallback because its software-
+    composited path can make the dashboard feel stalled on Windows x64. The
+    environment override remains useful for machines without a usable
+    WebView2 runtime.
     """
     if sys.platform != "win32":
         return False
@@ -29,11 +28,10 @@ def _use_webview2():
     if mode in {"webengine", "chromium"}:
         return False
     # PyInstaller's import finder does not always expose a hidden-imported
-    # Qt module through ``find_spec``.  The x64 release explicitly bundles
-    # QtWebEngine, so prefer it when running frozen.  ARM64 builds use the
-    # QtWebView2 QML fallback because their wheel does not ship WebEngine.
+    # Qt module through ``find_spec``.  Both release architectures bundle the
+    # Qt WebView2 plugin, so prefer it when running frozen.
     if getattr(sys, "frozen", False):
-        return platform.machine().lower() in {"arm64", "aarch64"}
+        return True
     return find_spec("PySide6.QtWebEngineWidgets") is None
 
 
@@ -309,12 +307,12 @@ def show_window(url, control=None):
         os.environ["QT_WEBVIEW_PLUGIN"] = "webview2"
         os.environ.setdefault("WEBVIEW2_USER_DATA_FOLDER", str(DATA / "WebView2"))
     elif sys.platform == "win32":
-        # Qt WebEngine can create its Chromium page and title while its GPU
-        # surface stays white on some Windows drivers and virtual displays.
-        # Force software compositing before QApplication initializes Qt.
+        # Keep the explicit QtWebEngine fallback conservative. WebView2 is the
+        # default Windows backend, while this override protects machines that
+        # selected QtWebEngine from white GPU surfaces.
         os.environ.setdefault(
             "QTWEBENGINE_CHROMIUM_FLAGS",
-            "--disable-gpu --disable-gpu-compositing --disable-gpu-rasterization --disable-features=VizDisplayCompositor --no-sandbox",
+            "--disable-gpu-rasterization --disable-features=VizDisplayCompositor --no-sandbox",
         )
         os.environ.setdefault("QT_OPENGL", "software")
         QCoreApplication.setAttribute(
