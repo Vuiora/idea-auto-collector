@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import platform
 import sys
 from importlib import import_module
 from importlib.util import find_spec
@@ -27,6 +28,12 @@ def _use_webview2():
         return True
     if mode in {"webengine", "chromium"}:
         return False
+    # PyInstaller's import finder does not always expose a hidden-imported
+    # Qt module through ``find_spec``.  The x64 release explicitly bundles
+    # QtWebEngine, so prefer it when running frozen.  ARM64 builds use the
+    # QtWebView2 QML fallback because their wheel does not ship WebEngine.
+    if getattr(sys, "frozen", False):
+        return platform.machine().lower() in {"arm64", "aarch64"}
     return find_spec("PySide6.QtWebEngineWidgets") is None
 
 
@@ -290,7 +297,7 @@ def _tray_callback(app, window, splash, control):
 
 
 def show_window(url, control=None):
-    from PySide6.QtCore import QTimer
+    from PySide6.QtCore import QCoreApplication, QTimer, Qt
     from PySide6.QtGui import QCursor, QIcon
     from PySide6.QtWidgets import QApplication, QMainWindow
 
@@ -301,6 +308,17 @@ def show_window(url, control=None):
     if webview2:
         os.environ["QT_WEBVIEW_PLUGIN"] = "webview2"
         os.environ.setdefault("WEBVIEW2_USER_DATA_FOLDER", str(DATA / "WebView2"))
+    elif sys.platform == "win32":
+        # Qt WebEngine can create its Chromium page and title while its GPU
+        # surface stays white on some Windows drivers and virtual displays.
+        # Force software compositing before QApplication initializes Qt.
+        os.environ.setdefault(
+            "QTWEBENGINE_CHROMIUM_FLAGS",
+            "--disable-gpu --disable-gpu-compositing",
+        )
+        QCoreApplication.setAttribute(
+            Qt.ApplicationAttribute.AA_UseSoftwareOpenGL, True
+        )
     app = QApplication(["IdeaAutoCollectorWindow"])
     app.setApplicationName("Idea Auto Collector")
     app.setWindowIcon(QIcon(str(STATIC / "brand.svg")))
