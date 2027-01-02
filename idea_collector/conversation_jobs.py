@@ -7,6 +7,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 from .conversations import ConversationScanner, SourceConfig
+from .conversations.scanner import candidates_from_turns
 from .store import CONVERSATION_PROVIDERS
 
 
@@ -39,8 +40,7 @@ def _prepare_scan(store, source=None, since=None):
     return run, sources, cutoff
 
 
-def _in_range(candidate, cutoff):
-    timestamp = candidate.get("created_at")
+def _in_range(timestamp, cutoff):
     if not isinstance(timestamp, str):
         return False
     try:
@@ -56,7 +56,7 @@ def _run_scan(store, run, sources, cutoff):
         try:
             # Reject a changed root even if the old path was replaced by a symlink.
             root = Path(store._conversation_path(item["root"]))
-            scanner = ConversationScanner(allowed_roots=[root])
+            scanner = ConversationScanner(allowed_roots=[root], extract_candidates=cutoff is None)
             config = SourceConfig(item["provider"], root)
             # A filtered pass must not advance the normal incremental cursor
             # past excluded records, or prevent a subsequent historical scan.
@@ -65,16 +65,11 @@ def _run_scan(store, run, sources, cutoff):
             files += result.source_files
             records += result.records_seen
             if cutoff:
-                eligible = []
-                for row in result.candidates:
-                    evidence = [
-                        entry
-                        for entry in row.get("evidence") or [row]
-                        if _in_range(entry, cutoff)
-                    ]
-                    if evidence:
-                        eligible.append(dict(row, evidence=evidence))
-                result.candidates = eligible
+                # Filter before grouping so each candidate and its evidence
+                # originate from the same in-range turns.
+                result.candidates = candidates_from_turns(
+                    turn for turn in result.turns if _in_range(turn.created_at, cutoff)
+                )
                 result.cursors.clear()
             stats = store.save_conversation_scan(item["id"], result)
             added += stats["candidates"]

@@ -182,5 +182,35 @@ test("local keyword suggestions preserve manual rules and ignore late replies in
   await waitValue(query, "time series forecasting");
   await page.fill(query, "");
   await submit("#editor [type=submit]", "ideas", fallback);
+  await page.waitForSelector("#editor", {state: "hidden"});
+
+  // A slow save must not unlock on a query edit or clear a newer draft.
+  const ideas = url + "api/ideas";
+  let releaseSave;
+  const held = new Promise(resolve => { releaseSave = resolve; });
+  await page.route(ideas, async route => {
+    await held;
+    await route.continue();
+  }, {times: 1});
+  await page.click("#add");
+  await page.fill("#editor [name=title]", "First draft");
+  await page.fill(query, "first");
+  const sending = page.waitForRequest(ideas);
+  await save.click();
+  const request = await sending;
+  try {
+    await page.fill(query, "next");
+    assert.ok(await save.isDisabled(), "editing keywords must not re-enable an in-flight save");
+    await page.click("#editor [data-close]");
+    await page.click("#add");
+    await page.fill("#editor [name=title]", "Next draft");
+    assert.ok(await save.isDisabled());
+  } finally {
+    releaseSave();
+  }
+  assert.equal((await request.response()).status(), 202);
+  await page.waitForSelector("#editor [type=submit]:enabled");
+  assert.equal(await page.inputValue("#editor [name=title]"), "Next draft");
+  assert.equal(await page.inputValue(query), "next");
   assert.deepEqual(errors, []);
 });

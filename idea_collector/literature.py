@@ -109,21 +109,30 @@ def normalize_doi(doi: str) -> str:
         raise ValueError("DOI 格式无效")
     if value.lower().startswith(("doi.org/", "dx.doi.org/")):
         value = "https://" + value
-    if value.lower().startswith(("https://", "http://")):
+    is_url = value.lower().startswith(("https://", "http://"))
+    if is_url:
         try:
             parsed = urlsplit(value)
             if (
                 parsed.netloc.lower() not in {"doi.org", "dx.doi.org", "www.doi.org"}
                 or parsed.query
                 or parsed.fragment
-                or re.search(r"%(?![a-fA-F0-9]{2})", parsed.path)
             ):
                 raise ValueError
-            value = unquote(parsed.path.removeprefix("/"), errors="strict")
+            value = parsed.path.removeprefix("/")
         except ValueError:
             raise ValueError("DOI 格式无效") from None
     elif value.lower().startswith("doi:"):
         value = value[4:].strip()
+    # A Crossref path segment encodes the first slash. A bare DOI with a
+    # literal slash may contain literal percent sequences in its suffix.
+    if is_url or re.match(r"10\.[0-9]{4,9}%2[fF]", value):
+        if re.search(r"%(?![a-fA-F0-9]{2})", value):
+            raise ValueError("DOI 格式无效")
+        try:
+            value = unquote(value, errors="strict")
+        except UnicodeError:
+            raise ValueError("DOI 格式无效") from None
     # Legacy suffixes can end in punctuation (including parentheses). Never
     # modify the suffix or let a resolver interpret a dot segment as traversal.
     if not _DOI.fullmatch(value) or any(p in ("", ".", "..") for p in value.split("/")):

@@ -36,19 +36,24 @@ def _anchor(stream, offset: int) -> str:
     return hashlib.sha256(start + end).hexdigest()
 
 
+_VISIBLE_TYPES = {"text", "input_text", "output_text", "parts", "multimodal_text"}
+
+
 def _visible_text(content: Any) -> str:
     if isinstance(content, str):
         return content
     if isinstance(content, list):
         return "\n".join(filter(None, map(_visible_text, content)))
     if isinstance(content, dict):
-        # Tool results, thinking blocks and attachments may contain nested text.
-        kind = str(content.get("type", "text")).lower()
-        if kind in {"text", "input_text", "output_text"}:
-            value = content.get("text")
-            return value if isinstance(value, str) else ""
-        if kind == "parts":
+        # Check the envelope before descending into parts. Both fields can
+        # identify tool results, thinking blocks or attachments.
+        for field in ("type", "content_type"):
+            if field in content and str(content[field]).lower() not in _VISIBLE_TYPES:
+                return ""
+        value = content.get("text")
+        if str(content.get("type", "")).lower() == "parts" or not value:
             return _visible_text(content.get("parts"))
+        return value if isinstance(value, str) else ""
     return ""
 
 
@@ -126,7 +131,12 @@ def _generic_turn(record, provider, conversation_id, line):
     if role != "user":
         return None
     content = data.get("content")
-    if isinstance(content, dict) and "parts" in content and "type" not in content:
+    if (
+        isinstance(content, dict)
+        and "parts" in content
+        and "type" not in content
+        and "content_type" not in content
+    ):
         content = content["parts"]
     if content is None or content == []:
         content = data.get("text") or data.get("parts") or record.get("message")
@@ -258,7 +268,7 @@ class JsonlAdapter(ConversationAdapter):
     """Parse JSONL exports and whole JSON conversation snapshots."""
 
     provider = "jsonl"
-    parser_version = "jsonl-2"
+    parser_version = "jsonl-3"
 
     def __init__(self, provider: str = "jsonl"):
         self.provider = provider
@@ -404,7 +414,7 @@ class JsonlAdapter(ConversationAdapter):
 
 
 class JsonAdapter(JsonlAdapter):
-    parser_version = "json-2"
+    parser_version = "json-3"
 
     def __init__(self, provider: str = "json"):
         super().__init__(provider)
@@ -414,7 +424,7 @@ class CodexAdapter(JsonlAdapter):
     """Read Codex session IDs and visible messages, excluding private tooling."""
 
     provider = "codex"
-    parser_version = "codex-rollout-2"
+    parser_version = "codex-rollout-3"
     _name = re.compile(r"rollout-.*\.jsonl(?:\.zst)?$", re.I)
 
     def __init__(self):
@@ -502,7 +512,7 @@ class ClaudeAdapter(JsonlAdapter):
     """Read Claude Code transcripts and explicitly exported Claude chats."""
 
     provider = "claude"
-    parser_version = "claude-export-2"
+    parser_version = "claude-export-3"
 
     def __init__(self):
         super().__init__(self.provider)
@@ -512,7 +522,7 @@ class AntigravityAdapter(JsonlAdapter):
     """Read an explicit Antigravity JSON or JSONL export directory."""
 
     provider = "antigravity"
-    parser_version = "antigravity-export-2"
+    parser_version = "antigravity-export-3"
 
     def __init__(self):
         super().__init__(self.provider)

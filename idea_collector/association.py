@@ -13,13 +13,29 @@ ENGINE = "RepoSim4Py"
 MODEL = "UniXCoder-AdvTest"
 # The same ordering is used for both sides of a repository comparison.
 _VIEW_LIMITS = {"code": 12, "doc": 12, "requirement": 12, "readme": 24}
+_INVALID_VECTORS = "RepoSim4Py encoder 返回向量格式无效"
+
+
+def _embed(texts, *, width=None):
+    """Validate the full batch before assigning vectors to inputs or pooling views."""
+    vectors = reposim.embed(texts)
+    if not isinstance(vectors, (list, tuple)) or len(vectors) != len(texts):
+        raise reposim.RepoSimUnavailable(_INVALID_VECTORS)
+    for vector in vectors:
+        if not isinstance(vector, (list, tuple)) or not vector:
+            raise reposim.RepoSimUnavailable(_INVALID_VECTORS)
+        if width is None:
+            width = len(vector)
+        elif len(vector) != width:
+            raise reposim.RepoSimUnavailable(_INVALID_VECTORS)
+    return vectors
 
 
 def _cosine(left, right):
     dot = sum(a * b for a, b in zip(left, right, strict=True))
     norm = math.sqrt(sum(a * a for a in left) * sum(b * b for b in right))
     if not norm or not math.isfinite(norm) or not math.isfinite(dot):
-        raise reposim.RepoSimUnavailable("RepoSim4Py encoder 返回向量格式无效")
+        raise reposim.RepoSimUnavailable(_INVALID_VECTORS)
     return max(-1.0, min(1.0, dot / norm))
 
 
@@ -39,7 +55,7 @@ def _score(query, records, papers):
     if not records:
         return []
     texts, bases = zip(*(_metadata(item, papers) for item in records))
-    target, *vectors = reposim.embed([query, *texts])
+    target, *vectors = _embed([query, *texts])
     return [
         dict(item, similarity={"score": _cosine(target, vector), "basis": basis})
         for item, basis, vector in zip(records, bases, vectors, strict=True)
@@ -100,9 +116,9 @@ def _pinned_sample(project):
     return {}, None, "no_commit"
 
 
-def _pool(views):
+def _pool(views, width):
     """One mean vector for each non-empty RepoSim4Py view."""
-    vectors = reposim.embed([text for values in views.values() for text in values])
+    vectors = _embed([text for values in views.values() for text in values], width=width)
     start = 0
     means = {}
     for key, values in views.items():
@@ -140,14 +156,15 @@ def compare(brief, rules, records, *, papers=False, language="zh", reference=Non
     messages = require_language(language)
     modules = [f"{rule['name']}: {', '.join(rule['terms'])}" for rule in rules]
     # Load the local model before making any requests for public snapshots.
-    vectors = reposim.embed([*modules, *([brief] if brief and not reference else [])])
+    vectors = _embed([*modules, *([brief] if brief and not reference else [])])
+    width = len(vectors[0]) if vectors else None
     module_vectors = vectors[:len(modules)]
     ref_url = None
     if reference:
         ref_views, ref_url, _ = _pinned_sample(reference)
         if not ref_views:
             raise RuntimeError("无法读取参考仓库的公开样本，请更新项目或改用功能说明")
-        target = _pool(ref_views)
+        target = _pool(ref_views, width)
         local = reference["full_name"]
     else:
         target = vectors[-1] if brief else _mean(module_vectors)
@@ -163,9 +180,9 @@ def compare(brief, rules, records, *, papers=False, language="zh", reference=Non
         text, basis = _metadata(record, papers)
         if reference or views:
             basis = "pair" if reference else "snapshot"
-            means = _pool(views) if views else {}
+            means = _pool(views, width) if views else {}
         else:
-            means = {"text": reposim.embed([text])[0]}
+            means = {"text": _embed([text], width=width)[0]}
         score, per_view = _measure(target, means) if means else (None, {})
         if score is None:
             reason = messages.no_views

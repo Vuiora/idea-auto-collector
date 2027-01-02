@@ -217,6 +217,22 @@ class ClientReportTests(unittest.TestCase):
         )
         self.assertFalse(self.db.exists())
 
+    def test_duplicate_fields_reject_the_entire_report_before_import(self):
+        args = ("--import-conversations", "codex")
+        payload = (
+            '[{"title":"有效候选","detail":"正常摘要","category":"技术研究"},'
+            '{"title":"原始标题","title":"覆盖标题","detail":"另一摘要","category":"产品设计"}]'
+        ).encode("utf-8")
+        self.report.write_bytes(payload)
+        self.cli(*args, str(self.report), error="重复字段")
+        self.assertFalse(self.db.exists())
+
+        store = Radar(self.db)
+        escaped = payload.replace(b',"title"', br',"\u0074itle"')
+        self.cli(*args, "-", stdin=escaped, error="重复字段")
+        self.assertEqual(store.conversation_candidates(), [])
+        self.assertEqual(store.state()["runs"], [])
+
     def test_byte_limit_is_enforced_for_both_file_and_stdin(self):
         args = ("--import-conversations", "codex")
         exact = encode([suggestion()]).ljust(32 * 1024)

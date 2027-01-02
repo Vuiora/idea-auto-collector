@@ -10,7 +10,7 @@ import sys
 import tempfile
 import threading
 import webbrowser
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -91,7 +91,19 @@ def run(*, port=8766, db=None, open_on_start=False):
 
     child = None
     labels = tray_language()
-    with dashboard(db, port) as url:
+
+    def wait_for_window():
+        if child is not None:
+            try:
+                child.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                child.terminate()
+                child.wait(timeout=5)
+
+    with dashboard(db, port) as url, ExitStack() as shutdown:
+        # Removing the control directory signals the window to quit. Reap it
+        # afterwards, before the dashboard stops, even if the tray loop raises.
+        shutdown.callback(wait_for_window)
         with tempfile.TemporaryDirectory(prefix="idea-window-") as folder:
 
             def open_item(_icon=None, _item=None):
@@ -131,12 +143,6 @@ def run(*, port=8766, db=None, open_on_start=False):
             if open_on_start:
                 open_item()
             icon.run()
-        if child is not None:
-            try:
-                child.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                child.terminate()
-                child.wait(timeout=5)
 
 
 def main(argv=None):

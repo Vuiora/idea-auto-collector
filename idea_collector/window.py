@@ -132,6 +132,38 @@ def _webview2_view(window, splash, url):
     return view
 
 
+def _tray_callback(app, window, splash, control):
+    focus = control / "focus"
+    pending = False
+
+    def check_tray():
+        nonlocal pending
+        if not control.is_dir():
+            pending = False
+            splash.close()
+            window.close()
+            app.quit()
+            return
+        if focus.exists():
+            focus.unlink(missing_ok=True)
+            pending = True
+            if splash.isVisible():
+                splash.raise_()
+                return
+        # Both surfaces are visible during the fade. Activate only after handoff.
+        if not pending or splash.isVisible():
+            return
+        pending = False
+        if window.isMinimized():
+            window.showNormal()
+        elif not window.isVisible():
+            window.show()
+        window.raise_()
+        window.activateWindow()
+
+    return check_tray
+
+
 def show_window(url, control=None):
     from PySide6.QtCore import QTimer
     from PySide6.QtGui import QCursor, QIcon
@@ -168,23 +200,8 @@ def show_window(url, control=None):
     window.dashboard_view = (_webview2_view if webview2 else _webengine_view)(window, splash, url)
     splash.start()
     if control is not None:
-
-        def check_tray():
-            if not control.is_dir():
-                window.close()
-                app.quit()
-            elif (control / "focus").exists():
-                (control / "focus").unlink(missing_ok=True)
-                if not window.isVisible():
-                    splash.raise_()
-                    return
-                if window.isMinimized():
-                    window.showNormal()
-                window.raise_()
-                window.activateWindow()
-
         timer = QTimer(window)
-        timer.timeout.connect(check_tray)
+        timer.timeout.connect(_tray_callback(app, window, splash, control))
         timer.start(250)
     return app.exec()
 

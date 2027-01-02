@@ -180,6 +180,42 @@ class ConversationTests(unittest.TestCase):
             [c["conversation_id"] for c in regular.candidates], ["session-id"]
         )
 
+    def test_codex_incremental_batch_keeps_dated_copy_of_duplicate_forms(self):
+        stamp = "2026-12-30T10:01:00Z"
+        text = "建议增加一个离线日历导出功能"
+        for identifier in ("m1", None):
+            for dated_first in (False, True):
+                with self.subTest(identifier=identifier, dated_first=dated_first):
+                    path = self._write(
+                        [dict(type="session_meta", payload=dict(id="session-id"))],
+                        "rollout-1.jsonl",
+                    )
+                    initial = self._scan("codex")
+                    event = dict(
+                        type="event_msg",
+                        payload=dict(type="user_message", id=identifier, message=text),
+                    )
+                    reply = dict(
+                        type="response_item",
+                        timestamp=stamp,
+                        payload=dict(type="message", id=identifier, role="user", content=text),
+                    )
+                    records = [reply, event] if dated_first else [event, reply]
+                    with path.open("ab") as stream:
+                        for record in records:
+                            stream.write(json.dumps(record).encode() + b"\n")
+                    batch = self._scan("codex", initial.cursors)
+                    self.assertEqual(batch.records_seen, 2)
+                    (turn,) = batch.turns
+                    (candidate,) = batch.candidates
+                    (evidence,) = candidate["evidence"]
+                    self.assertEqual(turn.created_at, stamp)
+                    self.assertEqual(candidate["created_at"], stamp)
+                    self.assertEqual(evidence["created_at"], stamp)
+                    self.assertEqual(evidence["message_id"], turn.message_id)
+                    self.assertEqual(evidence["locator_hash"], turn.source_locator)
+                    self.assertFalse(self._scan("codex", batch.cursors).candidates)
+
     def test_claude_export_and_native_duplicate_keep_both_evidence_records(self):
         text = "我想做一个离线数据看板"
         path = self.root / "export.json"
@@ -417,6 +453,57 @@ class ConversationTests(unittest.TestCase):
             third = scanner.scan([config], saved)
             self.assertEqual([turn.message_id for turn in third.turns], ["m3"])
             self.assertEqual(third.records_seen, 1)
+
+    def test_export_parts_include_only_visible_user_text(self):
+        idea = "建议增加本地项目检索功能"
+        detail = "允许按编程语言筛选"
+        private = "建议增加附件中的内部项目"
+        parts = [
+            idea,
+            dict(type="input_text", text=detail),
+            dict(type="tool_result", parts=[private]),
+            dict(content_type="attachment", text=private),
+            dict(content_type="thinking", parts=[private]),
+            dict(type="text", content_type="tool_result", text=private),
+        ]
+        messages = [
+            dict(id="visible", role="user", content=dict(type="text", parts=parts)),
+            dict(
+                id="mixed",
+                role="user",
+                content=dict(content_type="multimodal_text", parts=parts),
+            ),
+            dict(
+                id="tool",
+                role="user",
+                content=dict(content_type="tool_result", parts=[private]),
+            ),
+        ]
+        (self.root / "export.json").write_text(
+            json.dumps({"messages": messages}), encoding="utf-8"
+        )
+        for provider in ("json", "claude", "antigravity"):
+            with self.subTest(provider=provider):
+                result = self._scan(provider)
+                self.assertEqual(
+                    [t.message_id for t in result.turns], ["visible", "mixed"]
+                )
+                self.assertEqual(
+                    [t.text for t in result.turns], [idea + "\n" + detail] * 2
+                )
+                self.assertEqual(len(result.candidates), 1)
+                self.assertNotIn(private, repr(result))
+
+    def test_old_snapshot_cursor_retries_missed_text_parts_once(self):
+        message = dict(role="user", content=dict(type="text", parts=["建议增加定时提醒"]))
+        (self.root / "export.json").write_text(json.dumps([message]), encoding="utf-8")
+        old = {
+            key: dict(cursor.to_dict(), parser_version="json-2")
+            for key, cursor in self._scan("json").cursors.items()
+        }
+        result = self._scan("json", old)
+        self.assertEqual([turn.text for turn in result.turns], ["建议增加定时提醒"])
+        self.assertEqual(self._scan("json", result.cursors).turns, [])
 
     def test_json_export_is_supported_by_claude_and_antigravity_adapters(self):
         with tempfile.TemporaryDirectory() as temp:

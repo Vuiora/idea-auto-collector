@@ -106,6 +106,37 @@ async function startBoard(t, {section = "projects"} = {}) {
   return {page, card, open, compare, detail, url, endpoint: url + "api/module-comparisons"};
 }
 
+test("a filtered Kanban keeps a confirmed stage across a failed refresh and rolls back a rejected move", options, async t => {
+  const board = await startBoard(t);
+  if (!board) return;
+  const {page, url} = board;
+  await page.click('nav a[href="#ideas"]');
+  await page.click('.groupLink[data-related="2"]');
+  await page.click('[data-group="stage"]');
+  const menu = page.locator('[data-id="demo/a"] .cardStage');
+  const column = () => menu.evaluate(el => el.closest("[data-stage]").dataset.stage);
+  assert.equal(await page.innerText("#count"), "1");
+  assert.equal(await column(), "待评估");
+
+  // The write reaches SQLite, but the subsequent read fails.
+  await page.route(url + "api/state", route => route.fulfill({status: 503, json: {error: "offline"}}), {times: 1});
+  await menu.selectOption("调研中");
+  await page.waitForSelector("#problem");
+  assert.equal(await column(), "调研中");
+  await page.click('#selection [data-papers="2"]');
+  assert.equal(await page.innerText("#count"), "0");
+  await page.click('#selection [data-related="2"]');
+  assert.equal(await page.innerText("#count"), "1");
+  assert.equal(await column(), "调研中");
+
+  await page.route(url + "api/stage", route => route.fulfill({status: 503, json: {error: "move rejected"}}), {times: 1});
+  await menu.selectOption("已采纳");
+  await page.locator("#toast").filter({hasText: "move rejected"}).waitFor();
+  assert.equal(await menu.inputValue(), "调研中");
+  assert.equal(await column(), "调研中");
+  assert.match(await page.innerText("#selection"), /Docs/);
+});
+
 test("Markdown notes stay linked across edits and Kanban moves", options, async t => {
   const board = await startBoard(t, {section:"ideas"});
   if (!board) return;

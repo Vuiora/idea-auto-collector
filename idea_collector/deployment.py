@@ -132,6 +132,17 @@ def _schedule(plan, ids):
         )
     if pressure == "critical":
         entries = []
+    # Tasks can arrive out of dependency order. Keep only chains reachable
+    # from runnable roots, preserving the planner's order and wave metadata.
+    runnable = set()
+    while True:
+        previous = len(runnable)
+        for entry in entries:
+            if runnable.issuperset(entry["after"]):
+                runnable.add(entry["id"])
+        if len(runnable) == previous:
+            break
+    entries = [entry for entry in entries if entry["id"] in runnable]
     return dict(
         execution_plan=entries,
         pressure=pressure,

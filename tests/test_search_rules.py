@@ -128,6 +128,20 @@ class SearchRuleTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             search_rules.parse("workflow -a,b|c")
 
+    def test_cli_flags_do_not_end_a_local_list_or_expose_following_terms(self):
+        query = "workflow -demo,--preview,nightly ?docs, --json,examples automation language:Python"
+        variants, target, repos = github._search_plan(query)
+        terms, _, papers = literature._search_plan(query)
+        self.assertEqual(variants, ["workflow automation language:Python"])
+        self.assertEqual(target, "workflow automation")
+        self.assertEqual(terms, target)
+        self.assertFalse(repos.accepts(project("workflow", "Supports --preview")))
+        self.assertFalse(papers.accepts({"title": "Nightly workflow automation"}))
+        works = [{"title": "Workflow"}, {"title": "Workflow examples"},
+                 {"title": "Workflow examples with --json"}]
+        self.assertEqual(papers.prioritize(works), works[::-1])
+        self.assertEqual(search_rules.parse("workflow --preview").positive, ["workflow", "--preview"])
+
     def test_translated_queries_keep_unmapped_terms_and_preserve_quoted_text(self):
         self.assertEqual(github._keywords("珊瑚礁协作自动化"), "珊瑚礁 collaboration automation")
         self.assertEqual(github._keywords('"项目管理" in:name,description'), '"项目管理" in:name,description')

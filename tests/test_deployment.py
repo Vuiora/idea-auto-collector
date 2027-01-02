@@ -20,6 +20,50 @@ from idea_collector.store import Radar
 from tools.check_deployments import ROOT, get, listener, prompt_command, stop
 
 
+class ScheduleTests(unittest.TestCase):
+    def schedule(self, *tasks, held=(), deferred=()):
+        plan = dict(
+            schema_version="swarm-it.plan.v1",
+            hold_list=[{"id": key} for key in held],
+            missed_parallelism={"items": [
+                {"kind": "host_capacity_deferred", "task": key} for key in deferred
+            ]},
+            host_capacity={"pressure_level": "healthy"},
+            execution_plan=[
+                dict(bucket="P1-WAVE", window_fit="FIT", conflict_notes=[], subwave=0, **task)
+                for task in tasks
+            ],
+        )
+        return deployment._schedule(plan, {task["id"] for task in tasks})
+
+    def test_blocked_dependencies_do_not_leave_an_approvable_plan(self):
+        for blockers in ({"held": ["a"]}, {"deferred": ["a"]}):
+            with self.subTest(blockers=blockers):
+                result = self.schedule(
+                    dict(id="c", wave=2, serialized_after=["b"]),
+                    dict(id="b", wave=1, depends_on=["a"]),
+                    dict(id="a", wave=0),
+                    **blockers,
+                )
+                self.assertEqual(result["execution_plan"], [])
+                self.assertEqual(result["deferred"], 3)
+
+    def test_blocked_branch_does_not_drop_independent_tasks_or_reorder_plan(self):
+        result = self.schedule(
+            dict(id="blocked", wave=1, depends_on=["a", "b"]),
+            dict(id="later", wave=1, serialized_after=["b"]),
+            dict(id="a", wave=0),
+            dict(id="b", wave=0),
+            dict(id="parallel", wave=0),
+            held=["a"],
+        )
+        tasks = result["execution_plan"]
+        self.assertEqual([task["id"] for task in tasks], ["later", "b", "parallel"])
+        self.assertEqual(tasks[0]["after"], ["b"])
+        self.assertEqual(result["deferred"], 2)
+        self.assertEqual(result["held"], ["a"])
+
+
 class DeploymentTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()

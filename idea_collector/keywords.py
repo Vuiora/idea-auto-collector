@@ -287,9 +287,14 @@ def suggest(title: str, detail: str) -> dict:
         and len(subjects[1].split()) <= 2
     ):
         core.insert(1, subjects[1])
-    if len(" ".join(core).split()) > 4:
-        # If an unfamiliar noun phrase is long, keep its head and the whole method.
-        core[0] = " ".join(core[0].split()[-(4 - len(core[1].split())):])
-    terms = list(dict.fromkeys(core + choices + heading))[:8]
     query = list(dict.fromkeys(" ".join(core).split()))
+    if core[-1] in _METHODS and " " in core[-1]:
+        # Count shared words only once, in the method. Otherwise a subject
+        # like "text" splits "full text search" and wastes a subject slot.
+        method = core[-1].split()
+        query = [word for word in query if word not in method] + method
+        if len(query) > 4:
+            query = query[-4:]
+            core[0] = " ".join(query[:-len(method)])
+    terms = list(dict.fromkeys(core + choices + heading))[:8]
     return {"query": " ".join(query), "terms": terms}

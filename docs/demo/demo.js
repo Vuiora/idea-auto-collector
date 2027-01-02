@@ -246,9 +246,21 @@ function render(){
   if(view==="timeline")renderTimeline(a);else if(view==="table")renderTable(a);else renderBoard(a);
 }
 function wireOpen(){document.querySelectorAll("[data-open]").forEach(x=>x.onclick=e=>{e.stopPropagation();openDetails(x.dataset.open,Number(x.dataset.event))})}
+function changeStage(project,stage){
+  if(!project||!stages.includes(stage))return;
+  // Rebuilding a narrow board must not jump back to the first column.
+  const left=$("results").querySelector(".board")?.scrollLeft;
+  project.stage=stage;
+  save();
+  render();
+  if(left)$("results").querySelector(".board").scrollLeft=left;
+  toast(`Moved ${project.title} to ${stage}`);
+}
 function wireBoard(){
   wireOpen();
-  document.querySelectorAll("select[data-stage]").forEach(sel=>{sel.onchange=()=>{const p=projects.find(x=>x.key===sel.dataset.stage);p.stage=sel.value;save();render();toast(`Moved ${p.title} to ${p.stage}`)}});
+  document.querySelectorAll("select[data-stage]").forEach(sel=>{
+    sel.onchange=()=>changeStage(projects.find(x=>x.key===sel.dataset.stage),sel.value);
+  });
   if(group!=="stage")return;
   let moving=null;
   document.querySelectorAll(".kanbanCard").forEach(c=>{
@@ -258,7 +270,11 @@ function wireBoard(){
   document.querySelectorAll(".column").forEach(col=>{
     col.ondragover=e=>{e.preventDefault();col.classList.add("over")};
     col.ondragleave=()=>col.classList.remove("over");
-    col.ondrop=e=>{e.preventDefault();col.classList.remove("over");if(!moving)return;const p=projects.find(x=>x.key===moving.dataset.key);if(stages.includes(col.dataset.stage)){p.stage=col.dataset.stage;save();render();toast(`Moved ${p.title} to ${p.stage}`)}};
+    col.ondrop=e=>{
+      e.preventDefault();
+      col.classList.remove("over");
+      if(moving)changeStage(projects.find(x=>x.key===moving.dataset.key),col.dataset.stage);
+    };
   });
 }
 function openEditor(){
@@ -284,7 +300,10 @@ function openDetails(key,selectedEvent){
   $("drawer").scrollTop=0;
   $("detail").querySelector(".selected")?.scrollIntoView({block:"center"});
   $("compareChoice").onchange=()=>openDetails($("compareChoice").value);
-  $("drawerStage").onchange=()=>{p.stage=$("drawerStage").value;$("drawerStage").style.setProperty("--lane",stageColors[p.stage]);save();render();toast(`Moved ${p.title} to ${p.stage}`)};
+  $("drawerStage").onchange=()=>{
+    changeStage(p,$("drawerStage").value);
+    $("drawerStage").style.setProperty("--lane",stageColors[p.stage]);
+  };
 }
 function compareReason(p){
   if(p.key==="release-radar")return "Both track releases across repositories. Release radar added a digest in v1.12.0. The release notes leave one question open. Can it send the digest every week?";

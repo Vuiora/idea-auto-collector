@@ -22,6 +22,17 @@ def board_key(path: Path) -> str:
     return hashlib.sha256(location.encode("utf-8")).hexdigest()[:20]
 
 
+class _DuplicateField(Exception):
+    pass
+
+
+def _unique_fields(pairs: list[tuple[str, object]]) -> dict:
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise _DuplicateField
+    return fields
+
+
 def _read_report(report: str) -> list:
     try:
         if report == "-":
@@ -34,7 +45,9 @@ def _read_report(report: str) -> list:
     if len(raw) > MAX_BYTES:
         raise ValueError("客户端报告不能超过 32 KB")
     try:
-        items = json.loads(raw.decode("utf-8-sig"))
+        items = json.loads(raw.decode("utf-8-sig"), object_pairs_hook=_unique_fields)
+    except _DuplicateField:
+        raise ValueError("客户端报告中同一候选不能包含重复字段") from None
     except (ValueError, RecursionError):
         raise ValueError("客户端报告必须为 UTF-8 JSON") from None
     if not isinstance(items, list) or len(items) > 3:

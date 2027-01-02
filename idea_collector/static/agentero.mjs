@@ -612,11 +612,13 @@ export function mountProjects(root, projects, focus, data, ui) {
     if (sampled && ["all","fork"].includes(projectMode)) notes.push(t(
       `抽样的 ${sampled} 个 Fork 中，${active} 个近 30 天有推送。`,
       `${active} of ${sampled} sampled forks had pushes in the last 30 days.`));
-    if (["all","reference"].includes(projectMode)) {
+    if (projectMode==="all" || (projectMode==="reference" && referenceDirection!=="out")) {
       if (incoming) notes.push(t(`检索到 ${incoming} 个仓库提及本项目。`,
         `Found mentions in ${incoming} ${incoming===1?"repository":"repositories"}.`));
       else if (incoming===0 && projectMode==="reference") notes.push(t(
         "本次检索未发现提及本项目的仓库。","No incoming mentions found in this search."));
+    }
+    if (projectMode==="all" || (projectMode==="reference" && referenceDirection!=="in")) {
       if (p.readme_repos) notes.push(t(`README 链接到 ${p.readme_repos} 个仓库。`,
         `README links to ${p.readme_repos} ${p.readme_repos===1?"repository":"repositories"}.`));
     }

@@ -184,6 +184,17 @@ def _validate_name(name):
         raise RuntimeError("GitHub 项目名应为 owner/repo")
 
 
+def _timestamp(value):
+    """Validate GitHub UTC timestamps before the timeline slices their date."""
+    if not isinstance(value, str) or value[10:11] != "T":
+        return None
+    try:
+        stamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return stamp if stamp.tzinfo and stamp.date().isoformat() == value[:10] else None
+
+
 def _add_commits(project, commits):
     """Keep the branch tip and sample up to five well-spaced historical dates."""
     by_day = {}
@@ -192,15 +203,16 @@ def _add_commits(project, commits):
             commit = item["commit"]
             title = commit["message"].strip().splitlines()[0][:180]
             when = commit["committer"]["date"]
-            day = datetime.strptime(when, "%Y-%m-%dT%H:%M:%SZ").date()
+            stamp = _timestamp(when)
             sha = item["sha"]
-            if not re.fullmatch("[0-9a-f]{40}", sha):
+            if stamp is None or not re.fullmatch("[0-9a-f]{40}", sha):
                 continue
         except (KeyError, IndexError, TypeError, AttributeError, ValueError):
             continue
         link = f"{project['url']}/commit/{sha}"
         if index == 0:
             project.update(activity=title, activity_url=link, activity_at=when)
+        day = stamp.date()
         by_day.setdefault(day, {"at": day.isoformat(), "text": title, "url": link})
     if not by_day or "events" not in project:
         return
@@ -224,7 +236,9 @@ def _project(item, *, history=True):
     name = item["full_name"]
     _validate_name(name)
     url = "https://github.com/" + name
-    pushed = item.get("pushed_at") or ""
+    pushed = item.get("pushed_at")
+    if _timestamp(pushed) is None:
+        pushed = ""
     project = dict(
         full_name=name,
         url=url,
@@ -293,11 +307,8 @@ def search_projects(query: str, limit: int = 5) -> list[dict]:
 
     def score(entry):
         position, item = entry
-        try:
-            pushed = datetime.strptime(item["pushed_at"], "%Y-%m-%dT%H:%M:%SZ")
-            age = (now - pushed.replace(tzinfo=timezone.utc)).days
-        except (KeyError, ValueError, TypeError):
-            age = 9999
+        pushed = _timestamp(item.get("pushed_at"))
+        age = (now - pushed).days if pushed else 9999
         # Keep relevance primary while demoting stale high-ranking projects.
         return position + (0 if age <= 90 else 3 if age <= 365 else 9)
 
@@ -308,6 +319,14 @@ def search_projects(query: str, limit: int = 5) -> list[dict]:
         return list(executor.map(_project, candidates[:limit]))
 
 
+class _PartialSnapshot(Exception):
+    """Pass usable files through lru_cache without caching an incomplete sample."""
+
+    def __init__(self, files):
+        super().__init__("GitHub 文件样本不完整")
+        self.files = files
+
+
 def public_snapshot(name: str, sha: str) -> dict[str, str]:
     """Read a bounded, commit-pinned sample, rechecking visibility even on cache hits."""
     _validate_name(name)
@@ -316,7 +335,10 @@ def public_snapshot(name: str, sha: str) -> dict[str, str]:
     repo = _network_node(_get(f"repos/{name}"))
     if not repo or repo["id"] != name.lower():
         raise RuntimeError("只支持公开 GitHub 项目")
-    return _snapshot_files(name, sha).copy()
+    try:
+        return _snapshot_files(name, sha).copy()
+    except _PartialSnapshot as partial:
+        return partial.files
 
 
 @lru_cache(maxsize=16)
@@ -359,6 +381,8 @@ def _snapshot_files(name, sha):
         + sorted(sources, key=priority)[:6]
     )
 
+    failed = object()
+
     def fetch(entry):
         # Never pass API credentials, use a URL from the tree, or write a file to disk.
         path = entry["path"]
@@ -369,7 +393,9 @@ def _snapshot_files(name, sha):
         try:
             with urlopen(request, timeout=5) as response:
                 data = response.read(entry["size"] + 1)
-            if len(data) != entry["size"] or b"\x00" in data:
+            if len(data) < entry["size"]:
+                return failed
+            if len(data) > entry["size"] or b"\x00" in data:
                 return None
             blob = f"blob {len(data)}\0".encode() + data
             if hashlib.sha1(blob, usedforsecurity=False).hexdigest() != entry.get("sha"):
@@ -377,14 +403,19 @@ def _snapshot_files(name, sha):
             return path, data.decode("utf-8-sig")
         except HTTPError as exc:
             exc.close()
-        except (HTTPException, OSError, UnicodeError):
+        except UnicodeError:
+            return None
+        except (HTTPException, OSError):
             pass
-        return None
+        return failed
 
     with ThreadPoolExecutor(max_workers=4) as executor:
-        files = dict(result for result in executor.map(fetch, sample) if result)
+        results = list(executor.map(fetch, sample))
+    files = dict(result for result in results if result is not None and result is not failed)
     if sample and not files:
         raise RuntimeError("无法读取公开提交的文件")
+    if listing.get("truncated") or failed in results:
+        raise _PartialSnapshot(files)
     return files
 
 
@@ -397,10 +428,14 @@ def refresh_project(full_name: str) -> dict:
         release = _get(f"repos/{project['full_name']}/releases/latest")
         tag = release["tag_name"]
         title = " ".join((release.get("name") or "").split())
-        date = release["published_at"][:10]
-        if tag and date and not release.get("draft") and not release.get("prerelease"):
+        published = _timestamp(release.get("published_at"))
+        if (
+            tag and published
+            and not release.get("draft")
+            and not release.get("prerelease")
+        ):
             project["release"] = {
-                "at": date,
+                "at": published.date().isoformat(),
                 "text": (title if tag in title else f"{tag} {title}".strip())[:140],
                 "url": f"{project['url']}/releases/tag/{quote(tag, safe='')}",
             }

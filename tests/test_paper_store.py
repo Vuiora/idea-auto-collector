@@ -286,6 +286,32 @@ class PaperStoreTests(unittest.TestCase):
             [("metadata", "2024-04-05"), ("published", "2024-03-15")],
         )
 
+    def test_less_precise_publication_correction_updates_the_single_event(self):
+        original = paper_item(published="2024-03-15")
+        self.store.save_paper_search(self.idea_id, [original])
+        for day, incoming, expected in (
+            ("06", "2024", "2024-03-15"),
+            ("07", "2023", "2023"),
+            ("08", "2023-03-15", "2023-03-15"),
+            ("09", "2023-02", "2023-02"),
+        ):
+            with self.subTest(published=incoming):
+                update = paper_item(
+                    published=incoming, deposited=f"2024-04-{day}", citations=5
+                )
+                self.store.save_paper(update)
+                self.store.save_paper_search(self.idea_id, [update, original])
+                (paper,) = self.store.state()["papers"]
+                self.assertEqual(paper["published"], expected)
+                self.assertEqual(
+                    [e["at"] for e in paper["events"] if e["kind"] == "published"],
+                    [expected],
+                )
+                self.assertEqual(paper["citations"], 5)
+                self.assertEqual(
+                    sum(e["kind"] == "citations" for e in paper["events"]), 1
+                )
+
     def test_same_day_repeated_citation_changes_keep_latest_count_and_unique_events(
         self,
     ):

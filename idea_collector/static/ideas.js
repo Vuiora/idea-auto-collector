@@ -1974,8 +1974,18 @@ async function setStage(card,stage){
   savingStage=true;
   menu.disabled=true;
   try{
-    await api("stage",{kind,id:kind==="idea"?Number(id):id,stage});
+    const saved=await api("stage",{kind,id:kind==="idea"?Number(id):id,stage});
     await load(true);
+    // A failed or deferred refresh leaves the board behind the confirmed write.
+    // Keep its revision unchanged so the next poll still fetches other changes.
+    if(saved.board_revision>db.board_revision){
+      const records=db[kind+"s"];
+      const item=records.find(p=>String(p.doi||p.full_name||p.id)===id);
+      if(item){
+        item.stage=saved.stage;
+        if(section===kind+"s") results();
+      }
+    }
     toast(t("跟进阶段已更新为「"+stage+"」","Stage changed to "+tr(stage)));
   } catch(error) {
     menu.value=menu.querySelector("[selected]").value;
@@ -2085,15 +2095,26 @@ function chart(){
     const points=p.events.map(e=>pos(Date.parse(e.at)));
     const x1=Math.max(0,points.at(-1)),x2=Math.min(100,points[0]);
     const bar=x2>x1?`<span class="band" style="left:${x1}%;width:${x2-x1}%"></span>`:"";
+    // Same-day project updates share a lane. Paper event types use separate heights.
+    const groups=new Map();
+    points.forEach((x,j)=>{
+      if(x<0||x>100) return;
+      const key=p.doi?p.events[j].at+":"+p.events[j].kind:p.events[j].at;
+      if(!groups.has(key)) groups.set(key,[]);
+      groups.get(key).push(j);
+    });
     let lastLabel=Infinity;
-    const nodes=points.map((x,j)=>{
-      if(x<0||x>100) return "";
-      const e=p.events[j];
+    const nodes=[...groups.values()].map(indices=>{
+      const x=points[indices[0]], count=indices.length;
+      const release=indices.find(j=>p.events[j].kind==="release");
+      const e=p.events[release??indices[0]];
       const version=e.kind==="release" && e.text.match(/^v?\d+(?:\.\d+){1,3}(?:-\w+)?/i);
       const label=version && (lastLabel-x)*px>6500 && Math.min(x,100-x)*px>3000 && px>375;
       if(label) lastLabel=x;
-      return `<button class="plain node ${esc(e.kind)}" data-node="${i},${j}" aria-label="${esc(short(p)+" "+e.at+" "+tr(kinds[e.kind]||e.kind||"活动")+" "+eventText(e))}" style="left:${x}%">
-        <b class="point ${esc(e.kind)}"></b>${label?`<small>${esc(version[0])}</small>`:""}</button>`;
+      const summary=count>1?eventCount(count):tr(kinds[e.kind]||e.kind||"活动")+" "+eventText(e);
+      return `<button class="plain node ${esc(e.kind)}" data-node="${i},${indices.join(",")}" ${count>1?'aria-haspopup="dialog"':""} aria-label="${esc(short(p)+" "+e.at+" "+summary)}" style="left:${x}%">
+        <b class="point ${esc(e.kind)}"></b>${label?`<small>${esc(version[0])}</small>`:""}
+        ${count>1?`<small style="bottom:auto;top:22px">×${count}</small>`:""}</button>`;
     }).reverse().join("");
     return `<div class="track" style="--color:${colorFor(p.group)}">${identity(p,i)}
       <div class="lane">${stripes}${bar}${todayMark?todayMark+"</span>":""}${nodes}</div>
@@ -2110,6 +2131,10 @@ function linkedIdeas(p) {
   const rows=p.ideas.map(idea).map(i=>`<button class="rowlink plain" data-idea="${i.id}"><span>${esc(i.title)}</span>${searchScore(p,i.id)}${icon("right")}</button>`);
   return `<h4>${tr("关联灵感")} · ${rows.length}</h4>${rows.join("")||tr("尚无关联灵感")}`;
 }
+function eventLinks(events){
+  return events.map(e=>`<a class="event" href="${esc(safeUrl(e.url))}" target="_blank" rel="noopener noreferrer"><b class="point ${esc(e.kind)}"></b>
+    <time>${esc(e.at)} · ${esc(tr(kinds[e.kind]||e.kind||"活动"))}</time>${esc(eventText(e))} ${arrow}</a>`).join("");
+}
 function projectDetail(p) {
   drawer(tr("项目详情"),`<div style="--color:${colorFor(p.group)}">${statusTag(p)}
     <h3>${esc(p.full_name)}</h3><p>${esc(p.description)}</p>
@@ -2118,8 +2143,7 @@ function projectDetail(p) {
     ${linkedIdeas(p)}
     ${moduleDetails(p)}
     <h4>${tr("进展记录")} · ${p.events.length}</h4>
-    ${p.events.map(e=>`<a class="event" href="${esc(safeUrl(e.url))}" target="_blank" rel="noopener noreferrer"><b class="point ${esc(e.kind)}"></b>
-      <time>${esc(e.at)} · ${esc(tr(kinds[e.kind]||e.kind||"活动"))}</time>${esc(eventText(e))} ${arrow}</a>`).join("")||tr("暂无公开进展")}</div>`);
+    ${eventLinks(p.events)||tr("暂无公开进展")}</div>`);
 }
 function paperDetail(p){
   const events=p.events||[];
@@ -2132,15 +2156,19 @@ function paperDetail(p){
     <h4>${tr("摘要")}</h4><p>${esc(p.abstract||t("Crossref 暂未提供摘要。","No abstract available from Crossref."))}</p>
     ${moduleDetails(p)}
     <h4>${tr("文献记录")} · ${events.length}</h4>
-    ${events.map(e=>`<a class="event" href="${esc(safeUrl(e.url))}" target="_blank" rel="noopener noreferrer"><b class="point ${esc(e.kind)}"></b>
-      <time>${esc(e.at)} · ${esc(tr(kinds[e.kind]||e.kind||"活动"))}</time>${esc(eventText(e))} ${arrow}</a>`).join("")||tr("暂无记录")}</div>`);
+    ${eventLinks(events)||tr("暂无记录")}</div>`);
 }
+let savingIdea=false, extractingIdea=false;
 function bindKeywords(input, savedIdea){
   const dialog=input.closest("dialog");
   const tools=dialog.querySelector(".keywordTools");
   const form=$("form");
   const submit=dialog.querySelector(savedIdea?"[data-rescan]":"[type=submit]");
   const locked=submit.disabled;
+  function setExtracting(busy){
+    if(!savedIdea) extractingIdea=busy;
+    submit.disabled=busy||(savedIdea?locked:savingIdea);
+  }
   const source=()=>savedIdea?{title:savedIdea.title,detail:savedIdea.detail}:
     {title:form.elements.title.value,detail:form.elements.detail.value};
   const modes=[
@@ -2180,7 +2208,7 @@ function bindKeywords(input, savedIdea){
     revision++;
     input.dataset.edited="1";
     status.textContent="";
-    submit.disabled=locked;
+    setExtracting(false);
     updateChips();
   }
   input.oninput=changed;
@@ -2228,11 +2256,11 @@ function bindKeywords(input, savedIdea){
     extract.disabled=!data.detail.trim();
     if(extract.disabled){
       if(!savedIdea&&!manual()) input.value="";
-      submit.disabled=locked;
+      setExtracting(false);
       return;
     }
     const replace=force||(!savedIdea&&!manual());
-    submit.disabled=locked||replace;
+    setExtracting(replace);
     if(replace) status.textContent=t("正在本机提炼…","Extracting locally…");
     timer=setTimeout(async()=>{
       const active=()=>revision===current && dialog.open && tools.isConnected;
@@ -2254,7 +2282,7 @@ function bindKeywords(input, savedIdea){
           status.textContent=t("暂时无法提炼，请手动填写关键词。","Could not extract keywords. Enter them manually.");
         }
       } finally {
-        if(active()&&replace) submit.disabled=locked;
+        if(active()&&replace) setExtracting(false);
       }
     },force?0:300);
   }
@@ -2262,7 +2290,7 @@ function bindKeywords(input, savedIdea){
   dialog.addEventListener("close",()=>{
     clearTimeout(timer);
     revision++;
-    submit.disabled=locked;
+    setExtracting(false);
   },{once:true});
   if(savedIdea) extract.disabled=!savedIdea.detail.trim();
   else {
@@ -2549,21 +2577,27 @@ $("add").onclick=()=>{
 };
 $("form").onsubmit=async event=>{
   event.preventDefault();
-  const submit=$("form").querySelector("[type=submit]");
+  const form=event.currentTarget, submit=form.querySelector("[type=submit]");
+  if(savingIdea||submit.disabled) return;
+  savingIdea=true;
   submit.disabled=true;
   try {
-    const data=Object.fromEntries(new FormData($("form")));
-    if(!data.query.trim()) data.query=data.title;
-    const result=await api("ideas",data);
+    const draft=Object.fromEntries(new FormData(form));
+    const result=await api("ideas",{...draft,query:draft.query.trim()?draft.query:draft.title});
     pending=result.run;
-    $("editor").close();
-    $("form").reset();
-    delete $("form").elements.query.dataset.edited;
+    // The user may already be composing the next idea while the save is in flight.
+    const unchanged=Object.entries(draft).every(([name,value])=>form.elements[name].value===value);
+    const follow=unchanged&&$("editor").open;
+    if(unchanged){
+      $("editor").close();
+      form.reset();
+      delete form.elements.query.dataset.edited;
+    }
     await load(true);
-    go(section==="papers"?"papers":"projects",result.idea);
+    if(follow&&!$("editor").open) go(section==="papers"?"papers":"projects",result.idea);
     if(pending===result.run) toast(t("灵感已保存，正在检索项目和文献","Idea saved. Finding projects and papers…"));
   } catch(e){$("formError").textContent=e.message;}
-  finally {submit.disabled=false;}
+  finally {savingIdea=false;submit.disabled=extractingIdea;}
 };
 function pan(amount){
   const {span}=scale();
@@ -2587,16 +2621,21 @@ grid.onpointermove=e=>{
   pan(drag.initial-offset-dx/drag.w*scale().span);
 };
 grid.onpointerup=grid.onpointercancel=()=>{drag=null;setTimeout(()=>skip=false,0);};
-function pointOf(el){
-  const [i,j]=el.dataset.node.split(",").map(Number);
-  return drawn[i].events[j];
+function eventCount(n){
+  return t(`${n} 条记录`,`${n} updates`);
+}
+function eventsOf(el){
+  const [i,...indices]=el.dataset.node.split(",").map(Number);
+  const item=drawn[i];
+  return {item,events:indices.map(j=>item.events[j])};
 }
 function showTip(el){
-  const t=$("tip"),e=pointOf(el), rect=el.getBoundingClientRect();
-  t.innerHTML=`<b>${esc(e.at)} · ${esc(tr(kinds[e.kind]||e.kind||"活动"))} ${arrow}</b>${esc(eventText(e))}`;
-  t.hidden=false;
-  t.style.left=Math.max(6,Math.min(innerWidth-t.offsetWidth-8,rect.x-t.offsetWidth/2))+"px";
-  t.style.top=(rect.y>t.offsetHeight+10?rect.y-t.offsetHeight-6:rect.bottom+6)+"px";
+  const tip=$("tip"),{events}=eventsOf(el),e=events[0],rect=el.getBoundingClientRect();
+  tip.innerHTML=events.length>1?`<b>${esc(e.at)} · ${esc(eventCount(events.length))}</b>${esc(t("点击查看每条记录的来源。","Select to view individual sources."))}`:
+    `<b>${esc(e.at)} · ${esc(tr(kinds[e.kind]||e.kind||"活动"))} ${arrow}</b>${esc(eventText(e))}`;
+  tip.hidden=false;
+  tip.style.left=Math.max(6,Math.min(innerWidth-tip.offsetWidth-8,rect.x-tip.offsetWidth/2))+"px";
+  tip.style.top=(rect.y>tip.offsetHeight+10?rect.y-tip.offsetHeight-6:rect.bottom+6)+"px";
 }
 grid.onmouseover=grid.onfocusin=e=>{
   const el=e.target.closest("[data-node]");
@@ -2697,7 +2736,12 @@ document.addEventListener("click",e=>{
   if(d.rescan)sync(Number(d.rescan));
   if(d.retryPapers)sync(Number(d.retryPapers),true);
   if("add" in d)$("add").click();
-  if(d.node)window.open(safeUrl(pointOf(btn).url),"_blank","noopener,noreferrer");
+  if(d.node){
+    const {item,events}=eventsOf(btn);
+    if(events.length===1) window.open(safeUrl(events[0].url),"_blank","noopener,noreferrer");
+    else drawer(`${events[0].at} · ${eventCount(events.length)}`,
+      `<div style="--color:${colorFor(item.group)}"><h3>${esc(item.full_name||item.title)}</h3>${eventLinks(events)}</div>`);
+  }
 });
 document.querySelectorAll("dialog").forEach(dialog=>dialog.addEventListener("click",e=>{
   const r=dialog.getBoundingClientRect();

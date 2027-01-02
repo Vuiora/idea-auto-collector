@@ -6,8 +6,9 @@ import sys
 import tempfile
 import types
 import unittest
+from contextlib import nullcontext
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, call, patch
 
 from idea_collector import tray
 from idea_collector.store import Radar
@@ -17,6 +18,33 @@ class TrayTests(unittest.TestCase):
     def test_invalid_port_is_rejected_without_importing_tray_backend(self):
         with patch.dict(sys.modules, {"pystray": None}):
             self.assertEqual(tray.main(["--port", "-1"]), 1)
+
+    def test_interrupted_tray_signals_window_before_reaping_it(self):
+        backend = Mock()
+        backend.Icon.return_value.run.side_effect = KeyboardInterrupt
+        with (
+            patch.dict(sys.modules, {"pystray": backend}),
+            patch.object(sys, "frozen", True, create=True),
+            patch.object(tray, "_icon_image"),
+            patch.object(tray, "dashboard", return_value=nullcontext("http://127.0.0.1:8766/")),
+            patch.object(tray.subprocess, "Popen") as launch,
+        ):
+            child = launch.return_value
+
+            def wait(timeout):
+                args = launch.call_args.args[0]
+                control = Path(args[args.index("--tray-control") + 1])
+                self.assertFalse(control.exists())
+                if child.wait.call_count == 1:
+                    raise tray.subprocess.TimeoutExpired(args, timeout)
+                return 0
+
+            child.wait.side_effect = wait
+            with self.assertRaises(KeyboardInterrupt):
+                tray.run(open_on_start=True)
+            self.assertEqual(child.method_calls, [
+                call.wait(timeout=5), call.terminate(), call.wait(timeout=5),
+            ])
 
     def test_run_opens_dashboard_and_stops_owned_server(self):
         opened = []

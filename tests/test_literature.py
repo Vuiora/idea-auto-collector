@@ -326,6 +326,39 @@ class LiteratureTests(unittest.TestCase):
         self.assertNotIn("private", paper["abstract"])
 
     @patch.object(literature, "_get")
+    def test_encoded_doi_matches_across_search_and_refresh(self, get):
+        encoded = "10.1234%2FExample%2FPart%23A%252F"
+        canonical = "10.1234/example/part#a%2f"
+        get.return_value = {"message": {"items": [
+            work(DOI="10.1234%2Fbroken%zz"),
+            work(DOI=encoded),
+            work(DOI=canonical, title=["Drone inspection duplicate"]),
+        ]}}
+        (paper,) = literature.search_papers("drone inspection")
+        self.assertEqual(paper["doi"], canonical)
+        self.assertEqual(paper["title"], "Drone inspection with multi-agent planning")
+        self.assertEqual(paper["url"], "https://doi.org/10.1234/example/part%23a%252f")
+        get.return_value = {"message": work(DOI=paper["url"])}
+        self.assertEqual(literature.refresh_paper("doi:" + encoded), paper)
+        get.assert_called_with("", doi=canonical)
+        for invalid in ("10.1234%2F%FF", "10.1234%2f..%2fx", "10.1234%2Fa%00"):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                literature.normalize_doi(invalid)
+
+    @patch.object(literature, "_get")
+    def test_bad_publication_dates_do_not_hide_valid_results(self, get):
+        for parts in ([2025, 2, 29], [2024, True], [2024, 2, 10**20]):
+            with self.subTest(parts=parts):
+                invalid = work(published={"date-parts": [parts]})
+                valid = work(published={"date-parts": [[2024, 2, 29]]})
+                get.return_value = {"message": {"items": [invalid, valid]}}
+                (paper,) = literature.search_papers("drone inspection")
+                self.assertEqual(paper["published"], "2024-02-29")
+                get.return_value = {"message": invalid}
+                with self.assertRaisesRegex(RuntimeError, "日期无效"):
+                    literature.refresh_paper(paper["doi"])
+
+    @patch.object(literature, "_get")
     def test_refresh_refuses_an_unrelated_doi(self, get):
         get.return_value = {"message": work()}
         with self.assertRaisesRegex(RuntimeError, "不匹配"):

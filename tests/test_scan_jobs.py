@@ -71,6 +71,40 @@ class ConversationJobTests(unittest.TestCase):
             sum(len(c["evidence"]) for c in store.conversation_candidates()), 3
         )
 
+    def test_since_uses_first_eligible_message_for_the_candidate(self):
+        self.append("old", "建议增加 github 项目周报。", "2025-04-01")
+        current = "建议增加 GitHub 项目周报。"
+        self.append("new", current, "2025-04-02")
+        self.append("later", "建议增加 GITHUB 项目周报。", "2025-04-03")
+        source = self.store.save_conversation_source("jsonl", str(self.root))
+        with patch.object(
+            self.store, "save_conversation_scan", wraps=self.store.save_conversation_scan
+        ) as save:
+            stats = scan_local(self.store, since="2025-04-02")
+        self.assertEqual((stats["candidates"], stats["issues"]), (1, 0))
+        candidate, = self.store.conversation_candidates()
+        self.assertEqual(candidate["title"], current.rstrip("。"))
+        self.assertEqual(candidate["detail"], current)
+        self.assertCountEqual(
+            [entry["message_id"] for entry in candidate["evidence"]], ["new", "later"]
+        )
+        row, = save.call_args.args[1].candidates
+        first = row["evidence"][0]
+        for key in ("created_at", "conversation_id", "message_id", "message_hash"):
+            self.assertEqual(row[key], first[key])
+        self.assertEqual(row["source_locator"], first["locator_hash"])
+        self.assertEqual(self.store.conversation_cursors(source["id"]), {})
+
+        self.assertEqual(scan_local(self.store)["candidates"], 1)
+        refreshed = next(
+            c for c in self.store.conversation_candidates() if c["id"] == candidate["id"]
+        )
+        self.assertCountEqual(
+            [entry["message_id"] for entry in refreshed["evidence"]],
+            ["old", "new", "later"],
+        )
+        self.assertEqual(scan_local(self.store)["records"], 0)
+
     def test_consent_and_source_boundaries(self):
         for invalid in (
             "relative",

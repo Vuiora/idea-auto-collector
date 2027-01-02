@@ -199,13 +199,18 @@ def _read_results(response, router):
                 if source.get("type") == "url":
                     sources.add(source["url"])
         elif item.get("type") == "message":
+            # Keep earlier progress messages out of the answer. A part boundary
+            # can fall inside a JSON string, including between search terms.
+            parts = []
             for part in item["content"]:
                 if part.get("type") != "output_text":
                     continue
-                text = part["text"].strip()
+                parts.append(part["text"])
                 for citation in part.get("annotations") or []:
                     if citation.get("type") == "url_citation":
                         sources.add(citation["url"])
+            if parts:
+                text = "".join(parts).strip()
     if not searched:
         raise RuntimeError("未完成联网搜索，已跳过本次模型结果")
     if text.startswith("```json") and text.endswith("```"):

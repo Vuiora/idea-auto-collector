@@ -1,5 +1,7 @@
-// Run with node --test tests/agentero.test.mjs. No DOM or network required.
+// Run with node --test tests/agentero.test.mjs. Optional: THEME_CHROME_CHANNEL=chrome.
 import assert from "node:assert/strict";
+import {createRequire} from "node:module";
+import {fileURLToPath} from "node:url";
 import test from "node:test";
 import {layout, network, projectGraph, projectLayout, projectStats, route} from "../idea_collector/static/agentero.mjs";
 import {translate as translateGraph} from "../idea_collector/static/graph-locales.mjs";
@@ -96,6 +98,57 @@ test("reference filters and dependency view do not change underlying counts", ()
     assert.equal(edges[0].kind,mode);
     assert.equal(groups.reference.length,2);
     assert.equal(groups.fork.length,2);
+  }
+});
+
+test("the project panel follows the visible reference direction and selected repository", async t => {
+  let browser;
+  try {
+    const {chromium} = createRequire(import.meta.url)("playwright");
+    browser = await chromium.launch({channel:process.env.THEME_CHROME_CHANNEL});
+  } catch (error) {
+    if (error.code==="MODULE_NOT_FOUND" || error.message.includes("Executable doesn't exist"))
+      return t.skip("Requires optional Playwright and Chromium");
+    throw error;
+  }
+  t.after(()=>browser.close());
+  const page=await browser.newPage({offline:true});
+  page.setDefaultTimeout(4000);
+  await page.route("**/*", route=>{
+    const name = new URL(route.request().url()).pathname;
+    if (name==="/") return route.fulfill({contentType:"text/html",body:"<main></main>"});
+    if (!["/agentero.mjs","/graph-locales.mjs"].includes(name)) return route.abort();
+    const path=fileURLToPath(new URL("../idea_collector/static"+name,import.meta.url));
+    return route.fulfill({path,contentType:"text/javascript"});
+  });
+  await page.goto("http://localhost/");
+  await page.evaluate(async ({tracked,snapshot})=>{
+    const {mountProjects}=await import("/agentero.mjs");
+    for (const edge of snapshot.edges) {
+      if (edge.kind==="reference") edge.via=edge.source===tracked[0].id?"link":"mentions";
+    }
+    mountProjects(document.querySelector("main"),tracked,tracked[0],snapshot,{
+      t:(_,en)=>en,esc:String,icon:()=>"",link:()=>"",stars:String,today:"2026-12-31"
+    });
+  },{tracked,snapshot});
+  const panel=page.locator(".mapPanel");
+  await page.click('[data-project-mode="reference"]');
+  assert.equal(await page.locator(".mapEdge").count(),2);
+  assert.equal(await panel.locator(".repoSummary").innerText(),
+    "Found mentions in 1 repository. README links to 1 repository.");
+  for (const [direction,note] of [["in","Found mentions in 1 repository."],["out","README links to 1 repository."]]) {
+    await page.selectOption(".referenceDirection",direction);
+    assert.equal(await page.locator(".mapNode").count(),2);
+    assert.equal(await page.locator(".mapEdge").count(),1);
+    assert.equal(await panel.locator("h3").innerText(),"example/tool");
+    assert.equal(await panel.locator(".repoSummary").innerText(),note);
+    await panel.locator("[data-project-pick]").click();
+    await panel.locator("[data-project-center]").click();
+    assert.equal(await page.locator(".mapNode.origin").getAttribute("aria-label"),"other/doc");
+    assert.equal(await panel.locator("h3").innerText(),"other/doc");
+    assert.equal(await panel.locator(".repoNeighbor").count(),1);
+    assert.equal(await panel.locator(".repoNeighbor small").innerText(),direction==="in"
+      ? "Mentions · README match · ★ 50" : "Mentions this repository · README link · ★ 50");
   }
 });
 

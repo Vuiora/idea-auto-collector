@@ -98,6 +98,19 @@ class KeywordTests(unittest.TestCase):
             self.assertLessEqual(len(result["query"].split()), 4)
             self.assertIn(result["query"], " ".join(result["terms"]))
 
+    def test_word_budget_preserves_methods_with_overlapping_subject_words(self):
+        examples = {
+            "文本和文档的全文检索": "full text search",
+            "Code review for python code samples": "python samples code review",
+            "Infrared satellite imagery for object detection": "satellite imagery object detection",
+            "源代码的代码审查": "source code review",
+        }
+        for detail, expected in examples.items():
+            with self.subTest(detail=detail):
+                result = suggest("", detail)
+                self.assertEqual(result["query"], expected)
+                self.assertEqual(len(set(result["terms"])), len(result["terms"]))
+
     def test_private_fields_are_never_suggested(self):
         for secret in (
             "token=BuriedSubject", "key: BuriedSubject", "密钥＝BuriedSubject",

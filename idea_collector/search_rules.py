@@ -139,7 +139,11 @@ def parse(query: str) -> SearchRules:
         if _FILTER.fullmatch(token):
             local_prefix = ""
         else:
-            if local_prefix and token[0] not in "+-?|":
+            # A literal CLI flag in a local list must inherit its prefix. Quote
+            # it so an exclusion cannot be mistaken for a standalone --flag.
+            if local_prefix and token.startswith("--"):
+                token = f'{local_prefix}"{token}"'
+            elif local_prefix and token[0] not in "+-?|":
                 token = local_prefix + token
             local_prefix = token[0] if token[0] in "-?" and not token.startswith("--") else ""
         tokens.append(token)

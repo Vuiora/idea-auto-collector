@@ -143,6 +143,51 @@ class ProjectTests(unittest.TestCase):
         self.assertEqual(project["activity_url"], project["url"])
 
     @patch.object(github, "_get")
+    def test_bad_push_time_does_not_break_search_or_create_activity(self, get):
+        for invalid in (123, "2026-02-30T00:00:00Z", "2026-1-2T00:00:00Z"):
+            with self.subTest(invalid=invalid):
+                bad = dict(REPO, full_name="example/other", pushed_at=invalid)
+                get.side_effect = [{"items": [bad, REPO]}, [], []]
+                projects = {
+                    p["full_name"]: p for p in github.search_projects("automation", 2)
+                }
+                self.assertEqual(
+                    projects[REPO["full_name"]]["activity_at"], REPO["pushed_at"]
+                )
+                other = projects[bad["full_name"]]
+                self.assertEqual(other["pushed_at"], "")
+                self.assertEqual(other["activity_at"], "")
+                self.assertEqual(other["activity"], "暂无推送记录")
+                self.assertEqual(other["events"], [])
+
+    @patch.object(github, "_get")
+    def test_bad_release_time_preserves_valid_commit(self, get):
+        for invalid in ("2026-02-30T00:00:00Z", ["2026-01-02"]):
+            with self.subTest(invalid=invalid):
+                release = {"tag_name": "v1.2", "published_at": invalid}
+                get.side_effect = [dict(REPO, pushed_at=None), COMMITS, release]
+                project = github.refresh_project(REPO["full_name"])
+                self.assertIsNone(project["release"])
+                self.assertEqual(
+                    project["activity_at"], COMMITS[0]["commit"]["committer"]["date"]
+                )
+
+    @patch.object(github, "_get")
+    def test_valid_fractional_time_survives_a_malformed_commit(self, get):
+        pushed = "2026-01-03T00:00:00.120Z"
+        commit = dict(COMMITS[0]["commit"], committer={"date": "2026-1-2T03:04:05Z"})
+        release = {"tag_name": "v1", "published_at": pushed}
+        get.side_effect = [
+            dict(REPO, pushed_at=pushed),
+            [dict(COMMITS[0], commit=commit)],
+            release,
+        ]
+        project = github.refresh_project(REPO["full_name"])
+        self.assertEqual(project["activity_at"], pushed)
+        self.assertEqual(project["activity_url"], project["url"])
+        self.assertEqual(project["release"]["at"], "2026-01-03")
+
+    @patch.object(github, "_get")
     def test_fallbacks_never_invent_commits_or_release(self, get):
         for empty in ([], RuntimeError("rate limit")):
             get.side_effect = [dict(REPO, archived=True), empty, RuntimeError("404")]

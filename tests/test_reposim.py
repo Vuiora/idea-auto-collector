@@ -23,6 +23,18 @@ class RepoSimExtractionTests(unittest.TestCase):
         self.assertEqual(result["readme"], ["", "# Title", "text"])
         self.assertEqual(result["requirement"], ["numpy", "requests>=2"])
 
+    def test_extract_matches_whole_metadata_filenames_in_nested_directories(self):
+        result = reposim.extract({
+            "docs/guide/ReadMe.MD": "Guide",
+            r"pkg\README.rst": "Package",
+            "pkg/setup/Requirements.TXT": "numpy==1.0",
+            "docs/old-README.md": "Outdated guide",
+            "pkg/notreadme.rst": "Scratch notes",
+            "dev-requirements.txt": "pytest==8.0",
+        })
+        self.assertEqual(result["readme"], ["Guide", "Package"])
+        self.assertEqual(result["requirement"], ["numpy"])
+
     def test_extract_rejects_non_mapping(self):
         with self.assertRaises(TypeError):
             reposim.extract([])

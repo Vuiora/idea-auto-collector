@@ -469,6 +469,32 @@ class RadarTests(unittest.TestCase):
         self.assertEqual(self.store.state()["projects"], [])
         self.assertEqual(self.store.state()["papers"], [])
 
+    def test_superseded_search_ignores_late_results_and_errors_before_validation(self):
+        run, idea = self.store.start("录入灵感", manual={"title": "previous"})
+        self.store.finish(run, "ok")
+        run, _ = self.store.start("重新检索", idea_id=idea, query="current")
+        sources = (
+            (self.store.save_search, project(), "repository"),
+            (self.store.save_paper_search, paper(), "abstract"),
+        )
+        for save, item, basis in sources:
+            current = dict(item, similarity=dict(score=0.8, basis=basis))
+            self.assertTrue(save(idea, [current], query="current"))
+        self.store.finish(run, "ok")
+        before = self.store.state()
+
+        for save, item, basis in sources:
+            late = dict(item, similarity=dict(score=0.1, basis=basis))
+            self.assertFalse(save(idea, [late], query="previous"))
+            self.assertFalse(save(idea, [], "offline", query="previous"))
+            self.assertFalse(save(idea, [], "bad\0message", query="previous"))
+        self.assertFalse(self.store.save_paper_search(idea, None, query="previous"))
+        with self.assertRaises(ValueError):
+            self.store.save_paper_search(idea, [], "bad\0message", query="current")
+        with self.assertRaises(ValueError):
+            self.store.save_paper_search(idea, None, query="current")
+        self.assertEqual(self.store.state(), before)
+
     def test_bad_reports_roll_back_the_entire_batch(self):
         second = dict(
             suggestion(), title="第二条", source_url="https://example.org/news/2"
@@ -719,6 +745,17 @@ class RadarTests(unittest.TestCase):
         self.assertEqual(before, self.store.state())
         self.search.assert_called_once()
         self.papers.assert_called_once()
+
+    def test_sync_rejects_out_of_range_idea_ids_without_starting_collection(self):
+        request, _ = self.http_client()
+        for idea_id in (-(2**63) - 1, 0, 2**63):
+            for fields in ({}, {"query": "workflow review"}, {"source": "papers"}):
+                with self.subTest(idea_id=idea_id, fields=fields):
+                    response = request("/api/sync", {"id": idea_id, **fields}, 400)
+                    self.assertTrue(response["error"])
+        self.assertEqual(request("/api/state")["runs"], [])
+        self.search.assert_not_called()
+        self.papers.assert_not_called()
 
     def test_http_accepts_only_valid_local_requests_and_starts_a_search(self):
         request, origin = self.http_client()

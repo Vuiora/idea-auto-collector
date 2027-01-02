@@ -210,16 +210,16 @@ def extract(files: Mapping[str, str]) -> dict[str, list[str]]:
     for name, text in files.items():
         if not isinstance(name, str) or not isinstance(text, str):
             raise TypeError("files 只能包含字符串文件名和文本")
-        lowered = name.casefold()
-        if lowered.endswith(".py"):
+        filename = name.replace("\\", "/").rsplit("/", 1)[-1].casefold()
+        if filename.endswith(".py"):
             try:
                 code, docs = _python_parts(text)
             except (SyntaxError, UnicodeError, RecursionError, ValueError):
                 continue
             result["code"].update(code)
             result["doc"].update(docs)
-        elif lowered.endswith(("readme.md", "readme.rst")):
+        elif filename in ("readme.md", "readme.rst"):
             result["readme"].update(line.strip() for line in text.split("\n"))
-        elif lowered.endswith("requirements.txt"):
+        elif filename == "requirements.txt":
             result["requirement"].update(_requirements(text))
     return {key: sorted(values) for key, values in result.items()}

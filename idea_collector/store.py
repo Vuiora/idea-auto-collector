@@ -293,6 +293,12 @@ def _project(db, p, idea_id=None):
             now(),
         ),
     )
+    # The NOCASE upsert preserves the original spelling. Event URLs and
+    # pinned commit prefixes must use it too, without folding release tags.
+    name = db.execute(
+        "SELECT full_name FROM projects WHERE full_name=?", (name,)
+    ).fetchone()[0]
+    root = f"https://github.com/{name}"
     if idea_id:
         db.execute("INSERT OR IGNORE INTO matches VALUES(?,?)", (idea_id, name))
     # The source idea can arrive before this repository is found by another search.
@@ -310,6 +316,9 @@ def _project(db, p, idea_id=None):
         )
     for event in events:
         url = event["url"]
+        prefix, suffix = url[: len(root)], url[len(root) :]
+        if prefix.lower() == root.lower() and (not suffix or suffix[0] in "/?#"):
+            url = root + suffix
         kind = (
             "release"
             if "/releases/" in url or "/tags/" in url
@@ -419,7 +428,8 @@ def _paper(db, paper, checked_at):
     if old and deposited and old["deposited"] and deposited < old["deposited"]:
         db.execute("UPDATE papers SET checked_at=? WHERE doi=?", (checked_at, doi))
         return doi
-    if old and len(published) < len(old["published"]):
+    # Retain finer precision only when the reported year or month still agrees.
+    if old and old["published"].startswith(published + "-"):
         published = old["published"]
     db.execute(
         """INSERT INTO papers(doi,url,title,authors,venue,abstract,type,published,
@@ -781,16 +791,17 @@ class Radar:
         """Keep past matches on failure. Return False for results from superseded terms."""
         if type(idea_id) is not int or not 1 <= idea_id < 2**63:
             raise ValueError("找不到这条灵感")
-        if not isinstance(papers, list):
-            raise ValueError("文献结果必须是数组")
-        if error is not None and (
-            not isinstance(error, str) or "\0" in error or len(error) > 500
-        ):
-            raise ValueError("文献检索错误无效")
         with self.connect() as db:
             db.execute("BEGIN IMMEDIATE")
             if not _current_search(db, idea_id, query):
                 return False
+            # Even malformed responses from an old query must not fail the current sync.
+            if not isinstance(papers, list):
+                raise ValueError("文献结果必须是数组")
+            if error is not None and (
+                not isinstance(error, str) or "\0" in error or len(error) > 500
+            ):
+                raise ValueError("文献检索错误无效")
             stamp = now()
             if not db.execute(
                 "UPDATE ideas SET paper_searched=?,paper_error=? WHERE id=?",

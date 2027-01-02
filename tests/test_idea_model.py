@@ -123,6 +123,22 @@ class DiscoveryTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "联网搜索"):
             self.run_response(data)
 
+    @patch.dict(os.environ, OPENAI_API_KEY="sk-or-test")
+    def test_router_joins_answer_parts_without_losing_spaces_or_citations(self):
+        data = response([IDEA], citations=[IDEA["source_url"]])
+        data["output"].insert(0, {
+            "type": "message",
+            "content": [{"type": "output_text", "text": "Looking for updates."}],
+        })
+        parts = data["output"][-1]["content"]
+        text = parts[0]["text"]
+        split = text.index("workflow ") + len("workflow ")
+        parts[0]["text"] = text[:split]
+        parts.append({"type": "output_text", "text": text[split:]})
+        self.assertEqual(self.run_response(data, round=2), [IDEA])
+        parts[0]["annotations"].clear()
+        self.assertEqual(self.run_response(data, round=3), [])
+
     def test_rejects_old_future_or_invalid_evidence(self):
         for change in (
             {"source_date": "2025-12-22"},

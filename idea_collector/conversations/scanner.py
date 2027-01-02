@@ -143,6 +143,30 @@ def _candidate_from_turn(turn: ScannedTurn) -> dict[str, Any] | None:
     }
 
 
+def candidates_from_turns(turns: Iterable[ScannedTurn]) -> list[dict[str, Any]]:
+    """Group redacted messages while preserving their individual evidence."""
+    grouped = {}
+    for turn in turns:
+        candidate = _candidate_from_turn(turn)
+        if candidate is None:
+            continue
+        digest = candidate["canonical_hash"]
+        if digest not in grouped:
+            grouped[digest] = dict(candidate, evidence=[])
+        grouped[digest]["evidence"].append(
+            dict(
+                provider=turn.provider,
+                conversation_id=turn.conversation_id,
+                message_id=turn.message_id,
+                message_hash=turn.message_hash,
+                redacted_excerpt=turn.text[:500],
+                created_at=turn.created_at,
+                locator_hash=turn.source_locator,
+            )
+        )
+    return list(grouped.values())
+
+
 class ConversationScanner:
     """Scan approved roots while keeping raw text out of the result."""
 
@@ -205,7 +229,6 @@ class ConversationScanner:
         result = ScanResult(provider=",".join(sorted(providers)))
         cursors = cursors or {}
         seen_messages: set[tuple[str, str, str]] = set()
-        seen_candidates = {}
 
         for config in source_list:
             try:
@@ -289,38 +312,30 @@ class ConversationScanner:
                             scanned.conversation_id,
                             scanned.message_id,
                         )
-                        if identity in seen_messages:
-                            continue
-                        seen_messages.add(identity)
                         if scanned.provider == "codex":
                             form = raw.metadata.get("form")
                             thread_text = (
                                 scanned.conversation_id,
                                 scanned.content_hash,
                             )
-                            if codex_forms.setdefault(thread_text, form) != form:
+                            previous = codex_forms.get(thread_text)
+                            if previous and previous[0] != form:
+                                # A rollout can log the same input twice, with
+                                # a usable timestamp on only one representation.
+                                prior = result.turns[previous[1]]
+                                if not prior.created_at and scanned.created_at and (
+                                    identity not in seen_messages
+                                    or prior.message_id == scanned.message_id
+                                ):
+                                    result.turns[previous[1]] = scanned
+                                seen_messages.add(identity)
                                 continue
+                            if identity not in seen_messages:
+                                codex_forms[thread_text] = (form, len(result.turns))
+                        if identity in seen_messages:
+                            continue
+                        seen_messages.add(identity)
                         result.turns.append(scanned)
-                        if self.extract_candidates:
-                            candidate = _candidate_from_turn(scanned)
-                            if candidate is not None:
-                                digest = candidate["canonical_hash"]
-                                if digest not in seen_candidates:
-                                    seen_candidates[digest] = dict(
-                                        candidate, evidence=[]
-                                    )
-                                    result.candidates.append(seen_candidates[digest])
-                                seen_candidates[digest]["evidence"].append(
-                                    dict(
-                                        provider=scanned.provider,
-                                        conversation_id=scanned.conversation_id,
-                                        message_id=scanned.message_id,
-                                        message_hash=scanned.message_hash,
-                                        redacted_excerpt=scanned.text[:500],
-                                        created_at=scanned.created_at,
-                                        locator_hash=locator,
-                                    )
-                                )
                 except (OSError, ValueError, RuntimeError) as exc:
                     result.issues.append(
                         ScanIssue(
@@ -331,4 +346,6 @@ class ConversationScanner:
                             else "无法读取文件",
                         )
                     )
+        if self.extract_candidates:
+            result.candidates = candidates_from_turns(result.turns)
         return result

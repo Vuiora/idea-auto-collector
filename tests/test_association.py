@@ -82,6 +82,26 @@ class LocalComparisonTests(unittest.TestCase):
             model.analyze_modules(self.data, [self.item], router_key="sk-or-test")
         self.snapshot.assert_not_called()
 
+    def test_missing_brief_vector_is_not_replaced_by_the_last_module(self):
+        self.embed.side_effect = [[[0, 1], [1, 0]], [[1, 0]]]
+        with self.assertRaises(reposim.RepoSimUnavailable):
+            model.analyze_modules(self.data, [self.item])
+        self.snapshot.assert_not_called()
+
+    def test_incomplete_snapshot_batch_cannot_produce_a_partial_view_score(self):
+        self.snapshot.return_value = {"README.md": "tasks\ndocs"}
+        self.embed.side_effect = [[[0, 1], [1, 0], [1, 0]], [[1, 0]]]
+        with self.assertRaises(reposim.RepoSimUnavailable):
+            model.analyze_modules(self.data, [self.item])
+
+    def test_paper_vectors_must_match_the_module_batch(self):
+        paper = dict(doi="10.1234/a", title="Tasks")
+        data = dict(kind="paper", papers=[paper["doi"]], modules=self.data["modules"])
+        for output in ([], [[1]], [[1, 0], [1, 0]]):
+            with self.subTest(output=output), self.assertRaises(reposim.RepoSimUnavailable):
+                self.embed.side_effect = [[[0, 1], [1, 0]], output]
+                model.analyze_modules(data, [paper])
+
     def test_missing_or_invalid_snapshot_uses_only_project_metadata(self):
         self.item["events"] = [
             project("wrong/owner")["events"][0],
@@ -159,6 +179,20 @@ class LocalComparisonTests(unittest.TestCase):
 
 
 class RankingTests(unittest.TestCase):
+    @patch.object(reposim, "embed")
+    def test_malformed_batch_preserves_source_order_without_partial_scores(self, embed):
+        for papers in (False, True):
+            records = [dict(title=t) if papers else project(t) for t in ("a/one", "a/two")]
+            for vectors in (None, [], [[1, 0], [0, 1]], [[1, 0], [0, 1], [1]],
+                            [[1, 0], None, [1, 0]]):
+                with self.subTest(papers=papers, vectors=vectors):
+                    embed.return_value = vectors
+                    result = association.rerank("tasks", records, papers=papers)
+                    self.assertEqual(result, records)
+                    self.assertTrue(all("similarity" not in item for item in records))
+                    with self.assertRaises(reposim.RepoSimUnavailable):
+                        association.score_saved("tasks", records, papers=papers)
+
     @patch.object(literature, "_get")
     @patch.object(reposim, "embed")
     def test_crossref_filters_then_reranks_before_limiting(self, embed, get):

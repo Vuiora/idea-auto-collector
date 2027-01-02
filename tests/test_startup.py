@@ -2,10 +2,11 @@
 
 import os
 import sys
+import tempfile
 import unittest
 from importlib.util import find_spec
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -15,6 +16,57 @@ class BrandTests(unittest.TestCase):
         home = (ROOT / "docs/home-mark.svg").read_text(encoding="utf-8")
         for path in ("idea_collector/static/brand.svg", "docs/demo/logo.svg"):
             self.assertEqual((ROOT / path).read_text(encoding="utf-8"), home)
+
+
+class TrayWindowTests(unittest.TestCase):
+    def setUp(self):
+        from idea_collector.window import _tray_callback
+
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.control = Path(folder.name)
+        self.focus = self.control / "focus"
+        self.app, self.window, self.splash = Mock(), Mock(), Mock()
+        self.poll = _tray_callback(self.app, self.window, self.splash, self.control)
+
+    def test_focus_during_intro_is_delivered_once_after_fade(self):
+        self.focus.touch()
+        self.window.isVisible.return_value = False
+        self.splash.isVisible.return_value = True
+        self.poll()
+        self.window.isVisible.return_value = True  # Fade shows both surfaces.
+        self.poll()
+        self.splash.raise_.assert_called_once()
+        self.window.activateWindow.assert_not_called()
+        self.splash.isVisible.return_value = False
+        self.window.isMinimized.return_value = True
+        self.poll()
+        self.poll()
+        self.assertFalse(self.focus.exists())
+        self.window.showNormal.assert_called_once()
+        self.window.raise_.assert_called_once()
+        self.window.activateWindow.assert_called_once()
+
+    def test_focus_reopens_hidden_dashboard_after_intro(self):
+        self.splash.isVisible.return_value = False
+        self.window.isVisible.return_value = False
+        self.window.isMinimized.return_value = False
+        self.focus.touch()
+        self.poll()
+        self.window.show.assert_called_once()
+        self.window.activateWindow.assert_called_once()
+
+    def test_quit_cancels_pending_focus_and_splash(self):
+        self.splash.isVisible.return_value = True
+        self.window.isVisible.return_value = False
+        self.focus.touch()
+        self.poll()
+        self.control.rmdir()
+        self.poll()
+        self.splash.close.assert_called_once()
+        self.window.close.assert_called_once()
+        self.app.quit.assert_called_once()
+        self.window.activateWindow.assert_not_called()
 
 
 @unittest.skipUnless(

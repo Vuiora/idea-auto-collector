@@ -20,7 +20,10 @@ def _frozen_data_root():
     elif sys.platform == "darwin":
         parent = Path.home() / "Library" / "Application Support"
     else:
-        parent = Path(os.getenv("XDG_DATA_HOME") or Path.home() / ".local" / "share")
+        # A relative XDG path would split the database across launch directories.
+        parent = Path(os.getenv("XDG_DATA_HOME") or "")
+        if not parent.is_absolute():
+            parent = Path.home() / ".local" / "share"
     return parent / "IdeaAutoCollector"
 
 

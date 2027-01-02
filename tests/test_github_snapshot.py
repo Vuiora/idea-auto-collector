@@ -80,6 +80,47 @@ class SnapshotTests(unittest.TestCase):
         )
         self.assertEqual(urlopen.call_count, 4)
 
+    @patch.object(github, "_get")
+    @patch.object(github, "urlopen")
+    def test_truncated_tree_is_not_cached_as_the_commit_sample(self, urlopen, get):
+        partial = {"tree": [blob("README.md")], "truncated": True}
+        complete = {"tree": [blob("README.md"), blob("main.py")], "truncated": False}
+        get.side_effect = [REPO, partial, REPO, complete]
+        urlopen.side_effect = lambda *args, **kwargs: io.BytesIO(b"x")
+        self.assertEqual(github.public_snapshot(REPO["full_name"], SHA), {"README.md": "x"})
+        self.assertEqual(
+            github.public_snapshot(REPO["full_name"], SHA),
+            {"README.md": "x", "main.py": "x"},
+        )
+
+    @patch.object(github, "_get")
+    @patch.object(github, "urlopen")
+    def test_retry_partial_download_then_cache_only_the_recovered_sample(self, urlopen, get):
+        listing = {"tree": [blob("README.md"), blob("main.py")]}
+        get.side_effect = [REPO, listing] * 3 + [REPO, dict(REPO, private=True)]
+        attempts = 0
+
+        def fetch(request, timeout):
+            nonlocal attempts
+            if request.full_url.endswith("/main.py"):
+                attempts += 1
+                if attempts == 1:
+                    raise TimeoutError("temporary outage")
+                if attempts == 2:
+                    return io.BytesIO(b"")  # Short read without a transport exception.
+            return io.BytesIO(b"x")
+
+        urlopen.side_effect = fetch
+        name = REPO["full_name"]
+        self.assertEqual(github.public_snapshot(name, SHA), {"README.md": "x"})
+        self.assertEqual(github.public_snapshot(name, SHA), {"README.md": "x"})
+        expected = {"README.md": "x", "main.py": "x"}
+        self.assertEqual(github.public_snapshot(name, SHA), expected)
+        self.assertEqual(github.public_snapshot(name, SHA), expected)
+        self.assertEqual(attempts, 3)
+        with self.assertRaisesRegex(RuntimeError, "公开"):
+            github.public_snapshot(name, SHA)
+
     def test_snapshot_rejects_non_pinned_commit_identifiers(self):
         with patch.object(github, "_get") as get:
             for sha in ("A" * 40, "a" * 39, "../" + "a" * 37):

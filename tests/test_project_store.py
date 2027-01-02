@@ -94,3 +94,54 @@ class ProjectStoreTests(unittest.TestCase):
             self.assertEqual(project["description"], "New description")
             self.assertEqual(project["stars"], 2)
             self.assertEqual(project["stage"], "已采纳")
+
+    def test_mixed_case_sync_keeps_one_history_and_distinct_release_tags(self):
+        store = Radar(self.path, seed=False)
+        run, manual = store.start("test", manual={"title": "Manual"})
+        root = self.repo["url"]
+        day = "2026-01-03"
+        commit = "/commit/" + "a" * 40
+        tag = "/releases/tag/v1"
+        history = [
+            dict(at=day, text="Commit", url=root + commit),
+            dict(at=day, text="Release", url=root + tag),
+        ]
+        store.save_search(manual, [dict(self.repo, events=history)])
+        store.finish(run, "ok")
+        store.set_stage("project", self.repo["full_name"], "验证中")
+        (other,) = store.add_ai([suggestion("Related", root.lower() + commit)])
+
+        update = dict(
+            self.repo, full_name="acme/tool", url=root.lower(), stars=42,
+            activity_at=day, activity="Commit", activity_url=root.lower() + commit,
+            release=dict(at=day, text="Release", url=root.lower() + tag),
+        )
+        store.save_project(update)
+        update["release"] = dict(
+            at=day, text="Uppercase tag", url=root.lower() + "/releases/tag/V1"
+        )
+        store.save_search(other, [update])
+
+        (project,) = store.state()["projects"]
+        self.assertEqual(project["full_name"], "Acme/Tool")
+        self.assertEqual(project["stage"], "验证中")
+        self.assertEqual(project["ideas"], [other, manual])
+        self.assertEqual(project["stars"], 42)
+        self.assertCountEqual(
+            [event["url"] for event in project["events"]],
+            [root + commit, root + tag, root + "/releases/tag/V1"],
+        )
+
+    def test_mixed_case_refresh_can_pin_the_newest_commit(self):
+        store = Radar(self.path, seed=False)
+        run, idea = store.start("test", manual={"title": "Manual"})
+        store.save_search(idea, [self.repo])
+        store.finish(run, "ok")
+        sha = "b" * 40
+        root = self.repo["url"].lower()
+        store.save_project(dict(
+            self.repo, full_name="acme/tool", url=root, activity_at="2026-01-04",
+            activity="New commit", activity_url=root + "/commit/" + sha,
+        ))
+        (candidate,) = store.deployment_candidates([self.repo["full_name"]])
+        self.assertEqual(candidate["sha"], sha)
