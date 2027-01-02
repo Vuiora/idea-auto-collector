@@ -13,13 +13,12 @@ from .paths import DATABASE
 
 
 def _use_webview2():
-    """Select the native Windows WebView2 backend when it is safer locally.
+    """Use WebView2 only when the Qt WebEngine widget is unavailable.
 
-    Qt WebEngine starts a Chromium subprocess.  The Python 3.14 desktop
-    environment used for local Windows builds can terminate that subprocess
-    with ``STATUS_BREAKPOINT`` before the window is shown.  Qt WebView uses
-    the installed Edge WebView2 runtime instead and avoids that crash.  The
-    explicit environment override keeps the backend selectable for diagnosis.
+    The QWidget WebEngine backend is the stable path for Windows x64.  ARM64
+    wheels may ship Qt WebView2 without Qt WebEngine, so that architecture
+    keeps the QML fallback.  The environment override remains useful for
+    diagnostics and for machines that have a broken WebEngine installation.
     """
     if sys.platform != "win32":
         return False
@@ -28,7 +27,7 @@ def _use_webview2():
         return True
     if mode in {"webengine", "chromium"}:
         return False
-    return find_spec("PySide6.QtWebEngineWidgets") is None or sys.version_info >= (3, 14)
+    return find_spec("PySide6.QtWebEngineWidgets") is None
 
 
 def _install_tray_close_behavior(window, on_close=None):
