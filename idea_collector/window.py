@@ -225,6 +225,10 @@ def show_window(url, control=None):
     else:
         window = QMainWindow()
     window.setWindowTitle("Idea Auto Collector · 灵感收集器")
+    if control is not None:
+        # The tray child must keep its Qt event loop alive while its only
+        # dashboard window is hidden after the user clicks the close button.
+        app.setQuitOnLastWindowClosed(False)
     screen = app.screenAt(QCursor.pos()) or app.primaryScreen()
     area = screen.availableGeometry()
     window.resize(min(1400, area.width()), min(900, area.height() - 40))

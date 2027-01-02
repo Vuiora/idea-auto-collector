@@ -1039,15 +1039,15 @@ dialog .actions{flex-wrap:wrap}
 
 /* First-run workspace picker */
 #quickSetupDialog{
-  width:min(864px,95vw);padding:0;max-height:94dvh;
+  width:min(864px,calc(100vw - 32px));padding:0;max-height:calc(100dvh - 32px);
   border-color:var(--line);border-radius:22px;box-shadow:0 28px 96px var(--canvas-shadow);
-  overscroll-behavior:contain;scrollbar-width:thin
+  overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin
 }
 #quickSetupDialog::backdrop{background:color-mix(in srgb,var(--guide-overlay) 52%,transparent);backdrop-filter:blur(7px)}
-.quickLayout{display:grid;grid-template-columns:42% minmax(0,1fr)}
+.quickLayout{display:grid;grid-template-columns:42% minmax(0,1fr);min-width:0}
 .quickArt{
   display:flex;flex-direction:column;justify-content:space-between;align-items:center;
-  gap:22px;padding:32px;border-right:1px solid var(--line);color:var(--fg);
+  gap:22px;min-width:0;padding:32px;border-right:1px solid var(--line);color:var(--fg);
   background:radial-gradient(var(--hero-grid) 1px,transparent 1.3px) 0 0/16px 16px,
     radial-gradient(ellipse at top left,var(--hero),transparent 78%),
     linear-gradient(150deg,var(--hero),var(--hero-alt) 52%,var(--hero-tail))
@@ -1088,7 +1088,7 @@ dialog .actions{flex-wrap:wrap}
   background:linear-gradient(90deg,var(--control-border) 60%,transparent 60%) 5px 50%/80% 3px no-repeat var(--panel)
 }
 .quickColumns b:after{margin-top:4px}
-.quickArt p{font-size:14px;line-height:1.65;color:var(--mid);max-width:280px}
+.quickArt p{font-size:14px;line-height:1.65;color:var(--mid);max-width:280px;overflow-wrap:anywhere;text-align:center}
 #quickForm{min-width:0;padding:25px 34px 28px;align-self:center}
 .quickTop{color:var(--accent-ink);font-size:13px;font-weight:650}
 .quickTop select{margin:0 0 0 auto;width:auto;min-height:32px;font-weight:400;font-size:13px}
@@ -1124,12 +1124,14 @@ dialog .actions{flex-wrap:wrap}
 .quickOptional{min-height:30px;margin-top:5px;font-size:13px;color:var(--mid);gap:4px 10px}
 #quickRouter{color:var(--accent-ink);gap:6px;font-weight:550}
 .quickLocal{margin-top:15px;padding:13px 14px;border:1px solid var(--line);border-radius:13px;background:color-mix(in srgb,var(--accent) 3%,var(--panel))}
-.quickLocalHeading{display:flex;align-items:flex-start;gap:10px;color:var(--accent-ink)}
+.quickLocalHeading{display:flex;align-items:flex-start;gap:10px;min-width:0;color:var(--accent-ink)}
+.quickLocalHeading>div{min-width:0}
 .quickLocalHeading>.icon{width:31px;height:31px;padding:7px;border-radius:9px;background:color-mix(in srgb,var(--accent) 12%,transparent);flex:none}
 .quickLocalHeading strong{display:block;font-size:14px;line-height:1.35}
 .quickLocalHeading small{display:block;margin-top:3px;color:var(--mid);font-size:11.5px;line-height:1.45}
 .quickLocalSteps{display:grid;gap:7px;margin-top:11px}
-.quickLocalStep{display:grid;grid-template-columns:23px minmax(0,1fr) 16px;align-items:center;gap:9px;width:100%;padding:8px 9px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--fg);text-align:left}
+.quickLocalStep{display:grid;grid-template-columns:23px minmax(0,1fr) 16px;align-items:center;gap:9px;width:100%;min-width:0;padding:8px 9px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--fg);text-align:left;white-space:normal}
+.quickLocalStep>span{min-width:0}
 .quickLocalStep:hover{border-color:var(--control-hover-border);background:var(--bg)}
 .quickLocalStep>b{display:grid;place-items:center;width:23px;height:23px;border-radius:50%;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent-ink);font-size:11px}
 .quickLocalStep strong{display:block;font-size:12.5px;line-height:1.3;font-weight:620}
@@ -1144,7 +1146,7 @@ dialog .actions{flex-wrap:wrap}
   #quickForm{padding:22px}
 }
 @media(max-width:700px){
-  #quickSetupDialog{width:min(465px,94vw);border-radius:17px}
+  #quickSetupDialog{width:min(465px,calc(100vw - 20px));max-height:calc(100dvh - 20px);border-radius:17px}
   .quickLayout{display:block}
   .quickArt{display:none}
   #quickForm{padding:18px;background:linear-gradient(150deg,var(--hero),transparent 150px)}
