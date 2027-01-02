@@ -128,7 +128,7 @@ test("first-run setup is optional, localized, and does not store a model key", o
   const {context, base} = await dashboard(t, browser, {reducedMotion: "reduce"});
   const page = await context.newPage();
   await page.addInitScript(() => {
-    // An existing v1 preference still receives the v2 one-time setup panel.
+    // An existing preference still receives the v3 one-time setup panel.
     localStorage.setItem("ideaCollector.quickSetup", "projects");
     localStorage.setItem("ideaCollector.compactTools", "0");
     localStorage.setItem("ideaCollector.group.projects", "auto");

@@ -175,6 +175,24 @@
         <span data-zh="基础检索无需密钥">Search works without a key</span>
         <button type="button" class="plain" id="quickRouter" aria-haspopup="dialog" aria-controls="modelSetupDialog" hidden><i data-i="key"></i><span>OpenRouter</span><i data-i="right"></i></button>
       </div>
+      <section class="quickLocal" aria-labelledby="quickLocalTitle">
+        <div class="quickLocalHeading">
+          <i data-i="book" aria-hidden="true"></i>
+          <div>
+            <strong id="quickLocalTitle" data-zh="连接知识库和本地灵感">Connect notes and local ideas</strong>
+            <small data-zh="把笔记库或对话目录导入灵感库，后续可以在看板持续跟进。">Import notes or conversation folders into Ideas and keep following them on the board.</small>
+          </div>
+        </div>
+        <div class="quickLocalSteps">
+          <button type="button" class="quickLocalStep" id="quickKnowledge">
+            <b>1</b><span><strong data-zh="添加灵感目录并导入">Add an ideas folder and import</strong><small data-zh="选择 Obsidian、Logseq 或 Markdown 文件夹，填写绝对路径，用 #idea 自动创建灵感。">Choose an Obsidian, Logseq or Markdown folder, enter its full path, and use #idea to create ideas.</small></span><i data-i="right" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="quickLocalStep" id="quickConversation">
+            <b>2</b><span><strong data-zh="导入对话灵感">Import conversation ideas</strong><small data-zh="授权只读的对话目录，扫描后审核候选再收录。">Approve a read-only conversation folder, scan it, then review candidates.</small></span><i data-i="right" aria-hidden="true"></i>
+          </button>
+        </div>
+        <p class="quickLocalHint" data-zh="知识库可用 #idea 自动创建灵感；对话目录只保存脱敏后的候选和摘录。">Use #idea to auto-create ideas from notes. Conversation imports keep only redacted candidates and excerpts.</p>
+      </section>
       <div class="quickActions">
         <button type="button" class="plain" id="quickSkip" data-close data-zh="跳过">Skip</button>
         <button class="primary" type="submit" id="quickApply"><span data-zh="一键配置并开始">Apply and start</span><i data-i="right"></i></button>

@@ -665,7 +665,7 @@ const views={projects:"board",papers:"board",ideas:"board"};
 const setupKey="ideaCollector.quickSetup";
 const compactKey="ideaCollector.compactTools";
 const setupVersionKey="ideaCollector.quickSetup.version";
-const setupVersion="2";
+const setupVersion="3";
 let startPage="", compactTools=true, setupVersionSeen=false, toolsExpanded=false;
 try {
   startPage=localStorage.getItem(setupKey)||"";
@@ -723,8 +723,28 @@ function openQuickSetup() {
   $("quickSetupDialog").showModal();
   form.querySelector("input:checked").focus({preventScroll:true});
 }
+function openQuickImport(page, selector) {
+  const form=$("quickForm");
+  const selected=form.elements.home.value;
+  startPage=Object.hasOwn(views,selected)?selected:"ideas";
+  compactTools=$("quickCompact").checked;
+  toolsExpanded=false;
+  rememberQuickSetup();
+  try {
+    localStorage.setItem(setupKey,startPage);
+    localStorage.setItem(compactKey,compactTools?"1":"0");
+    localStorage.setItem("ideaCollector.group."+startPage,grouping[startPage]||"auto");
+  } catch {}
+  $("quickSetupDialog").close();
+  history.replaceState(null,"","#"+page);
+  navigate(page);
+  // Let the destination render its action before opening the native dialog.
+  window.setTimeout(()=>document.querySelector(selector)?.click(),80);
+}
 $("quickSetup").onclick=openQuickSetup;
 $("quickRouter").onclick=()=>openModelSetup();
+$("quickKnowledge").onclick=()=>openQuickImport("ideas","#knowledgeButton");
+$("quickConversation").onclick=()=>openQuickImport("conversations","[data-add-source]");
 $("quickSetupDialog").onclose=()=>{
   // Closing via Escape or Skip counts as an intentional choice for this version.
   if(!startPage) {

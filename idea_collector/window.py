@@ -12,6 +12,27 @@ from pathlib import Path
 from .paths import DATABASE
 
 
+def _install_tray_close_behavior(window):
+    """Turn the native close button into a hide action while tray mode is alive."""
+    from PySide6.QtCore import QEvent, QObject
+
+    class TrayCloseFilter(QObject):
+        def eventFilter(self, watched, event):
+            if event.type() == QEvent.Type.Close and not getattr(
+                watched, "_tray_allow_close", False
+            ):
+                event.ignore()
+                watched.hide()
+                return True
+            return super().eventFilter(watched, event)
+
+    close_filter = TrayCloseFilter(window)
+    window._tray_close_filter = close_filter
+    window._tray_allow_close = False
+    window.installEventFilter(close_filter)
+    return close_filter
+
+
 def _webengine_view(window, splash, url):
     from PySide6.QtCore import QUrl
     from PySide6.QtGui import QColor, QDesktopServices
@@ -158,6 +179,7 @@ def _tray_callback(app, window, splash, control):
         if not control.is_dir():
             pending = False
             splash.close()
+            window._tray_allow_close = True
             window.close()
             app.quit()
             return
@@ -217,6 +239,7 @@ def show_window(url, control=None):
     window.dashboard_view = (_webview2_view if webview2 else _webengine_view)(window, splash, url)
     splash.start()
     if control is not None:
+        _install_tray_close_behavior(window)
         timer = QTimer(window)
         timer.timeout.connect(_tray_callback(app, window, splash, control))
         timer.start(250)

@@ -17,6 +17,15 @@ class BrandTests(unittest.TestCase):
         for path in ("idea_collector/static/brand.svg", "docs/demo/logo.svg"):
             self.assertEqual((ROOT / path).read_text(encoding="utf-8"), home)
 
+    def test_quick_setup_exposes_local_import_entrypoints(self):
+        html = (ROOT / "idea_collector/static/ideas.html").read_text(encoding="utf-8")
+        script = (ROOT / "idea_collector/static/ideas.js").read_text(encoding="utf-8")
+        for marker in ("quickLocal", "quickKnowledge", "quickConversation", "添加灵感目录并导入"):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, html)
+        self.assertIn('openQuickImport("ideas","#knowledgeButton")', script)
+        self.assertIn('openQuickImport("conversations","[data-add-source]")', script)
+
 
 class TrayWindowTests(unittest.TestCase):
     def setUp(self):

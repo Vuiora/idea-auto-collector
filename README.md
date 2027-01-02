@@ -166,9 +166,9 @@ Packaged applications keep the SQLite database in a per-user directory. Windows 
 
 ### Quick setup and page guides
 
-On the first launch, choose **Apply and start** to open the project board grouped by stage. You can also start with ideas grouped by source or the paper timeline. **More tools** reveals advanced actions such as model collection, module comparison and deployment. Turn off **Collapse advanced tools** to keep them visible.
+On the first launch, choose **Apply and start** to open the project board grouped by stage. You can also start with ideas grouped by source or the paper timeline. The same panel now includes **Connect notes and local ideas**. Use **Add an ideas folder and import** to choose an Obsidian, Logseq or Markdown folder, or **Import conversation ideas** to authorize a read-only conversation folder. **More tools** reveals advanced actions such as model collection, module comparison and deployment. Turn off **Collapse advanced tools** to keep them visible.
 
-**Skip** or Esc keeps the current layout. Reopen **Quick setup** beside the page title to change the start page. The browser or desktop profile remembers your choice for this dashboard. Direct links still open their destination. Applying a layout does not start searches, scan folders, deploy projects or create sample records.
+**Skip** or Esc keeps the current layout. Reopen **Quick setup** beside the page title to change the start page. The browser or desktop profile remembers your choice for this dashboard. Direct links still open their destination. Applying a layout does not start searches, scan folders, deploy projects or create sample records. The two local-source buttons open their setup forms only after you choose them.
 
 Choose **Guide** for a walkthrough of the current view in Projects, Papers, Ideas or Inbox. Driver.js is bundled locally.
 

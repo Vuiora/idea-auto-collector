@@ -1123,6 +1123,19 @@ dialog .actions{flex-wrap:wrap}
 #quickCompact:checked:before{transform:translateX(15px)}
 .quickOptional{min-height:30px;margin-top:5px;font-size:13px;color:var(--mid);gap:4px 10px}
 #quickRouter{color:var(--accent-ink);gap:6px;font-weight:550}
+.quickLocal{margin-top:15px;padding:13px 14px;border:1px solid var(--line);border-radius:13px;background:color-mix(in srgb,var(--accent) 3%,var(--panel))}
+.quickLocalHeading{display:flex;align-items:flex-start;gap:10px;color:var(--accent-ink)}
+.quickLocalHeading>.icon{width:31px;height:31px;padding:7px;border-radius:9px;background:color-mix(in srgb,var(--accent) 12%,transparent);flex:none}
+.quickLocalHeading strong{display:block;font-size:14px;line-height:1.35}
+.quickLocalHeading small{display:block;margin-top:3px;color:var(--mid);font-size:11.5px;line-height:1.45}
+.quickLocalSteps{display:grid;gap:7px;margin-top:11px}
+.quickLocalStep{display:grid;grid-template-columns:23px minmax(0,1fr) 16px;align-items:center;gap:9px;width:100%;padding:8px 9px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--fg);text-align:left}
+.quickLocalStep:hover{border-color:var(--control-hover-border);background:var(--bg)}
+.quickLocalStep>b{display:grid;place-items:center;width:23px;height:23px;border-radius:50%;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent-ink);font-size:11px}
+.quickLocalStep strong{display:block;font-size:12.5px;line-height:1.3;font-weight:620}
+.quickLocalStep small{display:block;margin-top:2px;color:var(--mid);font-size:11px;line-height:1.35;overflow-wrap:anywhere}
+.quickLocalStep>.icon{color:var(--accent-ink)}
+.quickLocalHint{margin:9px 2px 0;color:var(--mid);font-size:11px;line-height:1.4}
 .quickActions{margin-top:17px;border-top:1px solid var(--line);padding-top:19px}
 #quickSkip{min-height:42px;padding:0 6px;font-size:14px}
 #quickApply{height:auto;min-height:43px;font-size:14px;padding:8px 17px;border-radius:10px;white-space:normal}
@@ -1145,6 +1158,9 @@ dialog .actions{flex-wrap:wrap}
   .quickTop{gap:6px}
   .quickTop span{font-size:0;width:26px;height:26px;background:url(/brand.svg) center/contain no-repeat}
   #quickForm fieldset label{grid-template-columns:minmax(0,1fr) 17px}
+  .quickLocal{padding:11px}
+  .quickLocalStep{grid-template-columns:21px minmax(0,1fr) 14px;gap:7px;padding:7px}
+  .quickLocalStep>b{width:21px;height:21px}
   #quickForm [type=radio]{grid-column:2}
   #quickForm fieldset svg{display:none}
   .quickActions{justify-content:center;gap:4px}
