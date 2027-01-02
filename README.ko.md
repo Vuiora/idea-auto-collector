@@ -105,7 +105,7 @@ python -m idea_collector --import-report output/ideas/2026-12-30.json
 
 ## Optional model configuration
 
-1. Choose **Set up OpenRouter** next to the board title. The guide also opens when you try an AI action that needs a key.
+1. Choose **Quick setup → OpenRouter** or expand **More tools** and select **Set up OpenRouter** beside the board title.
 2. [Create an OpenRouter key](https://openrouter.ai/settings/keys) or copy an existing one. Paste the complete value starting with `sk-or-v1-` into **OPENROUTER_API_KEY** and select **Use this key**.
 3. Choose **Collect ideas** for model-driven discovery, or select OpenRouter/OpenAI inside **Compare features** when you want a cloud comparison. Setup only checks the format and endpoint locally. OpenRouter checks access when you run a cloud action.
 

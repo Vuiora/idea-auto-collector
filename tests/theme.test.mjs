@@ -66,6 +66,133 @@ async function dashboard(t, browser, settings = {}) {
   return {context, base};
 }
 
+test("quick setup applies a start view locally, leaves tools accessible and respects deep links", options, async t => {
+  const browser = await launchBrowser(t);
+  if (!browser) return;
+  const {context, base} = await dashboard(t, browser);
+  const page = await context.newPage(), errors = [], writes = [];
+  page.on("pageerror", e => errors.push(e.message));
+  page.on("request", r => { if (r.method() !== "GET") writes.push(r.url()); });
+  await page.route("**/api/reposim", r => r.fulfill({json: {configured: false}}));
+  await page.route("**/api/model-config", r => r.fulfill({json: {configured: false}}));
+  await page.goto(base);
+  const dialog = page.locator("#quickSetupDialog");
+  await dialog.waitFor();
+  assert.deepEqual(await page.locator("dialog[open]").evaluateAll(nodes => nodes.map(n => n.id)), ["quickSetupDialog"]);
+  assert.equal(await page.evaluate(() => document.activeElement.value), "projects");
+  await page.click("#quickApply");
+  await page.waitForSelector('#grouping [data-group="stage"][aria-pressed="true"]');
+  await page.waitForSelector("#moreTools");
+  for (const id of ["preAnalyze", "modules", "deploy", "collect", "prompts", "modelSetup"])
+    assert.equal(await page.isVisible("#" + id), false, id);
+  await page.click("#moreTools");
+  await page.waitForSelector("#preAnalyze");
+  assert.equal(await page.getAttribute("#moreTools", "aria-expanded"), "true");
+  await page.click("#moreTools");
+  await page.click("#guide");
+  await page.waitForSelector(".driver-popover");
+  assert.equal(await page.isVisible("#preAnalyze"), true);
+  await page.keyboard.press("Escape");
+  await page.waitForSelector(".driver-popover", {state: "hidden"});
+  await page.waitForSelector("#preAnalyze", {state: "hidden"});
+  await page.click("#quickSetup");
+  await page.keyboard.press("ArrowDown");
+  assert.equal(await dialog.locator("input[type=radio]:checked").inputValue(), "ideas");
+  await page.uncheck("#quickCompact");
+  await page.click("#quickApply");
+  await page.goto(base);
+  await page.waitForSelector('nav a.active[href="#ideas"]');
+  await page.waitForSelector('[data-group="auto"][aria-pressed="true"]');
+  assert.equal(await page.isVisible("#moreTools"), false);
+  assert.equal(await page.isVisible("#collect"), true);
+  await page.click("#quickSetup");
+  await page.check('[name="home"][value="papers"]');
+  await page.click("#quickApply");
+  await page.reload();
+  await page.waitForSelector('[data-view="timeline"][aria-pressed="true"]');
+  const other = await context.newPage();
+  await other.goto(base + "#projects");
+  await other.waitForSelector('nav a.active[href="#projects"]');
+  await other.waitForSelector('[data-group="stage"][aria-pressed="true"]');
+  await other.goto(base);
+  await other.waitForSelector('nav a.active[href="#papers"]');
+  await other.waitForSelector('[data-view="timeline"][aria-pressed="true"]');
+  assert.equal(await other.locator("dialog[open]").count(), 0);
+  assert.deepEqual(writes, []);
+  assert.deepEqual(errors, []);
+});
+
+test("first-run setup is optional, localized, and does not store a model key", options, async t => {
+  const browser = await launchBrowser(t);
+  if (!browser) return;
+  const {context, base} = await dashboard(t, browser, {reducedMotion: "reduce"});
+  const page = await context.newPage();
+  await page.addInitScript(() => {
+    // An existing v1 preference still receives the v2 one-time setup panel.
+    localStorage.setItem("ideaCollector.quickSetup", "projects");
+    localStorage.setItem("ideaCollector.compactTools", "0");
+    localStorage.setItem("ideaCollector.group.projects", "auto");
+  });
+  await page.route("**/api/model-config", r => r.fulfill({json: {configured: false}}));
+  await page.goto(base);
+  await page.waitForSelector("#quickSetupDialog");
+  assert.equal(await page.isChecked("#quickCompact"), true);
+  const titles = new Set();
+  for (const width of [320, 768, 1366]) {
+    await page.setViewportSize({width, height: 720});
+    for (const lang of ["en", "ja", "ko", "de", "fr", "es", "pt", "ru", "zh"]) {
+      await page.selectOption("#quickLanguage", lang);
+      titles.add(await page.textContent("#quickTitle"));
+      const fits = await page.locator("#quickSetupDialog").evaluate(el =>
+        el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().right <= innerWidth);
+      assert.ok(fits, lang + " at " + width);
+    }
+  }
+  assert.equal(titles.size, 9);
+  await page.check('[name="home"][value="papers"]');
+  await page.click("#quickRouter");
+  await page.fill("#openrouterKey", "mock-session-key");
+  await page.keyboard.press("Escape");
+  await page.waitForSelector("#modelSetupDialog", {state: "hidden"});
+  assert.equal(await page.isVisible("#quickSetupDialog"), true);
+  assert.equal(await page.inputValue("#openrouterKey"), "");
+  assert.equal(await page.isChecked('[name="home"][value="papers"]'), true);
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => localStorage.getItem("ideaCollector.quickSetup") === "projects");
+  assert.equal(await page.evaluate(() => JSON.stringify(localStorage).includes("mock-session-key")), false);
+  await page.reload();
+  await page.waitForSelector('nav a.active[href="#projects"]');
+  await page.waitForSelector("#modelSetup");
+  assert.equal(await page.locator("dialog[open], .driver-popover").count(), 0);
+  assert.equal(await page.textContent("#quickTitle"), "想从哪里开始？");
+  await page.click("#quickSetup");
+  await page.click("#quickSkip");
+  await page.waitForSelector("#quickSetupDialog", {state: "hidden"});
+  await page.click("#add");
+  await page.waitForSelector("#editor");
+});
+
+test("quick setup tolerates blocked storage and unavailable optional settings", options, async t => {
+  const browser = await launchBrowser(t);
+  if (!browser) return;
+  const {context, base} = await dashboard(t, browser);
+  const page = await context.newPage();
+  await page.addInitScript(() => {
+    for (const key of ["getItem", "setItem"]) Storage.prototype[key] = () => { throw Error("Blocked"); };
+  });
+  await page.route("**/api/model-config", route => route.abort());
+  await page.goto(base);
+  await page.waitForSelector("#quickSetupDialog");
+  assert.equal(await page.isVisible("#quickRouter"), false);
+  await page.click("#quickApply");
+  await page.waitForSelector('[data-group="stage"][aria-pressed="true"]');
+  await page.waitForSelector("#toast");
+  await page.click("#quickSetup");
+  await page.click("#quickSkip");
+  await page.click("#add");
+  await page.waitForSelector("#editor");
+});
+
 test("dashboard actions stay centered and the local status light fits at 150% scale", options, async t => {
   const browser = await launchBrowser(t);
   if (!browser) return;

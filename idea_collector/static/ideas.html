@@ -14,7 +14,7 @@
 <script defer blocking="render" src="/ideas.js"></script>
 <script defer src="/knowledge.js"></script>
 </head>
-<body>
+<body class="compactTools">
 <header><div class="frame top">
   <a class="brand" href="#projects" aria-label="Idea Auto Collector" data-zh-aria-label="Idea Auto Collector 灵感收集器">
     <img src="/brand.svg" width="32" height="32" alt="">
@@ -52,6 +52,7 @@
     <div class="eyebrow"><b></b> IDEA AUTO COLLECTOR &nbsp;/&nbsp; PROJECT RADAR</div>
     <div class="heroTitle">
       <h1 data-zh="项目看板">Project board</h1>
+      <button id="quickSetup" aria-haspopup="dialog" aria-controls="quickSetupDialog" disabled><i data-i="sliders"></i><span data-zh="快速配置">Quick setup</span></button>
       <button id="guide" hidden aria-label="Show page guide" data-zh-aria-label="查看本页使用引导" title="Show page guide" data-zh-title="查看本页使用引导"><i data-i="help"></i><span data-zh="使用引导">Guide</span></button>
       <a id="manual" href="/usage.html" target="_blank" rel="noopener noreferrer" aria-label="Open user guide" data-zh-aria-label="打开使用文档" title="Open user guide" data-zh-title="打开使用文档"><i data-i="book"></i><span data-zh="使用文档">User guide</span></a>
       <button id="prompts" aria-haspopup="dialog" aria-controls="promptDialog"><i data-i="spark"></i><span data-zh="GPT 提示词">GPT prompts</span></button>
@@ -75,6 +76,7 @@
           </div>
           <button id="knowledgeButton" hidden aria-haspopup="dialog" aria-controls="knowledgeDialog"><i data-i="book"></i><span data-zh="知识库">Knowledge bases</span></button>
           <button id="sync"><i data-i="sync"></i>Refresh all</button>
+          <button id="moreTools" hidden aria-controls="preAnalyze modules collect deploy prompts modelSetup" aria-expanded="false"><i data-i="more"></i><span data-zh="更多工具">More tools</span></button>
           <button id="collect"><i data-i="spark"></i>Collect ideas</button>
           <button id="modules" aria-label="Modules" data-zh-aria-label="模块设置" title="Modules" data-zh-title="模块设置"><i data-i="box"></i><span data-zh="模块设置">Modules</span></button>
           <button id="deploy" aria-label="Compare deployments" data-zh-aria-label="批量部署比较" title="Compare deployments" data-zh-title="批量部署比较"><i data-i="branch"></i><span data-zh="批量部署">Batch deploy</span></button>
@@ -115,6 +117,71 @@
   <div id="problem" role="alert" hidden></div>
   <footer><span data-zh="灵感收集器 / 本机数据">Idea Auto Collector / Local data</span><span data-zh="GitHub 公开项目 · Crossref 文献元数据">GitHub repositories · Crossref metadata</span></footer>
 </main>
+<dialog id="quickSetupDialog" aria-labelledby="quickTitle" aria-describedby="quickIntro">
+  <div class="quickLayout">
+    <div class="quickArt" aria-hidden="true">
+      <div class="quickBrand"><img src="/brand.svg" width="26" height="26" alt="">Idea Auto Collector</div>
+      <div class="quickFlow">
+        <div class="quickNode quickIdea"><i data-i="bulb"></i><span data-zh="每周项目简报">Weekly project digest</span></div>
+        <svg class="quickPath" viewBox="0 0 280 60" fill="none">
+          <path d="M140 0V12Q140 30 122 30H82Q64 30 64 48V60M140 0V12Q140 30 158 30H198Q216 30 216 48V60"/>
+          <circle cx="64" cy="50" r="3"/><circle cx="216" cy="50" r="3"/>
+        </svg>
+        <div class="quickSources">
+          <div class="quickNode quickRepo"><i data-i="github"></i>GitHub</div>
+          <div class="quickNode quickPaper"><i data-i="book"></i>Crossref</div>
+        </div>
+        <svg class="quickPath" viewBox="0 0 280 60" fill="none">
+          <path d="M64 0V12Q64 30 82 30H122Q140 30 140 48V60M216 0V12Q216 30 198 30H158Q140 30 140 48V60"/>
+          <circle cx="140" cy="50" r="3"/>
+        </svg>
+        <div class="quickBoard">
+          <div><i data-i="board"></i>Kanban</div>
+          <div class="quickColumns"><b></b><b></b><b></b><b></b></div>
+        </div>
+      </div>
+      <p data-zh="保存灵感后，系统会用关键词查找相关项目和论文。你可以在看板上持续跟进。">Save an idea to find projects and papers by keyword, then track them on your board.</p>
+    </div>
+    <form id="quickForm">
+      <div class="quickTop">
+        <span data-zh="快速配置">Quick setup</span>
+        <select id="quickLanguage" aria-label="Language" data-zh-aria-label="语言"></select>
+        <button type="button" class="plain" data-close aria-label="Close" data-zh-aria-label="关闭"><i data-i="x"></i></button>
+      </div>
+      <h2 id="quickTitle" data-zh="想从哪里开始？">Where would you like to start?</h2>
+      <p id="quickIntro" data-zh="选择启动时打开的页面，随时可以更改。">Choose a start page. You can change it anytime.</p>
+      <fieldset aria-labelledby="quickTitle">
+        <label>
+          <input type="radio" name="home" value="projects" checked>
+          <i data-i="branch"></i>
+          <span><strong data-zh="跟进开源项目">Track projects</strong><small data-zh="按跟进阶段管理 GitHub 项目">Move GitHub projects through stages on a board</small></span>
+        </label>
+        <label>
+          <input type="radio" name="home" value="ideas">
+          <i data-i="bulb"></i>
+          <span><strong data-zh="整理灵感">Organize ideas</strong><small data-zh="按来源归类灵感，查看关联项目">Group notes, chats and ideas by source</small></span>
+        </label>
+        <label>
+          <input type="radio" name="home" value="papers">
+          <i data-i="book"></i>
+          <span><strong data-zh="追踪文献">Follow research</strong><small data-zh="用时间轴追踪论文发表和引用变化">See publications and citation changes on a timeline</small></span>
+        </label>
+      </fieldset>
+      <label class="quickCompact">
+        <span data-zh="收起高级工具">Collapse advanced tools</span>
+        <input type="checkbox" role="switch" id="quickCompact" checked>
+      </label>
+      <div class="quickOptional">
+        <span data-zh="基础检索无需密钥">Search works without a key</span>
+        <button type="button" class="plain" id="quickRouter" aria-haspopup="dialog" aria-controls="modelSetupDialog" hidden><i data-i="key"></i><span>OpenRouter</span><i data-i="right"></i></button>
+      </div>
+      <div class="quickActions">
+        <button type="button" class="plain" id="quickSkip" data-close data-zh="跳过">Skip</button>
+        <button class="primary" type="submit" id="quickApply"><span data-zh="一键配置并开始">Apply and start</span><i data-i="right"></i></button>
+      </div>
+    </form>
+  </div>
+</dialog>
 <dialog id="promptDialog" aria-labelledby="promptHeading">
   <div class="dialog-head"><h2 id="promptHeading" data-zh="GPT 提示词">GPT prompts</h2><button class="plain" data-close aria-label="Close" data-zh-aria-label="关闭"><i data-i="x"></i></button></div>
   <p data-zh="将提示词复制给能访问本项目的编程助手。它会用英文询问缺少的信息。">Copy a prompt into a coding assistant that can access this project. It will ask for missing details in English.</p>

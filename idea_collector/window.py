@@ -15,7 +15,11 @@ from .paths import DATABASE
 def _webengine_view(window, splash, url):
     from PySide6.QtCore import QUrl
     from PySide6.QtGui import QColor, QDesktopServices
-    from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineScript
+    from PySide6.QtWebEngineCore import (
+        QWebEnginePage,
+        QWebEngineProfile,
+        QWebEngineScript,
+    )
     from PySide6.QtWebEngineWidgets import QWebEngineView
 
     home = QUrl(url)
@@ -56,7 +60,20 @@ def _webengine_view(window, splash, url):
                 external(target)
 
     view = QWebEngineView(window)
-    page = DashboardPage(view)
+    profile = QWebEngineProfile.defaultProfile()
+    if profile.isOffTheRecord():
+        # Qt's private default forgets onboarding, language and theme on every exit.
+        # Keep local storage separate for each dashboard without caching API replies.
+        from .paths import DATA
+
+        name = f"dashboard-{home.port()}"
+        profile = QWebEngineProfile(name, window)
+        profile.setPersistentStoragePath(str(DATA / "WebEngine" / name))
+        profile.setHttpCacheType(QWebEngineProfile.HttpCacheType.MemoryHttpCache)
+        profile.setPersistentCookiesPolicy(
+            QWebEngineProfile.PersistentCookiesPolicy.NoPersistentCookies
+        )
+    page = DashboardPage(profile, view)
     page.setBackgroundColor(QColor("#f7fcfb"))
     page.newWindowRequested.connect(page.new_tab)
     view.setPage(page)

@@ -2,6 +2,8 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const paths = {
+  sliders:"M4 7h4m4 0h8M4 17h9m4 0h3M12 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm5 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z",
+  more:"M5 12h.1m6.9 0h.1m6.9 0h.1M6 12a1 1 0 1 1-2 0 1 1 0 0 1 2 0Zm7 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0Zm7 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z",
   book:"M12 6c-3-2-6-2-10-1v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1Zm0 0v14M5 9h4m-4 4h4m6-4h4m-4 4h4",
   board:"M3 4h18v16H3zM9 4v16m6-16v16M5.5 8h1m5 0h1m5 0h1m-13 4h1m5 0h1",
   check:"M4 12l5 5L20 6",
@@ -121,7 +123,7 @@ function applyLanguage() {
     button.lang=language==="en" ? "zh-CN" : "en";
     button.setAttribute("aria-label",t("切换语言", "Switch language"));
   }
-  for(const id of ["languageSelect","setupLanguageSelect"]){
+  for(const id of ["languageSelect","setupLanguageSelect","quickLanguage"]){
     if($(id)) { IdeaI18n.selectOptions($(id)); $(id).value=language; }
   }
   updateThemeMenu();
@@ -148,6 +150,7 @@ $("language").onclick=()=>setLanguage(language==="en"?"zh":"en");
 $("setupLanguage").onclick=()=>setLanguage(language==="en"?"zh":"en");
 IdeaI18n.bind($("languageSelect"),setLanguage);
 IdeaI18n.bind($("setupLanguageSelect"),setLanguage);
+IdeaI18n.bind($("quickLanguage"));
 window.addEventListener("ideaCollector:language",event=>setLanguage(event.detail));
 $("themeToggle").onclick=event=>{
   event.stopPropagation();
@@ -657,54 +660,118 @@ const labels={projects:()=>t("项目进度","Project progress"),papers:()=>tr("�
 const ideaOrigins=["知识库","AI","手动","精选","对话采集"];
 const localIdea=i=>i.origin==="对话采集" || i.origin==="知识库";
 let db, section, selected=null, metric="", newsIndex=0, offset=0;
-let reposimConfigured=null, modelConfig=null, modelConfigLoaded=false, modelSetupError="";
-const setupSkipped="ideaCollector.openrouter.skipped";
+let reposimConfigured=null, modelConfig=null, modelSetupError="";
 const views={projects:"board",papers:"board",ideas:"board"};
+const setupKey="ideaCollector.quickSetup";
+const compactKey="ideaCollector.compactTools";
+const setupVersionKey="ideaCollector.quickSetup.version";
+const setupVersion="2";
+let startPage="", compactTools=true, setupVersionSeen=false, toolsExpanded=false;
+try {
+  startPage=localStorage.getItem(setupKey)||"";
+  compactTools=localStorage.getItem(compactKey)===null || localStorage.getItem(compactKey)==="1";
+  setupVersionSeen=localStorage.getItem(setupVersionKey)===setupVersion;
+} catch {}
+if(startPage==="papers") views.papers="timeline";
 let paperReferenceRequest;
 const projectNetworks=new Map();
 let projectFocus, refreshNetwork=false;
-const grouping={projects:"auto",papers:"auto",ideas:"auto"};
+const grouping={projects:"stage",papers:"auto",ideas:"auto"};
 try {
   for(const page of Object.keys(grouping)) {
-    if(localStorage.getItem("ideaCollector.group."+page)==="stage") grouping[page]="stage";
+    const saved=localStorage.getItem("ideaCollector.group."+page);
+    if(saved==="stage" || saved==="auto") grouping[page]=saved;
   }
 } catch { /* The board also works without browser storage. */ }
 let moving=null, savingStage=false;
 let drawn=[], news=[], pending=null, loading=false, toastTimer;
 let conversationState={sources:[],candidates:[],scan:null}, conversationRequest=0, conversationError="", scanningConversations=false;
-let linksByIdea=new Map();
+let linksByIdea=new Map(), activeIds=new Set();
 const expandedIdeaGroups=new Set(), collapsedSearchGroups=new Set();
-let guideDriver=null, guideLoading=null, guideAutoTimer=null, guideShown=false;
-const guideSeenKey="ideaCollector.guide.seen";
+let guideDriver=null, guideLoading=null;
 const guidedSections=new Set(["projects","papers","ideas","conversations"]);
 function guidePageKey() {
   if(!guidedSections.has(section)) return null;
   return views[section] ? `${section}.${views[section]}` : section;
 }
-function guideSeen() {
-  if(guideShown) return true;
+function needsQuickSetup() {
+  // A new setup version is shown once, including for users with older saved preferences.
+  if(location.hash || setupVersionSeen || document.querySelector("dialog[open]")) return false;
+  return true;
+}
+function rememberQuickSetup() {
+  setupVersionSeen=true;
+  try { localStorage.setItem(setupVersionKey,setupVersion); } catch {}
+}
+function updateTools() {
+  const compact=compactTools && Object.hasOwn(views,section);
+  $("moreTools").hidden=!compact;
+  $("moreTools").setAttribute("aria-expanded",String(toolsExpanded));
+  $("moreTools").querySelector("span").textContent=toolsExpanded?t("收起工具","Fewer tools"):t("更多工具","More tools");
+  document.body.classList.toggle("compactTools",compact && !toolsExpanded && !guideDriver);
+}
+$("moreTools").onclick=()=>{
+  toolsExpanded=!toolsExpanded;
+  updateTools();
+};
+function openQuickSetup() {
+  const form=$("quickForm");
+  form.elements.home.value=Object.hasOwn(views,startPage)?startPage:"projects";
+  // New installs and the v2 migration start with advanced actions collapsed.
+  // A returning user can still reopen Quick setup and keep an explicit choice.
+  $("quickCompact").checked=setupVersionSeen && Object.hasOwn(views,startPage)?compactTools:true;
+  $("quickSetupDialog").showModal();
+  form.querySelector("input:checked").focus({preventScroll:true});
+}
+$("quickSetup").onclick=openQuickSetup;
+$("quickRouter").onclick=()=>openModelSetup();
+$("quickSetupDialog").onclose=()=>{
+  // Closing via Escape or Skip counts as an intentional choice for this version.
+  if(!startPage) {
+    startPage="skipped";
+    try {localStorage.setItem(setupKey,startPage);} catch {}
+  }
+  rememberQuickSetup();
+};
+$("quickForm").onsubmit=event=>{
+  event.preventDefault();
+  const page=event.currentTarget.elements.home.value;
+  if(!Object.hasOwn(views,page)) return;
+  startPage=page;
+  compactTools=$("quickCompact").checked;
+  toolsExpanded=false;
+  rememberQuickSetup();
+  views[page]=page==="papers"?"timeline":"board";
+  if(page!=="papers") grouping[page]=page==="projects"?"stage":"auto";
   try {
-    guideShown=Boolean(localStorage.getItem(guideSeenKey));
-    // Older versions recorded completion or dismissal per section, then per view.
-    if(!guideShown && Object.keys(localStorage).some(key=>
-      key.startsWith("ideaCollector.guide.") && ["done","skipped"].includes(localStorage.getItem(key))
-    )) rememberGuide();
-  } catch {}
-  return guideShown;
-}
-function rememberGuide() {
-  if(guideShown) return;
-  guideShown=true;
-  try { localStorage.setItem(guideSeenKey,"1"); } catch {}
-}
+    localStorage.setItem(setupKey,page);
+    localStorage.setItem(compactKey,compactTools?"1":"0");
+    if(page!=="papers") localStorage.setItem("ideaCollector.group."+page,grouping[page]);
+  } catch { toast(tr("浏览器无法保存设置，请允许本站使用本地存储。")); }
+  $("quickSetupDialog").close();
+  history.replaceState(null,"","#"+page);
+  navigate(page);
+  ($("results").querySelector("[data-add]")||$("quickSetup")).focus({preventScroll:true});
+};
 const idea = id=>linksByIdea.get(id)?.idea;
 const related = id=>linksByIdea.get(id)?.projects||[];
 const relatedPapers = id=>linksByIdea.get(id)?.papers||[];
-const active = id=>db.runs.some(r=>!r.finished && r.idea_id===id);
-const age = p=>p.last ? (Date.parse(db.today)-Date.parse(p.last.at))/DAY : Infinity;
-const statusOf=p=>p.archived ? "已归档" : age(p)<7 ? "近 7 天活跃" : age(p)<30 ? "近 30 天活跃" : "近期未更新";
+const active = id=>activeIds.has(id);
+function statusOf(p){
+  if(p.archived) return "已归档";
+  const days=p.age;
+  if(days<7) return "近 7 天活跃";
+  return days<30?"近 30 天活跃":"近期未更新";
+}
+function matchesStatus(p,status,papers){
+  if(!status) return true;
+  if(papers) return paperTypes[p.type]===status;
+  // The 30-day filter includes projects active in the last week.
+  if(status==="近 30 天活跃") return !p.archived && p.age<30;
+  return statusOf(p)===status;
+}
 const isRelease = p => p.events.some(e=>e.kind==="release");
-const statusTag = p=>tag(statusOf(p),!p.archived && age(p)<30?"var(--green)":fallbackColor);
+const statusTag = p=>tag(statusOf(p),!p.archived && p.age<30?"var(--green)":fallbackColor);
 const short = p=>p.doi?p.title:p.full_name.split("/")[1];
 const fmtDate = d=>new Date(d).toISOString().slice(0,10);
 function toast(message) {
@@ -809,37 +876,25 @@ function guideSteps() {
   }
   return steps.concat(guideViewSteps());
 }
-function scheduleGuide() {
-  clearTimeout(guideAutoTimer);
+async function startGuide() {
   const page=guidePageKey();
-  if(!db || !page || guideDriver?.isActive()) return;
-  if(location.hostname==="127.0.0.1" && !modelConfigLoaded) return;
-  if(guideSeen()) return;
-  guideAutoTimer=setTimeout(()=>{
-    guideAutoTimer=null;
-    if(!db || page!==guidePageKey() || guideSeen() || guideDriver?.isActive()) return;
-    if(document.querySelector("dialog[open]")) return;
-    startGuide({automatic:true,page});
-  },450);
-}
-async function startGuide({automatic=false,page=guidePageKey()}={}) {
-  if(!page || page!==guidePageKey()) return false;
+  if(!page) return false;
   if(!db) {
-    if(!automatic) toast(t("数据尚未加载，请稍候。","Data is still loading. Please wait."));
+    toast(t("数据尚未加载，请稍候。","Data is still loading. Please wait."));
     return false;
   }
   if(document.querySelector("dialog[open]")) {
-    if(!automatic) toast(t("请先关闭当前弹窗。","Close the current dialog first."));
+    toast(t("请先关闭当前弹窗。","Close the current dialog first."));
     return false;
   }
   if(guideDriver?.isActive()) {
-    if(!automatic) guideDriver.destroy();
+    guideDriver.destroy();
     return false;
   }
   try {
     guideLoading??=import("/driver.mjs").then(module=>module.driver);
     const create=await guideLoading;
-    if(page!==guidePageKey() || guideDriver?.isActive() || document.querySelector("dialog[open]") || (automatic && guideSeen())) return false;
+    if(page!==guidePageKey() || guideDriver?.isActive() || document.querySelector("dialog[open]")) return false;
     const steps=guideSteps();
     guideDriver=create({
       steps,
@@ -851,13 +906,15 @@ async function startGuide({automatic=false,page=guidePageKey()}={}) {
       progressText:t("第 {{current}} 步，共 {{total}} 步","{{current}} of {{total}}"),
       nextBtnText:t("下一步","Next"), prevBtnText:t("上一步","Back"),
       doneBtnText:t("完成","Done"), closeBtnLabel:t("跳过引导","Skip guide"),
-      onPopoverRender:rememberGuide,
-      onDestroyed:()=>{guideDriver=null;}
+      onDestroyed:()=>{guideDriver=null;updateTools();}
     });
+    updateTools();
     guideDriver.drive();
     return true;
   } catch(error) {
     guideLoading=null;
+    guideDriver=null;
+    updateTools();
     console.error(error);
     toast(t("引导加载失败，请刷新页面。","Could not load the guide. Refresh the page."));
     return false;
@@ -872,6 +929,8 @@ async function api(path, data) {
 }
 function updateModelSetup(){
   const button=$("modelSetup"), ready=modelConfig?.openrouter_configured;
+  $("quickRouter").hidden=!modelConfig;
+  $("quickRouter").querySelector("span").textContent=ready?t("已配置 OpenRouter","OpenRouter configured"):"OpenRouter";
   button.hidden=!modelConfig;
   button.classList.toggle("configured",!!ready);
   button.querySelector("span").textContent=ready
@@ -887,27 +946,15 @@ function updateModelSetup(){
   $("showOpenrouterKey").textContent=$("openrouterKey").type==="password"?t("显示","Show"):t("隐藏","Hide");
   $("modelSetupError").textContent=feedback(modelSetupError);
 }
-async function loadModelConfig(firstVisit=false){
-  if(location.hostname!=="127.0.0.1") {
-    modelConfigLoaded=true;
-    scheduleGuide();
-    return;
-  }
+async function loadModelConfig(){
+  if(location.hostname!=="127.0.0.1") return;
   try {
     reposimConfigured=(await api("reposim").catch(()=>null))?.configured ?? null;
     if($("editor").open) $("rankNotice").textContent=rankingNotice();
     if($("moduleDialog").open && !$("moduleAnalyze").disabled) updateModuleNotice();
     modelConfig=await api("model-config");
     updateModelSetup();
-    if(firstVisit && reposimConfigured===false && !modelConfig.configured && !document.querySelector("dialog[open]")){
-      try { if(localStorage.getItem(setupSkipped)) return; } catch {}
-      openModelSetup(true);
-    }
   } catch { /* A missing settings endpoint must not block the board. */ }
-  finally {
-    modelConfigLoaded=true;
-    scheduleGuide();
-  }
 }
 function clearKeyError(){
   modelSetupError="";
@@ -921,18 +968,13 @@ function resetKeyInput(){
   clearKeyError();
   updateModelSetup();
 }
-function openModelSetup(automatic=false){
+function openModelSetup(){
   resetKeyInput();
   $("modelSetupDialog").showModal();
-  if(!automatic) $("openrouterKey").focus();
+  $("openrouterKey").focus();
 }
 $("modelSetup").onclick=()=>openModelSetup();
-$("modelSetupDialog").onclose=()=>{
-  resetKeyInput();
-  if(!modelConfig?.configured){
-    try { localStorage.setItem(setupSkipped,"1"); } catch {}
-  }
-};
+$("modelSetupDialog").onclose=resetKeyInput;
 $("showOpenrouterKey").onclick=()=>{
   const field=$("openrouterKey");
   field.type=field.type==="password"?"text":"password";
@@ -1093,33 +1135,35 @@ function openConversationMerge(id) {
   choices.scrollTop=0;
   choices.querySelector(":checked")?.scrollIntoView({block:"nearest"});
 }
+function boardLabels(values,fallback) {
+  if(!Array.isArray(values)) return fallback;
+  const labels=values.filter(value=>typeof value==="string").map(value=>value.trim()).filter(Boolean);
+  return labels.length?labels:fallback;
+}
 async function load(force=false) {
   if(moving && !force) return;
   if (loading) { if (force) setTimeout(()=>load(true),300); return; }
   loading=true;
   try {
     const next=await api("state");
-    next.ideas=Array.isArray(next.ideas)?next.ideas:[];
-    next.projects=Array.isArray(next.projects)?next.projects:[];
-    next.papers=Array.isArray(next.papers)?next.papers:[];
-    next.runs=Array.isArray(next.runs)?next.runs:[];
-    next.deployments=Array.isArray(next.deployments)?next.deployments:[];
-    next.categories=Array.isArray(next.categories)&&next.categories.length?next.categories:defaultCategories;
-    next.stages=Array.isArray(next.stages)&&next.stages.length?next.stages:["待评估","调研中","验证中","已采纳"];
+    for(const key of ["ideas","projects","papers","runs","deployments"]) {
+      if(!Array.isArray(next[key])) next[key]=[];
+    }
     $("problem").hidden=true;
     if(moving && !force) return;
     const changed=!db || next.today!==db.today || next.schedule!==db.schedule || next.board_revision!==db.board_revision ||
       next.conversation_pending!==db.conversation_pending ||
-      next.runs[0]?.id!==db.runs[0]?.id || db.runs.some(r=>!r.finished) ||
+      next.runs[0]?.id!==db.runs[0]?.id || activeIds.size ||
       JSON.stringify(next.deployments)!==JSON.stringify(db.deployments);
     if (!changed && !force) return;
+    const firstLoad=!db;
     db=next;
     paperReferenceRequest=null;
-    db.categories=db.categories.filter(c=>typeof c==="string"&&c.trim()).map(c=>c.trim());
-    if(!db.categories.length) db.categories=defaultCategories;
-    db.stages=db.stages.filter(s=>typeof s==="string"&&s.trim()).map(s=>s.trim());
-    if(!db.stages.length) db.stages=["待评估","调研中","验证中","已采纳"];
+    db.categories=boardLabels(db.categories,defaultCategories);
+    db.stages=boardLabels(db.stages,["待评估","调研中","验证中","已采纳"]);
     // Index the complete state once, before any view filters or sorts the records.
+    activeIds=new Set(db.runs.filter(run=>!run.finished).map(run=>run.idea_id));
+    const today=Date.parse(db.today);
     linksByIdea=new Map(db.ideas.map(i=>[i.id,{idea:i,projects:[],papers:[]}]));
     for(const p of [...db.projects,...db.papers]) {
       p.ideas=Array.isArray(p.ideas)?[...new Set(p.ideas)].filter(id=>linksByIdea.has(id)):[];
@@ -1127,17 +1171,19 @@ async function load(force=false) {
       p.events=Array.isArray(p.events)?p.events:[];
       p.group=idea(p.ideas.at(-1))?.category||db.categories[0]||"其他";
       p.last=p.events[0];
+      p.age=p.last?(today-Date.parse(p.last.at))/DAY:Infinity;
       updateModules(p);
     }
     for(const [id,items] of linksByIdea){
       for(const records of [items.projects,items.papers]) records.sort((a,b)=>searchOrder(a,b,id));
     }
-    if (!section) {
+    if (firstLoad) {
       $("direction").innerHTML=["全部方向",...db.categories].map(option).join("");
       $("category").innerHTML=db.categories.map(option).join("");
       navigate();
+      $("quickSetup").disabled=false;
+      if(needsQuickSetup()) openQuickSetup();
     } else render();
-    scheduleGuide();
     if (pending) {
       const r=db.runs.find(r=>r.id===pending);
       if (r?.finished) {
@@ -1177,12 +1223,16 @@ function parseModules(text) {
     return {name,terms};
   });
 }
-let moduleText=defaults(), customModules=false;
+let moduleText=defaults(), customModules=false, moduleRules;
 try {
   const saved=localStorage.getItem(moduleKey);
-  if(saved){parseModules(saved);moduleText=saved;customModules=true;}
+  if(saved){
+    moduleRules=parseModules(saved);
+    moduleText=saved;
+    customModules=true;
+  }
 } catch { /* Use defaults when browser storage is unavailable. */ }
-let moduleRules=parseModules(moduleText);
+moduleRules??=parseModules(moduleText);
 function moduleMatches(p,ideas,rules) {
   const normalize=s=>String(s||"").toLowerCase().replace(/[-_\s]+/g," ");
   const evidence=p.doi?[["文献标题",[p.title]],["摘要",[p.abstract]]]:[
@@ -1243,7 +1293,7 @@ function searchOrder(a,b,id=selected){
 }
 function featureOrder(a,b){
   const rank=p=>Number.isFinite(p.comparison?.score)?2:p.comparison?1:0;
-  return rank(b)-rank(a) || (b.comparison?.score??b.relevance)-(a.comparison?.score??a.relevance) || age(a)-age(b);
+  return rank(b)-rank(a) || (b.comparison?.score??b.relevance)-(a.comparison?.score??a.relevance) || a.age-b.age;
 }
 function evidenceLabel(key){
   const labels={repository:tr("仓库名和公开简介"),abstract:tr("标题和摘要"),title:tr("仅标题"),
@@ -1278,9 +1328,9 @@ function updateModules(p){
   p.modules=moduleMatches(p,p.ideas.map(idea).filter(Boolean),moduleRules);
   p.relevance=p.modules[0]?.level||0;
 }
+const relevanceLevels=["资料不足","无关联","弱关联","中关联","强关联"];
 function moduleBadge(m,extra=0){
-  const strength=["资料不足","无关联","弱关联","中关联","强关联"];
-  const value=Number.isFinite(m?.score)?fmtScore(m.score):tr(strength[m?.level+1]||"资料不足");
+  const value=Number.isFinite(m?.score)?fmtScore(m.score):tr(relevanceLevels[m?.level+1]||"资料不足");
   const label=m?m.name+" · "+value:tr("模块待判断");
   return `<span class="matchBadge level${Math.max(0,m?.level||0)}" title="${esc(label)}"><span class="ell">${esc(label)}</span>${extra?" +"+extra:""}</span>`;
 }
@@ -1296,8 +1346,13 @@ function projectBadge(p){
 }
 function comparisonBadge(p){
   const c=p.comparison;
-  const label=c.provider==="RepoSim4Py"?(Number.isFinite(c.score)?fmtScore(c.score):tr("资料不足")):
-    ["资料不足","无关联","弱关联","中关联","强关联"].map(tr)[c.level+1];
+  let label;
+  if(c.provider==="RepoSim4Py"){
+    label=Number.isFinite(c.score)?fmtScore(c.score):tr("资料不足");
+  } else {
+    const level=relevanceLevels[c.level+1];
+    label=level && tr(level);
+  }
   return `<span class="matchBadge level${Math.max(0,c.level)}"><span class="ell">${esc(c.provider)} · ${label}${p.modules.length?" · "+esc(p.modules[0].name):""}</span></span>`;
 }
 function localDetails(p){
@@ -1348,6 +1403,18 @@ function updateModuleNotice(){
     " Saving updates keyword matches and keeps valid comparisons. Start a comparison to recalculate scores.");
   $("moduleAnalyze").textContent=local?t("开始本地关联分析","Start local comparison"):tr("开始关联分析");
 }
+function readModuleRules(value){
+  try {
+    return parseModules(value);
+  } catch(error) {
+    $("moduleError").textContent=error.message;
+  }
+}
+function saveModuleSettings(value,brief,records){
+  localStorage.setItem(moduleKey,value);
+  localStorage.setItem(moduleKey+".brief",brief);
+  localStorage.setItem(comparisonKey,JSON.stringify(records));
+}
 function openModuleDialog(analysis,collection=section){
   const dialog=$("moduleDialog");
   if(!$("moduleAnalyze").disabled){
@@ -1380,10 +1447,10 @@ $("moduleAnalyze").onclick=async()=>{
     openModelSetup();
     return;
   }
-  let rules;
-  try {rules=parseModules($("moduleText").value.trim());} catch(error){$("moduleError").textContent=error.message;return;}
-  const status=$("moduleStatus"), provider=$("moduleProvider").value;
   const value=$("moduleText").value.trim();
+  const rules=readModuleRules(value);
+  if(!rules) return;
+  const status=$("moduleStatus"), provider=$("moduleProvider").value;
   const papers=$("moduleDialog").dataset.collection==="papers";
   const local=provider==="RepoSim4Py", reference=local&&!papers&&!$("moduleReference").hidden?$("moduleReference").value:"";
   const brief=reference?"":$("projectBrief").value.trim();
@@ -1421,9 +1488,7 @@ $("moduleAnalyze").onclick=async()=>{
       moduleRules=rules; moduleText=value;customModules=true;
       if(!reference) savedBrief=brief;
       try {
-        localStorage.setItem(moduleKey,value);
-        localStorage.setItem(moduleKey+".brief",savedBrief);
-        localStorage.setItem(comparisonKey,JSON.stringify(comparisons));
+        saveModuleSettings(value,savedBrief,comparisons);
       } catch { persisted=false; }
       updateAllModules();
       if(section===$("moduleDialog").dataset.collection) $("order").value="功能关联度最高";
@@ -1443,9 +1508,8 @@ $("moduleAnalyze").onclick=async()=>{
 $("moduleForm").onsubmit=e=>{
   e.preventDefault();
   const value=$("moduleText").value.trim();
-  let rules;
-  try {rules=parseModules(value);}
-  catch(error){$("moduleError").textContent=error.message;return;}
+  const rules=readModuleRules(value);
+  if(!rules) return;
   const brief=$("projectBrief").parentElement.hidden?savedBrief:$("projectBrief").value.trim();
   const retained={};
   for(const p of [...db.projects,...db.papers]){
@@ -1453,9 +1517,7 @@ $("moduleForm").onsubmit=e=>{
     if(saved) retained[comparisonId(p)]=saved;
   }
   try {
-    localStorage.setItem(moduleKey,value);
-    localStorage.setItem(moduleKey+".brief",brief);
-    localStorage.setItem(comparisonKey,JSON.stringify(retained));
+    saveModuleSettings(value,brief,retained);
   } catch {$("moduleError").textContent=tr("浏览器无法保存设置，请允许本站使用本地存储。");return;}
   comparisons=retained;
   savedBrief=brief;
@@ -1467,7 +1529,7 @@ $("moduleForm").onsubmit=e=>{
   toast(t(`已重新匹配 ${projectCount(db.projects.length)}、${paperCount(db.papers.length)}`,`${projectCount(db.projects.length)} and ${paperCount(db.papers.length)} rematched`));
 };
 
-function navigate(page=location.hash.slice(1)) {
+function navigate(page=location.hash.slice(1)||(Object.hasOwn(views,startPage)?startPage:"projects")) {
   const previousGuidePage=guidePageKey();
   if(page==="papers/agentero") { page="papers"; views.papers="agentero"; }
   if(page==="projects/agentero") { page="projects"; views.projects="agentero"; }
@@ -1481,10 +1543,7 @@ function navigate(page=location.hash.slice(1)) {
     papers ? ["最近更新","引用最多","最新发表","名称排序","功能关联度最高","检索相似度最高"] :
     ["最近更新","星标最多","最早更新","名称排序","功能关联度最高","检索相似度最高"]).map(option).join("");
   selected=null; metric=""; offset=0;
-  if (db) {
-    render();
-    scheduleGuide();
-  }
+  if (db) render();
   if(section==="conversations") loadConversationState(true);
 }
 function go(page, id=null, name="") {
@@ -1504,18 +1563,28 @@ function render() {
   $("status").setAttribute("aria-label",papers?t("文献类型","Paper type"):t("活跃度或来源","Activity or source"));
   inboxCount(db.conversation_pending);
   document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("active",a.hash==="#"+section));
-  const busy=db.runs.some(r=>!r.finished);
-  $("schedule").textContent=busy?tr("正在采集…"):tr(db.schedule)||tr("本机模式");
+  $("schedule").textContent=activeIds.size?tr("正在采集…"):tr(db.schedule)||tr("本机模式");
   const last=db.runs.find(r=>r.finished && r.label!=="首次载入");
-  const latestSeedDate=db.projects.flatMap(p=>p.events||[]).map(e=>e.at||"").filter(Boolean).sort().at(-1);
-  const metaText=last?t("最近采集 ","Last collected ")+stamp(last.finished):latestSeedDate?t("已有记录至 ","Recorded through ")+latestSeedDate:t("尚无记录 · 点击录入灵感即可开始","No records yet · Add an idea to get started");
+  let metaText;
+  if(last) {
+    metaText=t("最近采集 ","Last collected ")+stamp(last.finished);
+  } else {
+    let latest="";
+    for(const project of db.projects){
+      for(const event of project.events) {
+        if(event.at>latest) latest=event.at;
+      }
+    }
+    metaText=latest ? t("已有记录至 ","Recorded through ")+latest
+      : t("尚无记录 · 点击录入灵感即可开始","No records yet · Add an idea to get started");
+  }
   $("meta").innerHTML=icon("clock",14)+esc(metaText)+
     `<span class="wide"> &nbsp;·&nbsp; </span><span class="wide">${icon(papers?"book":"github",15)} &nbsp; GitHub · Crossref</span>`;
   $("metrics").innerHTML=[
     ["bulb",tr("全部灵感"),db.ideas.length,"ideas","var(--accent)"],
     ["box",t("跟踪项目","Projects"),db.projects.length,"projects","var(--project)"],
     ["book",t("相关文献","Papers"),db.papers.length,"papers","var(--paper)"],
-    ["pulse",t("近 7 天活跃","Active (7d)"),db.projects.filter(p=>!p.archived && age(p)<7).length,"active","var(--blue)"],
+    ["pulse",t("近 7 天活跃","Active (7d)"),db.projects.filter(p=>!p.archived && p.age<7).length,"active","var(--blue)"],
     ["tag",t("版本发布","Releases"),db.projects.reduce((n,p)=>n+p.events.filter(e=>e.kind==="release").length,0),"releases","var(--cyan)"]
   ].map(([ic,text,n,key,c])=>`<button class="plain" data-metric="${key}" style="--color:${c}">${icon(ic)}<span>${text}</span><b>${n}</b></button>`).join("");
   news=db.ideas.filter(i=>i.origin==="AI");
@@ -1528,6 +1597,7 @@ function render() {
   drawNews();
   $("heading").innerHTML=icon({projects:"branch",papers:"book",ideas:"bulb",conversations:"chat",runs:"history",deployments:"box"}[section])+labels[section]();
   $("guide").hidden=!guidedSections.has(section);
+  updateTools();
   $("knowledgeButton").hidden=section!=="ideas";
   $("modules").hidden=$("preAnalyze").hidden=!tracking;
   $("preAnalyze").innerHTML=icon("spark")+($("moduleAnalyze").disabled?tr("分析中…"):tr("关联分析"));
@@ -1566,6 +1636,29 @@ function drawNews() {
     <small>${newsIndex+1} / ${news.length}</small>
     <button class="plain" data-news="-1" aria-label="${tr("上一条灵感")}">${icon("left")}</button>
     <button class="plain" data-news="1" aria-label="${tr("下一条灵感")}">${icon("right")}</button>`;
+}
+function emptyProjectBoard() {
+  const stages=(db.stages||["待评估","调研中","验证中","已采纳"]).slice(0,4);
+  const steps=[
+    ["bulb",t("录入一条灵感","Capture an idea"),t("写下你想持续跟进的问题或方向。","Write down a question or direction you want to follow.")],
+    ["search",t("自动寻找相关项目","Find related projects"),t("系统使用关键词检索 GitHub 和 Crossref，并建立关联。","Keywords search GitHub and Crossref, then link the results to your idea.")],
+    ["board",t("在看板上持续跟进","Track progress on the board"),t("查看更新，按阶段移动项目，记录下一步行动。","Review updates, move projects through stages and note the next action.")]
+  ];
+  const colors=["var(--assess)","var(--research)","var(--validate)","var(--adopted)"];
+  return `<div class="empty firstUse onboardingEmpty">
+    <div class="emptyIntro"><span class="emptyEyebrow">${icon("spark",15)} ${t("从一个问题开始","START WITH A QUESTION")}</span>
+      <h3>${t("把灵感变成可持续跟进的项目","Turn an idea into a trackable project")}</h3>
+      <p>${t("先记下想法，系统会帮你找到公开项目和文献，再把进展汇入 Kanban。","Capture a thought, find public projects and papers, then bring their progress into Kanban.")}</p>
+      <button class="primary" data-add>${icon("plus",15)} ${tr("录入第一条灵感")}</button>
+    </div>
+    <div class="emptySteps" aria-label="${t("使用步骤","Getting started")}">
+      ${steps.map(([ic,title,copy],index)=>`<div class="emptyStep"><b>${index+1}</b>${icon(ic,18)}<span><strong>${title}</strong><small>${copy}</small></span></div>`).join("")}
+    </div>
+    <div class="emptyExample" aria-label="${t("示例看板","Example board")}">
+      <div class="emptyExampleHead"><strong>${icon("board",16)} ${t("示例看板","Example board")}</strong><span>${t("真实数据会显示在这里","Your tracked projects will appear here")}</span></div>
+      <div class="emptyExampleColumns">${stages.map((stage,index)=>`<div class="emptyExampleColumn" style="--column-color:${colors[index]}"><b>${esc(tr(stage))}</b>${index===0?`<span>${icon("branch",13)} ${t("示例项目","Example project")}</span>`:`<i></i>`}</div>`).join("")}</div>
+    </div>
+  </div>`;
 }
 async function showPaperMap(root, papers) {
   try {
@@ -1670,13 +1763,13 @@ function results() {
       const ideas=p.ideas.map(idea).filter(Boolean);
       if(selected&&!p.ideas.includes(selected) || metric&&!isRelease(p)) return false;
       if(cat&&!ideas.some(i=>i.category===cat))return false;
-      if(st && (papers ? paperTypes[p.type]!==st : !(st==="近 30 天活跃" ? !p.archived && age(p)<30 : statusOf(p)===st)))return false;
+      if(!matchesStatus(p,st,papers)) return false;
       const fields=papers?[p.title,p.authors,p.venue,p.doi,p.abstract]:[p.full_name,p.description,p.language];
       return matches([...fields,...p.modules.map(m=>m.name),...ideas.flatMap(i=>[i.title,i.detail,i.query,i.category,translations[i.category]])],q);
-    }).sort([(a,b)=>age(a)-age(b)||(papers?b.published.localeCompare(a.published):b.stars-a.stars),
+    }).sort([(a,b)=>a.age-b.age||(papers?b.published.localeCompare(a.published):b.stars-a.stars),
       (a,b)=>papers?(b.citations??-1)-(a.citations??-1):b.stars-a.stars,
-      (a,b)=>papers?b.published.localeCompare(a.published):age(b)-age(a),(a,b)=>short(a).localeCompare(short(b)),
-      featureOrder,(a,b)=>searchOrder(a,b)||age(a)-age(b)][sort]);
+      (a,b)=>papers?b.published.localeCompare(a.published):b.age-a.age,(a,b)=>short(a).localeCompare(short(b)),
+      featureOrder,(a,b)=>searchOrder(a,b)||a.age-b.age][sort]);
     count=drawn.length;
     if(count) html=board ? kanban(drawn,papers?"paper":"project") : timeline ? chart() :
       view==="agentero" ? `<div id="${papers?"paperMap":"projectMap"}" class="empty">${papers?t("正在绘制文献地图…","Drawing paper map…"):t("正在分析项目关系…","Analyzing project relationships…")}</div>` : table();
@@ -1709,16 +1802,18 @@ function results() {
     html=`<div class="empty">${tr("还没有采集记录。")}</div>`;
   } else if(!html && section==="deployments") {
     html=`<div class="empty">${tr("还没有部署比较批次。请先在项目看板选择相似项目。")}</div>`;
+  } else if(!html && !db.ideas.length && !db.projects.length && !db.papers.length && section==="projects") {
+    html=emptyProjectBoard();
   } else if(!html && !db.ideas.length && !db.projects.length && !db.papers.length) {
     html=`<div class="empty firstUse">${t("录入一条灵感，自动查找相关开源项目和文献。","Add an idea to find public projects and papers.")}<button class="primary" data-add>${tr("录入第一条灵感")}</button></div>`;
   } else if(!html && papers && !db.papers.length && !selected){
-    const hint=db.runs.some(r=>!r.finished)?t("正在匹配文献…","Finding papers…"):t("点击「更新文献」，用已有灵感的公开关键词检索 Crossref。","Select Refresh papers to search Crossref with existing public keywords.");
+    const hint=activeIds.size?t("正在匹配文献…","Finding papers…"):t("点击「更新文献」，用已有灵感的公开关键词检索 Crossref。","Select Refresh papers to search Crossref with existing public keywords.");
     html=`<div class="empty firstUse">${hint}<button data-metric="ideas">${tr("查看灵感库")}</button></div>`;
   } else if(!html && section==="projects" && !db.projects.length && !selected) {
-    const hint=db.runs.some(r=>!r.finished)?t("正在匹配公开项目…","Matching public projects…"):tr("尚未匹配到公开项目，可在灵感库中调整检索关键词。");
+    const hint=activeIds.size?t("正在匹配公开项目…","Matching public projects…"):tr("尚未匹配到公开项目，可在灵感库中调整检索关键词。");
     html=`<div class="empty firstUse">${hint}<button data-metric="ideas">${tr("查看灵感库")}</button></div>`;
   }
-  if(board && !count && html) html+=kanban([],section.slice(0,-1));
+  if(board && !count && html && !html.includes("onboardingEmpty")) html+=kanban([],section.slice(0,-1));
   $("results").innerHTML=html||`<div class="empty">${tr("没有符合当前条件的记录。")}<button data-reset>${tr("清除筛选")}</button></div>`;
   if($("paperMap")) showPaperMap($("paperMap"),drawn);
   if($("projectMap")) showProjectMap($("projectMap"),drawn);
@@ -1854,7 +1949,7 @@ function stageText(stage) {
 }
 function activityColumn(p) {
   if(p.archived || !p.last) return 3;
-  const days=age(p);
+  const days=p.age;
   if(p.doi) return days<30?0:days<365?1:days<1095?2:3;
   return days<=0 ? 0 : days<7 ? 1 : days<30 ? 2 : 3;
 }
@@ -2135,6 +2230,11 @@ function eventLinks(events){
   return events.map(e=>`<a class="event" href="${esc(safeUrl(e.url))}" target="_blank" rel="noopener noreferrer"><b class="point ${esc(e.kind)}"></b>
     <time>${esc(e.at)} · ${esc(tr(kinds[e.kind]||e.kind||"活动"))}</time>${esc(eventText(e))} ${arrow}</a>`).join("");
 }
+function eventHistory(events,title,empty){
+  const rows=eventLinks(events);
+  return `<h4>${tr(title)} · ${events.length}</h4>
+    ${rows||tr(empty)}`;
+}
 function projectDetail(p) {
   drawer(tr("项目详情"),`<div style="--color:${colorFor(p.group)}">${statusTag(p)}
     <h3>${esc(p.full_name)}</h3><p>${esc(p.description)}</p>
@@ -2142,11 +2242,9 @@ function projectDetail(p) {
     <button data-network="${esc(p.full_name)}">${icon("graph")}Agentero · ${t("查看 Fork、引用与依赖","Explore forks, references and dependencies")}</button>
     ${linkedIdeas(p)}
     ${moduleDetails(p)}
-    <h4>${tr("进展记录")} · ${p.events.length}</h4>
-    ${eventLinks(p.events)||tr("暂无公开进展")}</div>`);
+    ${eventHistory(p.events,"进展记录","暂无公开进展")}</div>`);
 }
 function paperDetail(p){
-  const events=p.events||[];
   drawer(tr("文献详情"),`<div style="--color:var(--paper)">${tag(paperTypes[p.type]||p.type,"var(--paper)")}
     <h3>${esc(p.title)}</h3>
     <div class="links"><span>${esc(p.authors)}</span><span>${esc(p.venue)}</span>${link(p.url,"DOI · "+p.doi)}</div>
@@ -2155,8 +2253,7 @@ function paperDetail(p){
     ${linkedIdeas(p)}
     <h4>${tr("摘要")}</h4><p>${esc(p.abstract||t("Crossref 暂未提供摘要。","No abstract available from Crossref."))}</p>
     ${moduleDetails(p)}
-    <h4>${tr("文献记录")} · ${events.length}</h4>
-    ${eventLinks(events)||tr("暂无记录")}</div>`);
+    ${eventHistory(p.events||[],"文献记录","暂无记录")}</div>`);
 }
 let savingIdea=false, extractingIdea=false;
 function bindKeywords(input, savedIdea){
@@ -2370,33 +2467,33 @@ $("collectForm").onsubmit=async event=>{
   } catch(error) {$("collectError").textContent=error.message;}
   finally {submit.disabled=false;}
 };
-$("conversationSourceForm").onsubmit=async event=>{
+async function submitConversation(form,save){
+  const submit=form.querySelector("[type=submit]");
+  const warning=form.querySelector('[role="alert"]');
+  submit.disabled=true;
+  warning.textContent="";
+  try {
+    await save();
+    form.closest("dialog").close();
+    if(form===$("conversationSourceForm")) form.reset();
+  } catch(error) {
+    warning.textContent=error.message;
+  } finally {submit.disabled=false;}
+}
+$("conversationSourceForm").onsubmit=event=>{
   event.preventDefault();
   const form=event.currentTarget;
-  const submit=form.querySelector("[type=submit]");
-  submit.disabled=true;
-  $("conversationSourceError").textContent="";
-  try {
+  return submitConversation(form,()=>{
     const {provider,root,consented}=form.elements;
-    await updateConversationSource({provider:provider.value,root:root.value.trim(),consented:consented.checked});
-    $("conversationSourceDialog").close();
-    form.reset();
-  } catch(error) {
-    $("conversationSourceError").textContent=error.message;
-  } finally {submit.disabled=false;}
+    return updateConversationSource({provider:provider.value,root:root.value.trim(),consented:consented.checked});
+  });
 };
-$("conversationEditForm").onsubmit=async event=>{
+$("conversationEditForm").onsubmit=event=>{
   event.preventDefault();
   const form=event.currentTarget;
-  const submit=form.querySelector("[type=submit]");
-  submit.disabled=true;
-  $("conversationEditError").textContent="";
-  try {
-    await conversationAction(form.dataset.candidateId,"accept",{edits:Object.fromEntries(new FormData(form))});
-    $("conversationEditDialog").close();
-  } catch(error) {
-    $("conversationEditError").textContent=error.message;
-  } finally {submit.disabled=false;}
+  return submitConversation(form,()=>conversationAction(form.dataset.candidateId,"accept",{
+    edits:Object.fromEntries(new FormData(form))
+  }));
 };
 $("conversationMergeForm").onsubmit=async event=>{
   event.preventDefault();
@@ -2404,15 +2501,7 @@ $("conversationMergeForm").onsubmit=async event=>{
   const id=form.dataset.candidateId;
   const ideaId=new FormData(form).get("idea_id");
   if(!id||!ideaId){$("conversationMergeError").textContent=tr("选择一个已有灵感");return;}
-  const submit=form.querySelector("[type=submit]");
-  submit.disabled=true;
-  $("conversationMergeError").textContent="";
-  try {
-    await conversationAction(id,"merge",{idea_id:Number(ideaId)});
-    $("conversationMergeDialog").close();
-  } catch(error) {
-    $("conversationMergeError").textContent=error.message;
-  } finally {submit.disabled=false;}
+  return submitConversation(form,()=>conversationAction(id,"merge",{idea_id:Number(ideaId)}));
 };
 function clientTaskPanel() {
   const last=db.runs.find(r=>r.label==="客户端导入");
@@ -2713,7 +2802,6 @@ document.addEventListener("click",e=>{
       history.replaceState(null,"",views[section]==="agentero"?`#${section}/agentero`:`#${section}`);
     }
     results();
-    scheduleGuide();
   }
   if(d.group){
     grouping[section]=d.group;
@@ -2747,7 +2835,6 @@ document.querySelectorAll("dialog").forEach(dialog=>dialog.addEventListener("cli
   const r=dialog.getBoundingClientRect();
   if(e.target===dialog&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))dialog.close();
 }));
-document.querySelectorAll("dialog").forEach(dialog=>dialog.addEventListener("close",()=>setTimeout(scheduleGuide,80)));
 window.addEventListener("hashchange",()=>navigate());
 document.querySelectorAll('a[href^="#"]').forEach(a=>a.addEventListener("click",()=>{
   if(a.hash===location.hash)navigate();
@@ -2755,11 +2842,11 @@ document.querySelectorAll('a[href^="#"]').forEach(a=>a.addEventListener("click",
 let resizeTimer;
 window.onresize=()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(results,100);};
 applyLanguage();
-loadModelConfig(true);
+loadModelConfig();
 load();
 setInterval(()=>{
   if(document.hidden||drag) return;
-  if(!db || db.runs.some(r=>!r.finished) || db.deployments?.some(b=>["排队中","运行中"].includes(b.status)) || pending)load();
+  if(!db || activeIds.size || db.deployments?.some(b=>["排队中","运行中"].includes(b.status)) || pending)load();
   if(section==="conversations"&&conversationState?.scan?.running) loadConversationState();
 },1500);
 function refreshDashboard() {

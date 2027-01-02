@@ -164,13 +164,17 @@ directory after extracting the archive.
 
 Packaged applications keep the SQLite database in a per-user directory. Windows uses `%LOCALAPPDATA%\IdeaAutoCollector`, macOS uses `~/Library/Application Support/IdeaAutoCollector`, and Linux uses `$XDG_DATA_HOME/IdeaAutoCollector` or `~/.local/share/IdeaAutoCollector`. Set `IDEA_COLLECTOR_DATA_DIR` to choose another location.
 
-### Use the page guides
+### Quick setup and page guides
 
-The guide opens automatically **once per browser** on the first visit to any of Projects, Papers, Ideas or Inbox. Switching pages or views, refreshing or reopening the dashboard won’t trigger it again. Select **Guide** beside the page title to replay the numbered steps for the current view. Use Back/Next to move between steps or close the guide to skip it. Runs and Deployments do not show the guide. The tour explains controls without starting a collection, conversation scan or deployment. Driver.js is bundled locally, so the dashboard does not need a third-party CDN.
+On the first launch, choose **Apply and start** to open the project board grouped by stage. You can also start with ideas grouped by source or the paper timeline. **More tools** reveals advanced actions such as model collection, module comparison and deployment. Turn off **Collapse advanced tools** to keep them visible.
+
+**Skip** or Esc keeps the current layout. Reopen **Quick setup** beside the page title to change the start page. The browser or desktop profile remembers your choice for this dashboard. Direct links still open their destination. Applying a layout does not start searches, scan folders, deploy projects or create sample records.
+
+Choose **Guide** for a walkthrough of the current view in Projects, Papers, Ideas or Inbox. Driver.js is bundled locally.
 
 Select **User guide** beside the page title at any time for the full bilingual manual. It covers the four guided tabs, the `+ Add idea` entry, Agentero maps, local RepoSim4Py analysis and the optional documentation workflow.
 
-If no model provider is configured, the dashboard offers an optional [OpenRouter setup guide](#optional-model-configuration). Choose **Set up later** to go straight to the board. You can still find repositories and papers, refresh activity and manage your Kanban cards.
+The [OpenRouter setup guide](#optional-model-configuration) is optional. You can search GitHub and Crossref, refresh activity and manage Kanban cards without a model key.
 
 New databases start with an empty Kanban board. Select **Add your first idea** to add an idea. The six categories cover product design, technical research, market research, user experience, growth, and other work. Switch to **By stage** to drag cards between stages. The timeline and table show public activity for the same projects.
 
@@ -294,7 +298,7 @@ python -m idea_collector --import-report output/ideas/2026-12-30.json
 
 ## Optional model configuration
 
-1. Choose **Set up OpenRouter** next to the board title. The guide also opens when you try an AI action that needs a key.
+1. Choose **Quick setup → OpenRouter** or expand **More tools** and select **Set up OpenRouter** beside the board title.
 2. [Create an OpenRouter key](https://openrouter.ai/settings/keys) or copy an existing one. Paste the complete value starting with `sk-or-v1-` into **OPENROUTER_API_KEY** and select **Use this key**.
 3. Choose **Collect ideas** for model-driven discovery, or select OpenRouter/OpenAI inside **Compare features** when you want a cloud comparison. Setup only checks the format and endpoint locally. OpenRouter checks access when you run a cloud action.
 

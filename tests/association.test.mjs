@@ -83,6 +83,8 @@ async function startBoard(t, {section = "projects"} = {}) {
   await page.route("**/*", route => route.request().url().startsWith(url) ? route.continue() : route.abort());
   await page.addInitScript(() => {
     localStorage.setItem("ideaCollector.guide.seen", "1");
+    localStorage.setItem("ideaCollector.quickSetup.version", "2");
+    localStorage.setItem("ideaCollector.compactTools", "0");
     localStorage.setItem("ideaCollector.language", "zh");
   });
   const card = id => page.locator(`.kanbanCard[data-id="${id}"] .matchLink`);

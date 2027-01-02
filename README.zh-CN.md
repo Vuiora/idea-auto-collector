@@ -54,7 +54,15 @@ Idea Auto Collector 会发现与你的想法相关的公开 GitHub 仓库和研�
 
 从 [GitHub Releases](https://github.com/Vuiora/idea-auto-collector/releases/latest) 下载 Windows、macOS 或 Linux 的 x64 或 ARM64 压缩包。解压后保留两个程序在同一目录。运行 `IdeaAutoCollector` 使用托盘，运行 `IdeaAutoCollectorWindow` 直接打开看板。Windows ARM64 版需要 Microsoft Edge WebView2 运行时。
 
-窗口启动时会用「GitHub 版本周报」演示一条灵感如何关联四个项目和两篇论文，再汇入看板。演示数据不会写入本地数据库。按 `Esc` 或点击「跳过动画」可直接进入工作区。系统开启「减少动态效果」时只展示静态标志。从托盘唤回已打开的窗口也不会重播。
+窗口启动时会用「GitHub 版本周报」演示一条灵感如何关联四个项目和两篇论文，再汇入看板。演示数据不会写入本地数据库。按 `Esc` 或点击「跳过动画」可结束演示。系统开启「减少动态效果」时只展示静态标志。从托盘唤回已打开的窗口也不会重播。
+
+### 首次启动
+
+点击「一键配置并开始」，默认打开按跟进阶段分组的项目看板。你也可以选择「整理灵感」按来源查看灵感，或选择「追踪文献」打开论文时间轴。高级功能默认收在「更多工具」里，关闭「收起高级工具」即可让它们常驻。
+
+点击「跳过」或按 `Esc` 保留原布局。浏览器或桌面窗口会在本机记住选择。以后点击页面标题旁的「快速配置」可以重新选择，点击「使用引导」可以查看当前页面的操作步骤。直接打开指定页面时会优先显示该页面。
+
+基础检索不需要模型密钥。需要 AI 搜集或云端比较时，再从「快速配置」进入 OpenRouter 设置。应用布局不会自动检索、扫描目录、部署项目或写入示例数据。
 
 浅色、深色和柔和深色看板中，薄荷绿表示项目，淡紫色表示论文。跟进阶段依次使用灰色、湖蓝、淡紫和青绿，分别对应待评估、调研中、验证中和已采纳。
 
@@ -133,7 +141,7 @@ python -m idea_collector --import-report output/ideas/2026-12-30.json
 
 ## Optional model configuration
 
-1. Choose **Set up OpenRouter** next to the board title. The guide also opens when you try an AI action that needs a key.
+1. Choose **Quick setup → OpenRouter** or expand **More tools** and select **Set up OpenRouter** beside the board title.
 2. [Create an OpenRouter key](https://openrouter.ai/settings/keys) or copy an existing one. Paste the complete value starting with `sk-or-v1-` into **OPENROUTER_API_KEY** and select **Use this key**.
 3. Choose **Collect ideas** for model-driven discovery, or select OpenRouter/OpenAI inside **Compare features** when you want a cloud comparison. Setup only checks the format and endpoint locally. OpenRouter checks access when you run a cloud action.
 
