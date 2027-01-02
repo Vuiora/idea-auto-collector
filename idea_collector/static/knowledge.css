@@ -1,0 +1,73 @@
+/* Knowledge bases share the dashboard's light, dimmed and dark palettes. */
+.kbBadge.plain{font-size:12px;gap:5px;color:var(--accent-ink);min-height:25px}
+.kbBadge.plain.warning{color:var(--warning)}
+#ideaTracking{font-size:13px}
+.kbHeading,.kbHeading strong{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.kbHeading{margin:16px 0 8px}
+.kbHeading span{color:var(--accent-ink);background:var(--switch);padding:3px 8px;border-radius:6px}
+.kbHeading button{margin-left:auto}
+.kbOrigin{background:var(--axis);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0;line-height:1.7}
+.kbOrigin b{display:block}
+#ideaTracking .plain,#ideaTracking a{font-size:12px;color:var(--link);min-height:26px}
+#ideaTracking time{color:var(--sub);font-size:12px;margin-right:8px}
+#ideaTracking summary{color:var(--mid);cursor:pointer}
+#ideaTracking ol{max-height:146px;overflow:auto;padding:0 0 0 17px;margin:5px 0;line-height:1.9}
+#ideaTracking li::marker{color:var(--accent);content:"•   "}
+#ideaTracking textarea{width:100%;margin-top:8px}
+#knowledgeDialog{width:min(830px,94vw);padding:22px;overflow-wrap:anywhere}
+#knowledgeDialog.kbSetup{width:min(550px,94vw)}
+#knowledgeDialog .dialog-head{margin-bottom:16px}
+#kbTitle,.kbRow,.kbFields{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+#kbTitle svg,.kbActive{color:var(--accent-ink)}
+#kbNotice:not(:empty){margin:0 0 12px;font-size:13px}
+#kbContent[inert]{opacity:.65}
+#knowledgeDialog :is(select,input){min-width:0;max-width:100%;text-overflow:ellipsis}
+#knowledgeDialog button{max-width:100%;white-space:normal}
+#kbForm .kbIntro,#kbForm .kbCheck,#kbPicker p{font-size:13px}
+#kbForm .kbIntro{margin-top:6px;color:var(--mid)}
+.kbFields{align-items:start;gap:12px}
+.kbFields label{flex:1 1 145px;min-width:0;margin-top:6px}
+#kbForm .kbCheck{display:flex;gap:9px;align-items:center;cursor:pointer}
+#kbForm .kbCheck input{width:16px;height:16px;min-height:0;flex:none;margin:0;accent-color:var(--accent)}
+#kbForm .kbCheck:has(:disabled){color:var(--sub);cursor:default}
+#kbPathHint,#kbTagHint{margin:6px 0 0}
+.kbLibrary{
+  border:1px solid var(--hero-border);border-radius:11px;padding:15px;
+  background:linear-gradient(110deg,var(--hero),var(--hero-alt) 60%,var(--hero-tail))
+}
+.kbLibrary .kbRow+.kbRow,.kbLibrary p{margin-top:12px}
+.kbLibrary p{margin-bottom:12px;font-size:12px}
+#kbSource,#kbSearch{flex:1}
+.kbLibrary .kbDanger{margin-left:auto;color:var(--danger)}
+.kbLibrary .kbDanger:hover{text-decoration:underline}
+.kbMeta,#kbPages,#knowledgeDialog .kbNote .warning{font-size:12px;color:var(--sub)}
+#knowledgeDialog .kbNote .warning{color:var(--warning)}
+.kbMeta.kbRow{gap:6px 16px}
+.kbMeta span:first-child{display:flex;gap:6px;align-items:center;font-weight:600}
+.kbMeta span:first-child::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.kbFilters{margin:18px 0 8px}
+#kbNotes{max-height:45dvh;overflow:auto;overscroll-behavior:contain;padding:0 3px}
+.kbEmpty{text-align:center;margin:28px 0;color:var(--sub);font-size:13px}
+.kbNote{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:14px 0;border-top:1px solid var(--soft)}
+.kbNote .kbMeta{margin-top:3px}
+.kbNote p{margin-top:6px;color:var(--mid);font-size:13px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.kbLinked{font-size:12px;margin-top:7px;color:var(--accent-ink)}
+.kbNote button,#kbPages button{min-height:32px;font-size:12px}
+#kbPicker{grid-column:1/-1;background:var(--inset);border-radius:9px;padding:12px}
+#kbPicker p{margin:0 0 9px;display:block}
+#kbPicker :is(select,input){flex:1 1 170px;margin:0;min-height:36px}
+#kbPages{border-top:1px solid var(--line);padding-top:10px;min-height:44px}
+#kbPages span{margin-right:auto}
+@media(max-width:600px){
+  #knowledgeDialog{padding:15px}
+  .kbLibrary{padding:11px}
+  #knowledgeDialog button:not(.plain){padding-inline:9px}
+  #kbSource,#kbSearch{flex-basis:48%}
+  #kbFilter{max-width:46%}
+  .kbFields{gap:8px}
+  .kbFields label{flex-basis:110px}
+  .kbNote{grid-template-columns:1fr}
+  .kbNote .kbRow{gap:14px}
+  .kbNote button,#kbPages button{min-height:35px}
+  #kbPicker :is(select,input){flex-basis:100%}
+}

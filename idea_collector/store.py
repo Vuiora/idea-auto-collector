@@ -19,6 +19,7 @@ from .literature import doi_url, normalize_doi
 from .paths import DATABASE, PACKAGE
 
 STAGES = ("待评估", "调研中", "验证中", "已采纳")
+LOCAL_ORIGINS = ("对话采集", "知识库")
 CONVERSATION_PROVIDERS = ("codex", "claude", "antigravity", "json", "jsonl")
 CONVERSATION_CANDIDATE_STATUSES = ("new", "accepted", "dismissed", "merged")
 SCHEMA = """
@@ -53,6 +54,27 @@ CREATE TABLE IF NOT EXISTS runs(
     started TEXT NOT NULL, finished TEXT, summary TEXT, error TEXT
 );
 CREATE TABLE IF NOT EXISTS config(key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS knowledge_sources(
+    id INTEGER PRIMARY KEY AUTOINCREMENT, root TEXT NOT NULL UNIQUE,
+    provider TEXT NOT NULL, tag TEXT NOT NULL, auto_import INTEGER NOT NULL,
+    enabled INTEGER NOT NULL DEFAULT 1, last_scan TEXT, error TEXT, skipped INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS knowledge_notes(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source_id INTEGER NOT NULL REFERENCES knowledge_sources(id) ON DELETE CASCADE,
+    path TEXT NOT NULL, uid TEXT NOT NULL, digest TEXT NOT NULL, modified TEXT NOT NULL,
+    title TEXT NOT NULL, detail TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'present',
+    idea_id INTEGER REFERENCES ideas(id) ON DELETE SET NULL,
+    managed INTEGER NOT NULL DEFAULT 0, ignored INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS notes_by_source ON knowledge_notes(source_id);
+CREATE INDEX IF NOT EXISTS notes_by_idea ON knowledge_notes(idea_id);
+CREATE TABLE IF NOT EXISTS idea_activity(
+    id INTEGER PRIMARY KEY, idea_id INTEGER NOT NULL REFERENCES ideas(id) ON DELETE CASCADE,
+    note_id INTEGER REFERENCES knowledge_notes(id) ON DELETE CASCADE,
+    at TEXT NOT NULL, kind TEXT NOT NULL, previous TEXT, current TEXT
+);
+CREATE INDEX IF NOT EXISTS activity_by_idea ON idea_activity(idea_id,id);
 CREATE TABLE IF NOT EXISTS deployment_batches(
     id INTEGER PRIMARY KEY, title TEXT NOT NULL, created TEXT NOT NULL,
     approved TEXT, started TEXT, finished TEXT, status TEXT NOT NULL,
@@ -176,7 +198,7 @@ def checked_idea(item, origin):
     if category not in CATEGORIES:
         raise ValueError("请选择已有研究方向")
     source = day = None
-    if origin not in ("手动", "对话采集"):
+    if origin not in ("手动", *LOCAL_ORIGINS):
         source = _field(item, "source_url", 2048)
         url = urlsplit(source)
         if (
@@ -198,7 +220,7 @@ def checked_idea(item, origin):
             day = next(e["at"] for e in item["project"]["events"] if e["url"] == source)
     detail = _field(item, "detail", 500)
     query = ""
-    if origin != "对话采集":
+    if origin not in LOCAL_ORIGINS:
         query = _field(item, "query", 100)
         if not query and origin == "手动":
             query = keywords.suggest(title, detail)["query"]
@@ -583,6 +605,11 @@ class Radar:
                 db.execute(
                     f"UPDATE {table} SET stage=? WHERE {key}=?", (stage, card_id)
                 )
+                if kind == "idea":
+                    db.execute(
+                        "INSERT INTO idea_activity(idea_id,at,kind,previous,current) VALUES(?,?,'stage',?,?)",
+                        (card_id, now(), card["stage"], stage),
+                    )
                 db.execute("UPDATE config SET value=value+1 WHERE key='board_revision'")
             revision = db.execute(
                 "SELECT value FROM config WHERE key='board_revision'"
@@ -610,8 +637,8 @@ class Radar:
                 ).fetchone()
                 if not idea:
                     raise ValueError("找不到这条灵感")
-                if idea["origin"] == "对话采集" and query is None:
-                    raise ValueError("对话灵感仅保存在本机，请先填写公开检索关键词")
+                if idea["origin"] in LOCAL_ORIGINS and query is None:
+                    raise ValueError("本地灵感仅保存在本机，请先填写公开检索关键词")
             if db.execute(
                 "SELECT 1 FROM runs WHERE idea_id IS ? AND finished IS NULL", (idea_id,)
             ).fetchone():
@@ -1414,10 +1441,23 @@ class Radar:
                 dict(i)
                 for i in db.execute(
                     """SELECT id,title,category,detail,query,origin,created,source_url,
-                   source_date,searched,error,paper_searched,paper_error,stage
+                   source_date,searched,error,paper_searched,paper_error,stage,
+                   (SELECT at FROM idea_activity WHERE idea_id=ideas.id ORDER BY id DESC LIMIT 1) AS last_activity
                    FROM ideas ORDER BY id DESC"""
                 )
             ]
+            tracked = {
+                row["idea_id"]: {"count": row["total"], "unavailable": row["unavailable"]}
+                for row in db.execute(
+                    """SELECT idea_id, count(*) AS total,
+                       sum(status!='present' OR NOT enabled OR error IS NOT NULL) AS unavailable
+                       FROM knowledge_notes JOIN knowledge_sources ON source_id=knowledge_sources.id
+                       WHERE idea_id IS NOT NULL GROUP BY idea_id"""
+                )
+            }
+            for item in ideas:
+                if item["id"] in tracked:
+                    item["notes"] = tracked[item["id"]]
             projects = {
                 p["full_name"].lower(): dict(p, ideas=[], events=[])
                 for p in db.execute("SELECT * FROM projects ORDER BY rowid")
@@ -1473,9 +1513,11 @@ class Radar:
         for item in state["ideas"]:
             item.pop("detail")
             item.pop("query")
+            item.pop("notes", None)
+            item.pop("last_activity", None)
             item["error"] = bool(item["error"])
             item["paper_error"] = bool(item["paper_error"])
-            if item["origin"] == "对话采集":
+            if item["origin"] in LOCAL_ORIGINS:
                 item.pop("title")
         for run in state["runs"]:
             run["error"] = bool(run["error"])
@@ -1500,7 +1542,7 @@ class Radar:
             "today": state["today"],
             "topics": list(TOPICS),
             "categories": list(CATEGORIES),
-            "titles": [i["title"] for i in state["ideas"] if i["origin"] != "对话采集"][
+            "titles": [i["title"] for i in state["ideas"] if i["origin"] not in LOCAL_ORIGINS][
                 :100
             ],
             "public_titles": [

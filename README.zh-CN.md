@@ -36,6 +36,7 @@ Idea Auto Collector 会发现与你的想法相关的公开 GitHub 仓库和研�
 
 - 从 GitHub 搜索公开项目，从 Crossref 搜索研究论文。
 - 使用本地 Kanban 看板管理想法、项目和论文。
+- 从 Obsidian、Logseq 或 Markdown 目录追踪灵感和笔记变化。
 - 跟踪提交、发布、论文元数据和引用变化。
 - 可选使用本地 RepoSim4Py 进行项目和论文相似度排序。
 - 可选使用 OpenRouter 或 OpenAI 进行模型驱动的收集和功能比较。
@@ -66,6 +67,17 @@ python -m idea_collector --open
 ```
 
 如果浏览器没有自动打开，请访问 [http://127.0.0.1:8766/](http://127.0.0.1:8766/)。服务仅监听本机回环地址。
+
+## 从知识库追踪灵感
+
+1. 在笔记里加上 `#idea`。例如在 Obsidian 里新建 `版本周报.md`，写下「每周一汇总我关注的 GitHub 仓库更新。 #idea」。
+2. 打开本地看板的**灵感库 → 知识库**，选择 Obsidian、Logseq 或 Markdown，填写本机目录的绝对路径，例如 `D:\Notes\Projects`。Logseq 需使用 Markdown 文件版图谱。
+3. 点击**连接并扫描**。默认每篇带标签的新笔记创建一条灵感。也可以换成 `#灵感`，或清空标签后逐条选择**追踪**或**关联已有**。同名笔记需手动关联，已有灵感的标题和描述会保留。
+4. 切换到**按跟进阶段**，把卡片拖到「调研中」。选择**最近跟进**排序，优先查看笔记或阶段有变化的灵感。打开卡片查看笔记来源和最近 50 条动态。点击**复制 Markdown**，即可将跟进记录、关联项目和论文粘贴回笔记。
+
+本地服务运行期间，每 5 分钟只读扫描一次，也可以立即同步、暂停或断开。支持 UTF-8 的 `.md` 文件、Obsidian 的 `tags` 属性和 Logseq 的 `tags::`。移动笔记时，唯一的 `id` 属性可以帮助保留关联。没有 ID 时按原路径或唯一的相同文件内容识别。移除标签或删除笔记后，卡片和跟进阶段仍会保留。断开连接会清除该库的笔记索引、关联和笔记事件，保留已收录的灵感。
+
+标题和最多 500 字的正文摘录保存在本机 SQLite。不会自动把新建的知识库灵感发送给大模型、GitHub 或 Crossref。要查找项目或文献，请先在灵感详情确认公开检索词。只读本地目录，跳过隐藏文件、链接和大于 2 MiB 的笔记。每次扫描最多读取 128 MiB、10,000 篇 Markdown 笔记和 50,000 个目录项，大型库请选子目录。GitHub Pages 静态演示没有本地目录访问功能。
 
 ## 常用命令
 
@@ -212,6 +224,7 @@ The local server serves the dashboard and JSON endpoints. Keep it on loopback. T
 | GET | `/prompts.md` | Read the English prompt library as plain text |
 | POST | `/api/keywords` | Submit `{"title":"Forecasting","detail":"Predict energy demand"}` to preview `query` and `terms` locally. This makes no external requests and writes nothing to the database. |
 | POST | `/api/ideas` | Add one manual idea and start GitHub and Crossref searches |
+| POST | `/api/knowledge` | 仅限本机同源。用 `list`、`connect`、`sync`、`pause`、`resume`、`disconnect` 管理目录，用 `track`、`link`、`unlink` 管理笔记，使用 `{"action":"history","idea_id":1}` 查看跟进记录。 |
 | POST | `/api/collect` | Start a manual model collection with `{ "rounds": 1 }` through the local dashboard |
 | POST | `/api/conversations/sources` | Add, enable, disable or remove an explicitly authorized local source |
 | POST | `/api/conversations/scan` | Scan enabled local sources incrementally |

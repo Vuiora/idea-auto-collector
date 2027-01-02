@@ -180,6 +180,17 @@ The default database in a source checkout is `data/ideas.sqlite3`. Upgrading pre
 
 GPT deployment uses `python -X utf8 -m idea_collector --ensure --port 8766`. It prints a verified JSON record and chooses another loopback port if needed. Read `database`, `url`, `pid`, `instance` and `restart` from that record.
 
+## Track ideas from Obsidian, Logseq or Markdown
+
+1. Add `#idea` to a note, for example `Send a weekly digest of GitHub releases. #idea`.
+2. On your local dashboard, open **Ideas → Knowledge bases**. Choose an Obsidian vault, a file-based Logseq graph or a Markdown folder. Enter its absolute local path and choose **Connect and scan**.
+3. Each new tagged note creates an idea by default. Change the tag or clear it to review all notes manually. Choose **Track** to create an idea or **Link existing** to attach a note without replacing an existing idea’s text. Duplicate titles always need review.
+4. Switch to **By stage** and move a card. Sort by **Recent activity** to see updated ideas first. Open the idea to see the source note, stage changes and up to 50 recent events. **Copy Markdown** includes linked projects and papers for pasting back into your notes.
+
+The dashboard checks enabled folders at startup and every five minutes while running. You can also sync, pause or disconnect a library. The reader recognizes inline tags, Obsidian `tags` and Logseq `tags::` properties. A unique `id` property keeps a note linked through moves and edits. Without one, the reader matches the same path or unique unchanged content. Removing a tag or file leaves the card and its stage intact. Disconnecting removes the note index, links and note events for that folder, keeping saved ideas.
+
+The reader never writes to your notes. Titles and excerpts of up to 500 characters stay in local SQLite. Newly created note ideas are excluded from model discovery and automatic searches. Enter public terms in the idea details to search GitHub and Crossref once. Use local UTF-8 `.md` files under 2 MiB each. Hidden files and links are skipped. For large libraries, choose a subfolder within the scan limits of 128 MiB, 10,000 Markdown files and 50,000 directory entries. The static GitHub Pages demo has no access to local libraries.
+
 ## Choose public search terms
 
 In **Add idea**, enter a description to get editable keywords from local rules. Once you edit the keywords, changes to the description leave your edits intact. Choose **Extract keywords** to replace them with fresh suggestions. If you clear the field yourself, **Save and search** uses the title. Check that the terms or title are safe to share before saving.
@@ -374,6 +385,7 @@ The local server serves the dashboard and JSON endpoints. Keep it on loopback. T
 | GET | `/prompts.md` | Read the English prompt library as plain text |
 | POST | `/api/keywords` | Submit `{"title":"Forecasting","detail":"Predict energy demand"}` to preview `query` and `terms` locally. This makes no external requests and writes nothing to the database. |
 | POST | `/api/ideas` | Add one manual idea and start GitHub and Crossref searches |
+| POST | `/api/knowledge` | Local same-origin only. Use `list`, `connect`, `sync`, `pause`, `resume` or `disconnect` for folders, `track`, `link` or `unlink` for notes, and `{"action":"history","idea_id":1}` for activity. |
 | POST | `/api/collect` | Start a manual model collection with `{ "rounds": 1 }` through the local dashboard |
 | POST | `/api/conversations/sources` | Add, enable, disable or remove an explicitly authorized local source |
 | POST | `/api/conversations/scan` | Scan enabled local sources incrementally |

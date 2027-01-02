@@ -2,7 +2,10 @@
 import assert from "node:assert/strict";
 import {spawn} from "node:child_process";
 import {once} from "node:events";
+import {mkdtemp, realpath, rm, writeFile} from "node:fs/promises";
 import {createRequire} from "node:module";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
 import {createInterface} from "node:readline";
 import test from "node:test";
 
@@ -56,7 +59,7 @@ with tempfile.TemporaryDirectory() as folder:
 
 const options = {skip: !chromium && "Requires optional Playwright", timeout: 45000};
 
-async function startBoard(t) {
+async function startBoard(t, {section = "projects"} = {}) {
   let browser;
   try { browser = await chromium.launch({channel: process.env.THEME_CHROME_CHANNEL}); }
   catch (error) {
@@ -99,9 +102,81 @@ async function startBoard(t) {
     await page.click("#drawer [data-close]");
   };
 
-  await page.goto(url + "#projects");
+  await page.goto(url + "#" + section);
   return {page, card, open, compare, detail, url, endpoint: url + "api/module-comparisons"};
 }
+
+test("Markdown notes stay linked across edits and Kanban moves", options, async t => {
+  const board = await startBoard(t, {section:"ideas"});
+  if (!board) return;
+  const {page} = board;
+  const folder = await mkdtemp(join(await realpath(tmpdir()), "iac-notes-"));
+  t.after(() => rm(folder, {recursive:true, force:true}));
+  const file = join(folder, "邮件 & 更新.md");
+  await writeFile(file, "# 版本周报\n#idea\n汇总 GitHub 上的新版本");
+  await writeFile(join(folder,"other.md"), "# Other\nUnrelated note");
+  await page.click("#knowledgeButton");
+  await page.fill("#kbForm [name=root]", folder);
+  await page.click("#kbForm [type=submit]");
+  await page.waitForSelector('[data-kb="view"]');
+  assert.equal(await page.locator(".kbNote").count(), 1);
+  await page.click('[data-kb="view"]');
+  const source = page.locator(".kbOrigin a");
+  const uri = new URL(await source.getAttribute("href"));
+  assert.equal(uri.protocol, "obsidian:");
+  assert.equal(uri.host, "open");
+  assert.deepEqual([...uri.searchParams], [["path", file]]);
+  assert.equal(await page.inputValue("#newQuery"), "");
+  await page.click("#drawer [data-close]");
+  await page.click('[data-group="stage"]');
+  await page.locator(".kanbanCard").filter({hasText:"版本周报"}).locator(".cardStage").selectOption("调研中");
+  await page.locator('[data-stage="调研中"] .kbBadge').waitFor();
+  await writeFile(file, "# 自动生成周报\n#idea\n每周一发送邮件");
+  await page.click("#knowledgeButton");
+  await page.click('[data-kb="sync"]');
+  await page.locator(".kbNote").filter({hasText:"自动生成周报"}).waitFor();
+  await page.setViewportSize({width:390, height:844});
+  assert.ok(await page.locator("#knowledgeDialog").evaluate(e => e.scrollWidth <= e.clientWidth));
+  await page.click("#knowledgeDialog [data-close]");
+  await page.selectOption("#order", "最近跟进");
+  await page.click('[data-stage="调研中"] .kbBadge');
+  await page.waitForSelector("#ideaTracking li");
+  assert.match(await page.innerText("#ideaTracking"), /待评估 → 调研中/);
+  assert.match(await page.innerText("#ideaTracking"), /笔记已更新/);
+  assert.match(await page.innerText("#detail"), /每周一发送邮件/);
+  assert.doesNotMatch(await page.innerText("#ticker"), /自动生成周报/);
+});
+
+test("Logseq can link a note to an existing idea and copy its project and paper history", options, async t => {
+  const board = await startBoard(t, {section:"ideas"});
+  if (!board) return;
+  const {page} = board;
+  const folder = await mkdtemp(join(await realpath(tmpdir()), "iac-graph-"));
+  t.after(() => rm(folder, {recursive:true, force:true}));
+  await writeFile(join(folder,"Schedule.md"), "tags:: [[schedule]]\n- Weekly reminders");
+  await page.evaluate(() => {
+    Object.defineProperty(navigator,"clipboard",{value:{writeText:async text=>{window.copied=text;}}});
+  });
+  await page.click("#knowledgeButton");
+  await page.selectOption("#kbForm [name=provider]", "logseq");
+  await page.fill("#kbForm [name=tag]", "");
+  assert.ok(await page.isDisabled("#kbForm [name=auto_import]"));
+  await page.fill("#kbForm [name=root]", folder);
+  await page.click("#kbForm [type=submit]");
+  await page.click('[data-kb="pick"]');
+  await page.fill("#kbPicker [name=filter]", "Tasks");
+  await page.selectOption("#kbPicker [name=target]", "1");
+  await page.click("#kbPicker [type=submit]");
+  await page.click('[data-kb="view"]');
+  assert.equal(await page.innerText("#detail h3"), "Tasks");
+  assert.match(await page.innerText(".kbOrigin"), /Logseq.+Schedule\.md/);
+  assert.equal(await page.locator(".kbOrigin a").count(), 0);
+  await page.click("[data-copy-progress]");
+  const copy = await page.evaluate(()=>window.copied);
+  assert.match(copy, /https:\/\/github.com\/demo\/a/);
+  assert.match(copy, /Task planning/);
+  assert.doesNotMatch(copy, /Weekly reminders|Schedule\.md/);
+});
 
 test("RepoSim4Py keeps search areas, project baselines and papers separate after an interrupted comparison", options, async t => {
   const board = await startBoard(t);

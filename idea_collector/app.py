@@ -17,10 +17,11 @@ from pathlib import Path
 
 from . import deployment, sandbox
 from .github import project_network, refresh_project, search_projects
+from .knowledge import Knowledge
 from .literature import CrossrefUnavailable, refresh_paper, search_papers
 from .locales import LANGUAGES, require_language
 from .paths import STATIC
-from .store import DATABASE, Radar, suggest_keywords
+from .store import DATABASE, LOCAL_ORIGINS, Radar, suggest_keywords
 
 
 class DashboardServer(ThreadingHTTPServer):
@@ -28,9 +29,17 @@ class DashboardServer(ThreadingHTTPServer):
     allow_reuse_address = sys.platform != "win32"
     # Scope a key entered in the UI to this server, never to child processes.
     router_key: str | None = None
+    knowledge: Knowledge | None = None
+
+    def service_actions(self):
+        super().service_actions()
+        if self.knowledge:
+            self.knowledge.tick()
 
     def server_close(self):
         self.router_key = None
+        if self.knowledge:
+            self.knowledge.stopped.set()
         super().server_close()
 
 
@@ -45,6 +54,8 @@ ASSETS = {
     "/usage.html": ("usage.html", "text/html"),
     "/driver.css": ("driver.css", "text/css"),
     "/ideas.js": ("ideas.js", "text/javascript"),
+    "/knowledge.js": ("knowledge.js", "text/javascript"),
+    "/knowledge.css": ("knowledge.css", "text/css"),
     "/agentero.mjs": ("agentero.mjs", "text/javascript"),
     "/driver.mjs": ("driver.mjs", "text/javascript"),
     "/radar.svg": ("radar.svg", "image/svg+xml"),
@@ -99,7 +110,7 @@ def collect(
                     if isinstance(exc, CrossrefUnavailable):
                         errors.append(f"Crossref：{message}")
                     continue
-                title = "对话灵感" if idea["origin"] == "对话采集" else idea["title"]
+                title = f"#{idea['id']}" if idea["origin"] in LOCAL_ORIGINS else idea["title"]
                 errors.append(f"{'Crossref' if papers else 'GitHub'} · {title}：{message}")
 
     def sync_projects(ideas, refresh):
@@ -194,7 +205,7 @@ def collect(
             prefix = "paper_" if papers else ""
             eligible = [
                 i for i in state["ideas"]
-                if i["id"] not in skip and i["origin"] != "对话采集"
+                if i["id"] not in skip and i["origin"] not in LOCAL_ORIGINS
                 and (i["origin"] != "精选" or i["id"] not in linked or i[prefix + "error"])
             ]
             # Prioritize newly imported reports, then rotate each source independently.
@@ -391,6 +402,7 @@ def make_server(store, port=0, *, fallback=False, instance=None):
                 "/api/conversations/scan",
                 "/api/conversations/sources",
                 "/api/conversations/candidates",
+                "/api/knowledge",
                 "/api/model-config",
                 "/api/project-network",
             ):
@@ -413,6 +425,10 @@ def make_server(store, port=0, *, fallback=False, instance=None):
                     raise ValueError("缺少表单数据")
                 if self.path == "/api/keywords":
                     return self.send(200, suggest_keywords(data))
+                if self.path == "/api/knowledge":
+                    if self.headers.get("Origin") != "http://" + host:
+                        return self.send(403, {"error": "仅支持本机同源访问"})
+                    return self.send(200, self.server.knowledge.request(data))
                 if self.path == "/api/model-config":
                     if self.headers.get("Origin") != "http://" + host:
                         return self.send(403, {"error": "仅支持本机同源访问"})
@@ -623,6 +639,7 @@ def make_server(store, port=0, *, fallback=False, instance=None):
         instance=instance,
     )
     store.interrupt_deployments()
+    server.knowledge = Knowledge(store)
     return server
 
 

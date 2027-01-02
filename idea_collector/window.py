@@ -21,7 +21,10 @@ def _webengine_view(window, splash, url):
     home = QUrl(url)
 
     def external(target):
-        if target.scheme() in ("https", "http"):
+        if target.scheme() in ("https", "http") or (
+            target.scheme() == "obsidian" and target.host() == "open"
+            and not target.path() and target.query().startswith("path=")
+        ):
             QDesktopServices.openUrl(target)
 
     class DashboardPage(QWebEnginePage):

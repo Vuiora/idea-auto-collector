@@ -8,9 +8,11 @@
 <title data-zh="项目灵感看板 · Idea Auto Collector">Project board · Idea Auto Collector</title>
 <link rel="stylesheet" href="/driver.css">
 <link rel="stylesheet" href="/ideas.css">
+<link rel="stylesheet" href="/knowledge.css">
 <link rel="icon" href="/brand.svg">
 <script defer blocking="render" src="/i18n.js"></script>
 <script defer blocking="render" src="/ideas.js"></script>
+<script defer src="/knowledge.js"></script>
 </head>
 <body>
 <header><div class="frame top">
@@ -71,6 +73,7 @@
             <button data-view="table"><i data-i="list"></i><span data-zh="表格">Table</span></button>
             <button data-view="agentero" title="Agentero · Project / paper map" data-zh-title="Agentero · 项目 / 文献地图" hidden><i data-i="graph"></i>Agentero</button>
           </div>
+          <button id="knowledgeButton" hidden aria-haspopup="dialog" aria-controls="knowledgeDialog"><i data-i="book"></i><span data-zh="知识库">Knowledge bases</span></button>
           <button id="sync"><i data-i="sync"></i>Refresh all</button>
           <button id="collect"><i data-i="spark"></i>Collect ideas</button>
           <button id="modules" aria-label="Modules" data-zh-aria-label="模块设置" title="Modules" data-zh-title="模块设置"><i data-i="box"></i><span data-zh="模块设置">Modules</span></button>
@@ -265,6 +268,7 @@
     </div>
   </form>
 </dialog>
+<dialog id="knowledgeDialog"></dialog>
 <dialog id="editor">
   <form id="form">
     <div class="dialog-head"><h2 data-zh="录入灵感">Add idea</h2><button type="button" class="plain" data-close aria-label="Close" data-zh-aria-label="关闭"><i data-i="x"></i></button></div>

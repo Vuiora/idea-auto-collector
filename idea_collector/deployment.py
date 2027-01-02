@@ -216,7 +216,7 @@ def verify(info):
     for asset in (
         "ideas.html", "prompts.md", "ideas.css", "i18n.js", "guide-locales.js",
         "usage.css", "usage.js", "usage.html",
-        "driver.css", "ideas.js",
+        "driver.css", "ideas.js", "knowledge.js", "knowledge.css",
         "agentero.mjs", "driver.mjs", "radar.svg",
     ):
         path = "/" if asset == "ideas.html" else "/" + asset

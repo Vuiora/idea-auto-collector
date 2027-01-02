@@ -208,6 +208,8 @@ def exercise(root, case, number, records, argv):
                 "ideas.css",
                 "driver.css",
                 "ideas.js",
+                "knowledge.css",
+                "knowledge.js",
                 "agentero.mjs",
                 "driver.mjs",
                 "prompts.md",

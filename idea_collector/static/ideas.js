@@ -280,6 +280,7 @@ const translations = {
   "已归档": "Archived",
   "最新录入": "Newest",
   "最早录入": "Oldest",
+  "最近跟进": "Recent activity",
   "关联项目最多": "Most related projects",
   "最近更新": "Recently updated",
   "星标最多": "Most stars",
@@ -493,6 +494,7 @@ const translations = {
   "看板卡片类型或编号无效": "Invalid card type or ID.",
   "对话候选": "Conversation ideas",
   "对话采集": "Conversations",
+  "知识库": "Knowledge bases",
   "对话扫描": "Local conversation scan",
   "扫描对话": "Scan conversations",
   "扫描中…": "Scanning…",
@@ -516,7 +518,7 @@ const translations = {
   "合并后的描述超过 500 字，请单独收录此候选": "Merging would exceed the 500-character limit. Save this candidate separately.",
   "仅保存在本机": "Local only",
   "候选不存在或已处理": "This candidate is unavailable or was already reviewed.",
-  "对话灵感仅保存在本机，请先填写公开检索关键词": "Conversation ideas are local. Enter public keywords to search GitHub and Crossref.",
+  "本地灵感仅保存在本机，请先填写公开检索关键词": "Enter public keywords to search for a local idea.",
   "对话来源目录无效": "Invalid local conversation folder.",
   "请选择本地目录的绝对路径": "Enter the full path to a local folder.",
   "请选择真实的本地目录，不能使用符号链接": "Choose an existing local folder without symbolic links.",
@@ -652,7 +654,8 @@ const option = v=>`<option value="${esc(v)}">${esc(tr(v))}</option>`;
 const tag = (text,c=colorFor(text))=>`<span class="tag" style="--color:${c||fallbackColor}">${esc(tr(text))}</span>`;
 const matches = (haystack,q) => haystack.join(" ").toLowerCase().includes(q);
 const labels={projects:()=>t("项目进度","Project progress"),papers:()=>tr("相关文献"),ideas:()=>t("灵感库","Ideas"),conversations:()=>tr("对话候选"),runs:()=>t("采集记录","Collection runs"),deployments:()=>tr("部署比较")};
-const ideaOrigins=["AI","手动","精选","对话采集"];
+const ideaOrigins=["知识库","AI","手动","精选","对话采集"];
+const localIdea=i=>i.origin==="对话采集" || i.origin==="知识库";
 let db, section, selected=null, metric="", newsIndex=0, offset=0;
 let reposimConfigured=null, modelConfig=null, modelConfigLoaded=false, modelSetupError="";
 const setupSkipped="ideaCollector.openrouter.skipped";
@@ -718,6 +721,9 @@ const guideStep=(selector, zh, en, extra={})=>({
 });
 function guideViewSteps() {
   const view=views[section], steps=[];
+  if(section==="ideas") steps.push(guideStep("#knowledgeButton",
+    ["连接知识库","选择 Obsidian、Logseq 或 Markdown 文件夹。用 #idea 追踪笔记，或手动关联已有灵感。"],
+    ["Connect your notes","Connect an Obsidian vault, Logseq graph or Markdown folder. Track #idea notes or link them to existing ideas."]));
   if(view==="board") {
     if(section==="projects"||section==="papers") steps.push(guideStep("#view",
       ["切换浏览方式","项目和文献可在看板、时间轴、表格与 Agentero 之间切换。"],
@@ -1471,7 +1477,7 @@ function navigate(page=location.hash.slice(1)) {
   $("keyword").value=""; $("direction").selectedIndex=0;
   $("status").innerHTML=(isIdea ? ["全部来源",...ideaOrigins] : papers ? ["全部类型",...Object.values(paperTypes)] :
     ["全部状态","近 7 天活跃","近 30 天活跃","近期未更新","已归档"]).map(option).join("");
-  $("order").innerHTML=(isIdea ? ["最新录入","最早录入","关联项目最多","关联文献最多"] :
+  $("order").innerHTML=(isIdea ? ["最新录入","最早录入","关联项目最多","关联文献最多","最近跟进"] :
     papers ? ["最近更新","引用最多","最新发表","名称排序","功能关联度最高","检索相似度最高"] :
     ["最近更新","星标最多","最早更新","名称排序","功能关联度最高","检索相似度最高"]).map(option).join("");
   selected=null; metric=""; offset=0;
@@ -1513,8 +1519,8 @@ function render() {
     ["tag",t("版本发布","Releases"),db.projects.reduce((n,p)=>n+p.events.filter(e=>e.kind==="release").length,0),"releases","var(--cyan)"]
   ].map(([ic,text,n,key,c])=>`<button class="plain" data-metric="${key}" style="--color:${c}">${icon(ic)}<span>${text}</span><b>${n}</b></button>`).join("");
   news=db.ideas.filter(i=>i.origin==="AI");
-  // Never rotate private conversation titles through the dashboard banner.
-  if (!news.length) news=db.ideas.filter(i=>i.origin!=="对话采集");
+  // Never rotate local note or conversation titles through the dashboard banner.
+  if (!news.length) news=db.ideas.filter(i=>!localIdea(i));
   if(news.length) {
     const newestDay=news[0].created?.slice(0,10);
     news=news.filter(i=>i.created?.slice(0,10)===newestDay);
@@ -1522,6 +1528,7 @@ function render() {
   drawNews();
   $("heading").innerHTML=icon({projects:"branch",papers:"book",ideas:"bulb",conversations:"chat",runs:"history",deployments:"box"}[section])+labels[section]();
   $("guide").hidden=!guidedSections.has(section);
+  $("knowledgeButton").hidden=section!=="ideas";
   $("modules").hidden=$("preAnalyze").hidden=!tracking;
   $("preAnalyze").innerHTML=icon("spark")+($("moduleAnalyze").disabled?tr("分析中…"):tr("关联分析"));
   $("preAnalyze").title=papers?t("比较全部文献与本项目的模块","Compare all papers with this project"):db.projects.length?tr("比较全部项目与本项目的模块"):tr("暂无可分析的项目");
@@ -1679,7 +1686,7 @@ function results() {
     if(selected && !html && !(papers?relatedPapers:related)(selected).length) html=`<div class="empty">${papers?t("没有匹配到文献，试试英文主题词。","No papers matched. Try English topic keywords."):tr("没有找到相关项目。试试两个英文关键词。")}<button data-idea="${selected}">${tr("调整检索条件")}</button></div>`;
     if(papers && !selected){
       const failed=db.ideas.filter(i=>i.paper_error&&!active(i.id));
-      if(failed.length) html=`<div class="paperFailures warning">${failed.map(i=>`<button data-idea="${i.id}">${esc(i.origin==="对话采集"?`#${i.id}`:i.title)} · ${esc(feedback(i.paper_error))} ${icon("right",13)}</button>`).join("")}</div>`+html;
+      if(failed.length) html=`<div class="paperFailures warning">${failed.map(i=>`<button data-idea="${i.id}">${esc(localIdea(i)?`#${i.id}`:i.title)} · ${esc(feedback(i.paper_error))} ${icon("right",13)}</button>`).join("")}</div>`+html;
     }
   } else if(section==="ideas"){
     const items=db.ideas.filter(i=>(!cat||i.category===cat) && (!st||i.origin===st) &&
@@ -1687,6 +1694,7 @@ function results() {
     if(sort===1) items.reverse();
     if(sort===2) items.sort((a,b)=>related(b.id).length-related(a.id).length);
     if(sort===3) items.sort((a,b)=>relatedPapers(b.id).length-relatedPapers(a.id).length);
+    if(sort===4) items.sort((a,b)=>Date.parse(b.last_activity||b.created)-Date.parse(a.last_activity||a.created));
     count=items.length; html=board&&count ? kanban(items,"idea",q) : items.map(ideaRow).join("");
   } else {
     count=db.runs.length;
@@ -1838,6 +1846,7 @@ async function stopBatch(id){
 const activityColumns=["今日更新","1–6 天前","7–29 天前","更早或已归档"];
 const paperColumns=["近 30 天","30 天至 1 年","1 至 3 年","3 年前及更早"];
 const columnColors=["var(--green)","var(--blue)","var(--purple)",fallbackColor];
+const originIcons={"知识库":"book","AI":"spark","手动":"bulb","精选":"star","对话采集":"chat"};
 const stageColors=["var(--assess)","var(--research)","var(--validate)","var(--adopted)"];
 function stageText(stage) {
   const color=stageColors[db.stages.indexOf(stage)] || fallbackColor;
@@ -1880,7 +1889,7 @@ function paperCard(p) {
     <div class="cardFoot"><button class="plain" data-paper="${doi}">${icon("bulb",14)}${ideaCount(p.ideas.length)}</button>${stageMenu(p)}</div>`;
 }
 function matchStatus(i) {
-  const status=i.origin==="对话采集"&&!i.query?"仅保存在本机":active(i.id)?"正在检索…":"";
+  const status=localIdea(i)&&!i.query?"仅保存在本机":active(i.id)?"正在检索…":"";
   return status?`<button class="plain" data-idea="${i.id}">${tr(status)}</button>`:"";
 }
 function ideaMatches(i) {
@@ -1920,10 +1929,18 @@ function ideaGroup(i,kind,q) {
       ${rows.slice(limit).join("")}</details>`:""}
   </section>`;
 }
+function noteBadge(i) {
+  if(!i.notes) return "";
+  const count=i.notes.count;
+  const text=i.notes.unavailable?t("笔记同步待检查","Check note sync"):t(`${count} 篇笔记`,plural(count,"linked note"));
+  return `<button class="plain kbBadge ${i.notes.unavailable?"warning":""}" data-idea="${i.id}">${icon("book",14)}${text}</button>`;
+}
 function ideaCard(i,q) {
-  return `<div class="cardMeta">${tag(i.category)}<time>${esc(i.created.slice(0,10))}</time></div>
+  const updated=$("order").value==="最近跟进" && i.last_activity;
+  return `<div class="cardMeta">${tag(i.category)}<time>${updated?t("跟进 ","Activity ")+esc(stamp(updated)):esc(i.created.slice(0,10))}</time></div>
     <button class="plain ideaTitle" data-idea="${i.id}">${esc(i.title)}</button>
     <button class="plain update ideaText" data-idea="${i.id}">${esc(i.detail||i.query)}</button>
+    ${noteBadge(i)}
     ${ideaGroup(i,"projects",q)}
     ${ideaGroup(i,"papers",q)}
     <div class="cardFoot"><div class="links">${esc(tr(i.origin))} ${sourceLink(i)}${matchStatus(i)}</div>${stageMenu(i)}</div>`;
@@ -1931,7 +1948,8 @@ function ideaCard(i,q) {
 function kanban(items,kind,q="") {
   const staged=grouping[section]==="stage";
   const tracking=kind!=="idea";
-  const columns=staged?db.stages:kind==="paper"?paperColumns:tracking?activityColumns:ideaOrigins;
+  const columns=staged?db.stages:kind==="paper"?paperColumns:tracking?activityColumns:
+    ideaOrigins.filter(origin=>origin!=="知识库" || items.some(i=>i.origin===origin));
   const card={idea:i=>ideaCard(i,q),project:repoCard,paper:paperCard}[kind];
   const buckets=columns.map(()=>[]);
   items.forEach((item,idx)=>{
@@ -1941,9 +1959,10 @@ function kanban(items,kind,q="") {
       ${staged?`<span class="grip" aria-hidden="true">${icon("grip",16)}</span>`:""}
       ${card(item,idx)}</article>`);
   });
-  const icons=staged?["bulb","search","pulse","check"]:tracking?["pulse","clock","history","box"]:["spark","bulb","star","chat"];
+  const icons=staged?["bulb","search","pulse","check"]:tracking?["pulse","clock","history","box"]:columns.map(name=>originIcons[name]);
+  const lanes=staged?stageColors:columns[0]==="知识库"?["var(--accent)",...columnColors]:columnColors;
   return `<div class="board" style="--cols:${columns.length}" role="region" tabindex="0" aria-label="${tr(kind==="paper"?"文献看板":tracking?"项目看板":"灵感看板")}">
-    ${columns.map((name,j)=>`<section class="column" style="--lane:${(staged?stageColors:columnColors)[j]}" ${staged?`data-stage="${esc(name)}"`:""}>
+    ${columns.map((name,j)=>`<section class="column" style="--lane:${lanes[j]}" ${staged?`data-stage="${esc(name)}"`:""}>
       <h3>${icon(icons[j],16)}${esc(name==="AI"?tr("AI 搜集"):name==="手动"?tr("手动录入"):tr(name))}<span>${buckets[j].length}</span></h3>
       ${buckets[j].join("")||`<div class="dropSpace">${staged?tr("拖动卡片到这里"):tr("暂无记录")}</div>`}
     </section>`).join("")}</div>`;
@@ -2032,7 +2051,7 @@ function sourceLink(i) {
 }
 function ideaRow(i){
   return `<div class="idea"><div><h3>${esc(i.title)}</h3><p>${esc(i.detail||i.query)}</p>
-    <div class="links">${tag(i.category)}<span>${esc(tr(i.origin))} · ${stamp(i.created)}</span>${sourceLink(i)}</div></div>
+    <div class="links">${tag(i.category)}<span>${esc(tr(i.origin))} · ${stamp(i.created)}</span>${sourceLink(i)}${noteBadge(i)}</div></div>
     <div class="actions"><button data-idea="${i.id}">${t("查看灵感","View idea")}</button><div class="ideaMatches">${ideaMatches(i)}</div></div></div>`;
 }
 // Keep all dates in UTC days. Panning moves one shared window across every row.
@@ -2254,16 +2273,18 @@ function bindKeywords(input, savedIdea){
 function ideaDetail(i){
   const projects=related(i.id);
   const papers=relatedPapers(i.id);
-  const local=i.origin==="对话采集";
+  const local=localIdea(i);
   const searching=active(i.id);
   const paperStatus=i.paper_searched?conversationDate(i.paper_searched):
     searching?tr("检索中"):local?"":t("尚未检索","Not searched yet");
   drawer(tr("灵感详情"),`${tag(i.category)}<h3>${esc(i.title)}</h3>
     <div class="links">${esc(tr(i.origin))} · #${i.id} · ${stamp(i.created)} ${sourceLink(i)}</div>
-    <p>${esc(i.detail)}</p><h4>${t("公开检索关键词","Public search keywords")}</h4>
+    <p>${esc(i.detail)}</p>
+    <section id="ideaTracking"></section>
+    <h4>${t("公开检索关键词","Public search keywords")}</h4>
     <input type="text" id="newQuery" aria-label="${tr("检索关键词")}" maxlength="100" value="${esc(i.query)}" autocomplete="off">
     <div class="keywordTools"></div>
-    <p class="hint">${local?t("只把上方公开关键词发给 GitHub 和 Crossref。本次检索后，自动更新会跳过这条灵感的关键词。","Only these public keywords go to GitHub and Crossref. Automatic searches skip this conversation idea."):t("使用上方关键词检索 GitHub 和 Crossref，保留已关联的项目和文献。","Search GitHub and Crossref with these terms. Existing matches are kept.")}</p>
+    <p class="hint">${local?t("只把上方公开关键词发给 GitHub 和 Crossref。本次检索后，自动更新会跳过这条灵感的关键词。","Only these public keywords go to GitHub and Crossref. Automatic searches skip this local idea."):t("使用上方关键词检索 GitHub 和 Crossref，保留已关联的项目和文献。","Search GitHub and Crossref with these terms. Existing matches are kept.")}</p>
     <p class="warning" id="queryError">${i.error?"GitHub · "+esc(feedback(i.error)):""}</p>
     <div class="links"><button data-rescan="${i.id}" ${searching?"disabled":""}>${icon("sync")}${local?t("搜索项目和文献","Search projects and papers"):tr("重新检索")}</button>
     <button data-related="${i.id}">${icon("board")}${tr("查看关联项目")}</button>
@@ -2276,6 +2297,7 @@ function ideaDetail(i){
     ${!local&&(!i.paper_searched||i.paper_error||!papers.length)?`<button data-retry-papers="${i.id}" ${searching?"disabled":""}>${icon("sync")}${t("用已保存的关键词查文献","Search papers with saved terms")}</button>`:""}
     ${recordLinks(papers,i.id).join("")||(i.paper_searched?tr("尚无匹配记录"):"")}`);
   bindKeywords($("newQuery"),i);
+  renderIdeaTracking($("ideaTracking"),i);
 }
 async function sync(id=null,papersOnly=!id&&section==="papers") {
   try{
