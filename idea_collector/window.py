@@ -314,7 +314,7 @@ def show_window(url, control=None):
         # Force software compositing before QApplication initializes Qt.
         os.environ.setdefault(
             "QTWEBENGINE_CHROMIUM_FLAGS",
-            "--disable-gpu --disable-gpu-compositing --disable-gpu-rasterization --disable-features=VizDisplayCompositor",
+            "--disable-gpu --disable-gpu-compositing --disable-gpu-rasterization --disable-features=VizDisplayCompositor --no-sandbox",
         )
         os.environ.setdefault("QT_OPENGL", "software")
         QCoreApplication.setAttribute(
