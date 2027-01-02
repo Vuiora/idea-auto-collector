@@ -88,9 +88,17 @@ def _install_system_tray(app, window, splash):
     window._tray_allow_close = False
     window._system_tray = tray
     window._tray_close_filter = _install_tray_close_behavior(
-        window, on_close=splash.hide
+        window, on_close=lambda: _dismiss_splash(splash)
     )
     return tray
+
+
+def _dismiss_splash(splash):
+    """Stop the intro timer without invoking QApplication.quit()."""
+    timer = getattr(splash, "_timer", None)
+    if timer is not None:
+        timer.stop()
+    splash.hide()
 
 
 def _webengine_view(window, splash, url):
@@ -308,7 +316,7 @@ def show_window(url, control=None):
         # Legacy tray launchers still request hide-on-close even when Qt has no
         # system tray host available. Their parent process remains the fallback.
         app.setQuitOnLastWindowClosed(False)
-        _install_tray_close_behavior(window, on_close=splash.hide)
+        _install_tray_close_behavior(window, on_close=lambda: _dismiss_splash(splash))
     splash.start()
     if control is not None:
         # Keep compatibility with the old tray launcher while all new builds
