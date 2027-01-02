@@ -22,10 +22,14 @@ def _reduced_motion():
 class StartupSplash(QWidget):
     """Load the workspace concurrently. A slow or failed load must not trap the user."""
 
-    INTRO_MS = 5460
-    FADE_MS = 310
-    TIMEOUT_MS = 6700
+    # Keep the launch mark visible long enough to establish the product identity,
+    # while handing the board off quickly once its state is ready.  The previous
+    # 5.46 second intro made a healthy local startup look stalled.
+    INTRO_MS = 1600
+    FADE_MS = 180
+    TIMEOUT_MS = 3200
     REDUCED_TIMEOUT_MS = 2500
+    FRAME_MS = 33
 
     def __init__(self, window):
         super().__init__(window, Qt.SplashScreen | Qt.FramelessWindowHint)
@@ -67,7 +71,9 @@ class StartupSplash(QWidget):
         if self._finished:
             return
         self._clock.start()
-        self._timer.start(self.REDUCED_TIMEOUT_MS if self._reduced else 16)
+        # A 30 FPS refresh is sufficient for the launch artwork and avoids
+        # keeping the software-rendered desktop client busy at 60 FPS.
+        self._timer.start(self.REDUCED_TIMEOUT_MS if self._reduced else self.FRAME_MS)
         self._tick()
 
     def complete(self, language=""):

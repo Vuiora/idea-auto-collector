@@ -671,7 +671,7 @@ const guideSeenKey="ideaCollector.guide.seen";
 // who already completed an older setup get one clear chance to configure them.
 const setupVersion="4";
 let startPage="", compactTools=true, setupVersionSeen=false, userGuideSeen=false,
-  toolsExpanded=false, pendingFirstRunGuide=false;
+  toolsExpanded=false;
 try {
   startPage=localStorage.getItem(setupKey)||"";
   compactTools=localStorage.getItem(compactKey)===null || localStorage.getItem(compactKey)==="1";
@@ -716,13 +716,6 @@ function rememberUserGuide() {
   try { localStorage.setItem(guideSeenKey,"1"); } catch {}
   if($('guide')) $('guide').hidden=true;
   document.querySelectorAll("[data-guide]").forEach(button=>{button.hidden=true;});
-}
-function scheduleUserGuide() {
-  if(userGuideSeen || location.hash) return;
-  window.setTimeout(()=>{
-    if(userGuideSeen || location.hash || document.querySelector("dialog[open]")) return;
-    startGuide();
-  },320);
 }
 function updateTools() {
   const compact=compactTools && Object.hasOwn(views,section);
@@ -773,10 +766,6 @@ $("quickSetupDialog").onclose=()=>{
     try {localStorage.setItem(setupKey,startPage);} catch {}
   }
   rememberQuickSetup();
-  if(pendingFirstRunGuide) {
-    pendingFirstRunGuide=false;
-    scheduleUserGuide();
-  }
 };
 $("quickForm").onsubmit=event=>{
   event.preventDefault();
@@ -1229,12 +1218,7 @@ async function load(force=false) {
       $("category").innerHTML=db.categories.map(option).join("");
       navigate();
       $("quickSetup").disabled=false;
-      if(needsQuickSetup()) {
-        pendingFirstRunGuide=true;
-        openQuickSetup();
-      } else {
-        scheduleUserGuide();
-      }
+      if(needsQuickSetup()) openQuickSetup();
     } else render();
     if (pending) {
       const r=db.runs.find(r=>r.id===pending);
