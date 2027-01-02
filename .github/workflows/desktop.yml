@@ -85,6 +85,11 @@ jobs:
 
       - name: Load the dashboard in the packaged Windows application
         if: runner.os == 'Windows'
+        env:
+          # GitHub-hosted Windows runners can lack an interactive WebView2
+          # compositor. Verify the x64 package through its bundled QtWebEngine
+          # fallback while end users still use WebView2 by default.
+          IDEA_COLLECTOR_WEBVIEW: ${{ matrix.asset == 'Windows-x64' && 'webengine' || '' }}
         run: >-
           python tools/check_packaged_window.py
           "dist/IdeaAutoCollector-${{ matrix.asset }}/IdeaAutoCollector.exe"
