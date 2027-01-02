@@ -17,34 +17,16 @@ from urllib.parse import urlsplit
 from .app import make_server
 from .deployment import AlreadyRunning, verify
 from .locales import LANGUAGES, require_language
+from .paths import STATIC
 from .store import DATABASE, Radar
 
 
 def _icon_image():
-    """Create the tray image without requiring an external image asset."""
-    from PIL import Image, ImageDraw
+    """Use the rasterized brand mark without loading Qt in the tray process."""
+    from PIL import Image
 
-    image = Image.new("RGBA", (64, 64), (17, 27, 40, 255))
-    draw = ImageDraw.Draw(image)
-    draw.rounded_rectangle((2, 2, 61, 61), radius=14, fill=(24, 38, 56, 255))
-    draw.line((13, 17, 32, 32, 51, 17), fill=(255, 154, 85, 255), width=3)
-    draw.line((13, 47, 32, 32, 51, 47), fill=(255, 154, 85, 255), width=3)
-    for x, y in ((10, 14), (47, 14), (10, 44), (47, 44)):
-        draw.rounded_rectangle(
-            (x, y, x + 9, y + 9),
-            radius=2,
-            fill=(17, 26, 39, 255),
-            outline=(200, 216, 232, 255),
-            width=2,
-        )
-    draw.ellipse(
-        (24, 24, 40, 40),
-        fill=(24, 38, 56, 255),
-        outline=(255, 154, 85, 255),
-        width=2,
-    )
-    draw.ellipse((29, 29, 35, 35), fill=(255, 154, 85, 255))
-    return image
+    with Image.open(STATIC / "brand.png") as mark:
+        return mark.resize((64, 64), Image.Resampling.LANCZOS)
 
 
 @contextmanager

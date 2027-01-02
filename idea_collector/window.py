@@ -29,8 +29,8 @@ def _webengine_view(window, splash, url):
             if sys.platform == "win32" and message.startswith("iac-theme:"):
                 window.set_theme(message[10:])
                 return
-            if message == "iac-settled":
-                splash.complete()
+            if message.startswith("iac-settled:"):
+                splash.complete(message.partition(":")[2])
                 return
             super().javaScriptConsoleMessage(level, message, line, source)
 
@@ -54,7 +54,7 @@ def _webengine_view(window, splash, url):
 
     view = QWebEngineView(window)
     page = DashboardPage(view)
-    page.setBackgroundColor(QColor("#101620"))
+    page.setBackgroundColor(QColor("#f7fcfb"))
     page.newWindowRequested.connect(page.new_tab)
     view.setPage(page)
     if sys.platform == "win32":
@@ -87,7 +87,7 @@ def _webengine_view(window, splash, url):
             const settled = () => {
                 if (targets.some(node => !node.hidden)) {
                     observer.disconnect();
-                    console.info("iac-settled");
+                    console.info("iac-settled:" + document.documentElement.lang);
                 }
             };
             const observer = new MutationObserver(settled);
@@ -159,6 +159,8 @@ def show_window(url, control=None):
     window.move(frame.topLeft())
     splash = StartupSplash(window)
     splash.show()
+    # Paint the native launch surface before importing the embedded browser.
+    app.processEvents()
     # Keep the view alive for the lifetime of the GUI event loop.
     window.dashboard_view = (_webview2_view if webview2 else _webengine_view)(window, splash, url)
     splash.start()

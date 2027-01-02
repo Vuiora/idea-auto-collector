@@ -78,6 +78,12 @@ test("theme follows the OS, persists, syncs tabs and tolerates unavailable stora
       return [getComputedStyle(document.querySelector("select")).colorScheme, body.backgroundColor, body.color];
     });
     assert.equal(scheme, theme === "light" ? "light" : "dark");
+    const marks = await tab.evaluate(() => {
+      const colors = getComputedStyle(document.documentElement);
+      return ["--project-mark", "--paper-mark", "--assess", "--research", "--validate", "--adopted"]
+        .map(name => colors.getPropertyValue(name).trim());
+    });
+    assert.deepEqual(marks, ["#22bfa4", "#9380e8", "#818894", "#2495c2", "#9380e8", "#07977f"]);
     assert.notEqual(background, text);
     if (palettes.has(theme)) assert.equal(background, palettes.get(theme));
     palettes.set(theme, background);
@@ -134,6 +140,12 @@ test("theme follows the OS, persists, syncs tabs and tolerates unavailable stora
   await choose("system", "light");
   for (const lang of ["en", "zh-CN"]) {
     if (lang !== "en") await page.click("#language");
+    for (const width of [1024, 1280, 1400]) {
+      await page.setViewportSize({width, height: 768});
+      const right = await page.locator("#add").evaluate(button =>
+        button.getBoundingClientRect().right - document.documentElement.clientWidth);
+      assert.ok(right <= 0, `add button exceeds the ${lang} viewport at ${width}px`);
+    }
     for (const width of [320, 390]) {
       await openMobileMenu(page, width, lang);
       await page.keyboard.press("Escape");

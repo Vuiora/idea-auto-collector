@@ -1,4 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="#ff9048">
-  <path d="M20 1 38 11v7L20 8 2 18v-7Zm0 11 6 3.5V35L20 39l-6-4V15.5Z"/>
-  <path d="M2 22 10 17.7v14L2 27.5Zm36 0-8-4.3v14l8-4.2Z" opacity=".76"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
+  <defs>
+    <linearGradient id="roof" x2=".92" y2=".56">
+      <stop stop-color="#43e7bd"/>
+      <stop offset="1" stop-color="#079e9e"/>
+    </linearGradient>
+    <linearGradient id="core" x2=".45" y2="1">
+      <stop stop-color="#12bcaa"/>
+      <stop offset="1" stop-color="#04607a"/>
+    </linearGradient>
+  </defs>
+  <path d="M20 1 38 11v7L20 8 2 18v-7Z" fill="url(#roof)"/>
+  <path d="M20 12 26 15.5V35L20 39l-6-4V15.5Z" fill="url(#core)"/>
+  <path d="M20 19 26 15.5V35L20 39Z" fill="#354d9f" opacity=".5"/>
+  <path d="M2 22 10 17.7v14L2 27.5Z" fill="#18bda4"/>
+  <path d="M38 22 30 17.7v14l8-4.2Z" fill="#8e80dd"/>
 </svg>

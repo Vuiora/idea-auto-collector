@@ -23,7 +23,7 @@ document.querySelectorAll("[data-i]").forEach(el => {
   el.outerHTML=`<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`;
 });
 const stages=["To assess","Researching","Validating","Adopted"];
-const stageColors={"To assess":"var(--purple)","Researching":"var(--blue)","Validating":"var(--mint)","Adopted":"var(--orange)"};
+const stageColors={"To assess":"var(--assess)","Researching":"var(--research)","Validating":"var(--validate)","Adopted":"var(--adopted)"};
 const areas=["All areas","Product design","Technical research","Market research","User experience","Operations and growth","Other"];
 const clone=x=>JSON.parse(JSON.stringify(x));
 // The fictional snapshot spans 90 days. Use UTC so the labels are identical in every time zone.
@@ -179,7 +179,7 @@ function renderBoard(a){
   wireBoard();
 }
 function renderTable(a){
-  $("results").innerHTML=`<div class="scroll"><table><thead><tr><th>Project</th><th>Area</th><th>Latest change</th><th>Stage</th><th>Stars</th></tr></thead><tbody>${a.map(p=>`<tr><td><button class="project-name plain" data-open="${esc(p.key)}"><span class="avatar" style="--color:${areaColor(p.area)}">${initials(p)}</span><span><b>${esc(p.repo)}</b><small>${esc(p.desc)}</small></span></button></td><td><span class="tag" style="--color:${areaColor(p.area)}">${esc(p.area)}</span></td><td>${esc(p.update)}</td><td><span class="tag" style="--color:${stageColors[p.stage]}">${esc(p.stage)}</span></td><td>${p.stars.toLocaleString()}</td></tr>`).join("")}</tbody></table></div>`;
+  $("results").innerHTML=`<div class="scroll"><table><thead><tr><th>Project</th><th>Area</th><th>Latest change</th><th>Stage</th><th>Stars</th></tr></thead><tbody>${a.map(p=>`<tr><td><button class="project-name plain" data-open="${esc(p.key)}"><span class="avatar" style="--color:${areaColor(p.area)}">${initials(p)}</span><span><b>${esc(p.repo)}</b><small>${esc(p.desc)}</small></span></button></td><td><span class="tag" style="--color:${areaColor(p.area)}">${esc(p.area)}</span></td><td>${esc(p.update)}</td><td><span class="tag" style="--color:color-mix(in srgb,${stageColors[p.stage]} 50%,var(--fg))">${esc(p.stage)}</span></td><td>${p.stars.toLocaleString()}</td></tr>`).join("")}</tbody></table></div>`;
   wireOpen();
 }
 function renderTimeline(a){

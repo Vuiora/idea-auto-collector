@@ -3,64 +3,65 @@
 <head>
   <meta charset="utf-8">
   <meta http-equiv="x-dns-prefetch-control" content="off">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-X2kx7v2CySxUhj9k0idMSatZtdypwDmqz+45RdoQo2I='; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-LS6sDwWAbVciROHo9n/4aOVktKCnJH0wCcfx2pU49KE='; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
   <meta name="description" content="Try Idea Auto Collector with sample data. Save an idea, compare matching projects and track releases on a Kanban board.">
   <meta name="referrer" content="no-referrer">
   <title>Interactive demo · Idea Auto Collector</title>
-  <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MCA0MCIgZmlsbD0iI2ZmOTA0OCI+CiAgPHBhdGggZD0iTTIwIDEgMzggMTF2N0wyMCA4IDIgMTh2LTdabTAgMTEgNiAzLjVWMzVMMjAgMzlsLTYtNFYxNS41WiIvPgogIDxwYXRoIGQ9Ik0yIDIyIDEwIDE3Ljd2MTRMMiAyNy41Wm0zNiAwLTgtNC4zdjE0bDgtNC4yWiIgb3BhY2l0eT0iLjc2Ii8+Cjwvc3ZnPgo=">
+  <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MCA0MCI+CiAgPGRlZnM+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9InJvb2YiIHgyPSIuOTIiIHkyPSIuNTYiPgogICAgICA8c3RvcCBzdG9wLWNvbG9yPSIjNDNlN2JkIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzA3OWU5ZSIvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0iY29yZSIgeDI9Ii40NSIgeTI9IjEiPgogICAgICA8c3RvcCBzdG9wLWNvbG9yPSIjMTJiY2FhIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzA0NjA3YSIvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICA8L2RlZnM+CiAgPHBhdGggZD0iTTIwIDEgMzggMTF2N0wyMCA4IDIgMTh2LTdaIiBmaWxsPSJ1cmwoI3Jvb2YpIi8+CiAgPHBhdGggZD0iTTIwIDEyIDI2IDE1LjVWMzVMMjAgMzlsLTYtNFYxNS41WiIgZmlsbD0idXJsKCNjb3JlKSIvPgogIDxwYXRoIGQ9Ik0yMCAxOSAyNiAxNS41VjM1TDIwIDM5WiIgZmlsbD0iIzM1NGQ5ZiIgb3BhY2l0eT0iLjUiLz4KICA8cGF0aCBkPSJNMiAyMiAxMCAxNy43djE0TDIgMjcuNVoiIGZpbGw9IiMxOGJkYTQiLz4KICA8cGF0aCBkPSJNMzggMjIgMzAgMTcuN3YxNGw4LTQuMloiIGZpbGw9IiM4ZTgwZGQiLz4KPC9zdmc+Cg==">
   <style>:root {
   color-scheme:dark;
-  --bg:#0a0e14; --panel:#111720; --fg:#eef3fa; --muted:#9babbf; --mid:#b8c6d9;
-  --line:#2a3646; --accent:#ff9048; --mint:#49d3a3; --blue:#71b5ff; --purple:#b497ff; --orange:#ffa660; --pink:#f28db8; --neutral:#aabed8;
-  --control:#141c27; --control-border:#303d50; --control-hover:#212f42; --control-hover-border:#506077;
-  --button-fg:#26170d; --button-hover:#ffac71; --button-hover-fg:#17120d; --placeholder:#8999ae; --control-arrow:#a4b3c6;
-  --header:#0d121a; --hero:#141d29; --hero-alt:#121b28; --hero-tail:#101a26; --hero-grid:#52779c22;
-  --metric-line:#304054; --ticker:#171d26; --ticker-border:#303945; --example:#e2eaf5; --example-border:#435064;
-  --badge:#232e3d; --switch:#0c1119; --switch-active:#39281f; --switch-active-fg:#ffac79; --search:#0e141d; --kbd-border:#354053;
-  --selection-bg:#30221c; --selection-border:#805032; --selection-fg:#ffb787; --board:#0d131c; --scroll-track:#131923; --scroll-thumb:#394757;
-  --column-border:#202b39; --column-bg:#101722; --card:#182230; --card-border:#2b3849; --card-hover:#1c2837; --card-hover-border:#4b627c;
-  --drop-border:#344154; --avatar-bg:#101923; --update:#c7d2df; --card-divider:#2c394a; --option-bg:#162132;
-  --table-head:#161e2a; --table-hover:#161e2a; --lane-grid:#7187a024; --release-border:#101722;
-  --link:#9fc6fb; --dialog-border:#344357; --backdrop:#03060bbb; --prefill:#ffb07a; --notice:#f9b278;
-  --event-selected:#1b2a3c; --drawer-stage-border:#394757; --toast:#233043; --toast-border:#46576d;
-  --orbit-line:#7a9ebd; --shadow:#0002; --shadow-strong:#0006;
+  --assess:#818894; --research:#2495c2; --validate:#9380e8; --adopted:#07977f;
+  --bg:#0b181e; --panel:#11242d; --fg:#e8f6f5; --muted:#99b7bd; --mid:#aec8ca;
+  --line:#293f49; --accent:#4ad6b9; --mint:#58dec2; --blue:#7ed0f3; --purple:#c3b2ff; --orange:#ffc36f; --pink:#f28db8; --neutral:#aabfc9;
+  --control:#142932; --control-border:#34515b; --control-hover:#1c343e; --control-hover-border:#51757c;
+  --button-fg:#062825; --button-hover:#7debd4; --button-hover-fg:#062421; --placeholder:#8ca8af; --control-arrow:var(--mid);
+  --header:#0e1d24; --hero:#112f33; --hero-alt:#12272f; --hero-tail:#1b223a; --hero-grid:#72d4ce1a;
+  --metric-line:#344e57; --ticker:#182d35; --ticker-border:#35505b; --example:var(--fg); --example-border:#41626d;
+  --badge:#203d46; --switch:#0e1b21; --switch-active:#123f3c; --switch-active-fg:#78e7d1; --search:#0e1d24; --kbd-border:#395660;
+  --selection-bg:var(--switch-active); --selection-border:#329881; --selection-fg:var(--switch-active-fg); --board:#0d1c24; --scroll-track:#13232a; --scroll-thumb:#38545c;
+  --column-border:#243d47; --column-bg:var(--panel); --card:#192f39; --card-border:#2d4751; --card-hover:#1c3943; --card-hover-border:#49717b;
+  --drop-border:#41626d; --avatar-bg:#10222a; --update:#c7dfde; --card-divider:#314952; --option-bg:var(--panel);
+  --table-head:#162a33; --table-hover:#1c343e; --lane-grid:#7187a024; --release-border:var(--panel);
+  --link:#7ed0f3; --dialog-border:#35505b; --backdrop:#03090bbb; --prefill:var(--mint); --notice:var(--purple);
+  --event-selected:#1c393f; --drawer-stage-border:var(--control-border); --toast:#233e48; --toast-border:#476871;
+  --orbit-line:#75c8bc; --shadow:#0002; --shadow-strong:#0006;
   --mono:"Cascadia Mono",Consolas,monospace;
 }
 :root[data-theme="light"] {
   color-scheme:light;
-  --bg:#f6f8fa; --panel:#ffffff; --fg:#1f2328; --muted:#626c76; --mid:#59636e;
-  --line:#d0d7de; --accent:#ac4000; --mint:#166e31; --blue:#055bbb; --purple:#7542cc; --orange:#ac4000; --pink:#a82975; --neutral:#57606a;
-  --control:#ffffff; --control-border:#afb8c1; --control-hover:#eaeef2; --control-hover-border:#8c959f;
-  --button-fg:#ffffff; --button-hover:#923700; --button-hover-fg:#ffffff; --placeholder:#626c76; --control-arrow:#57606a;
-  --header:#ffffff; --hero:#f6f8fa; --hero-alt:#ffffff; --hero-tail:#eef1f4; --hero-grid:#0969da18;
-  --metric-line:#d0d7de; --ticker:#ffffff; --ticker-border:#d0d7de; --example:#1f2328; --example-border:#d8dee4;
-  --badge:#eaeef2; --switch:#f6f8fa; --switch-active:#fff1e5; --switch-active-fg:#875900; --search:#ffffff; --kbd-border:#d0d7de;
-  --selection-bg:#fff1e5; --selection-border:#bf8700; --selection-fg:#875900; --board:#f6f8fa; --scroll-track:#f6f8fa; --scroll-thumb:#afb8c1;
-  --column-border:#d0d7de; --column-bg:#ffffff; --card:#ffffff; --card-border:#d0d7de; --card-hover:#f6f8fa; --card-hover-border:#8c959f;
-  --drop-border:#afb8c1; --avatar-bg:#eaeef2; --update:#424a53; --card-divider:#d8dee4; --option-bg:#ffffff;
-  --table-head:#f6f8fa; --table-hover:#f6f8fa; --lane-grid:#57606a24; --release-border:#ffffff;
-  --link:#0969da; --dialog-border:#afb8c1; --backdrop:#1f232899; --prefill:#9a6700; --notice:#9a6700;
-  --event-selected:#eaeef2; --drawer-stage-border:#afb8c1; --toast:#ffffff; --toast-border:#afb8c1;
-  --orbit-line:#57606a; --shadow:#0002; --shadow-strong:#0003;
+  --bg:#f7fcfb; --panel:#ffffff; --fg:#10343d; --muted:#506970; --mid:#45656c;
+  --line:#cfe0df; --accent:#007d73; --mint:#006d60; --blue:#056d90; --purple:#6452b0; --orange:#8e5708; --pink:#a82975; --neutral:#52686d;
+  --control:#ffffff; --control-border:#aec8c9; --control-hover:#eaf5f3; --control-hover-border:#7aa9aa;
+  --button-fg:#ffffff; --button-hover:#005f61; --button-hover-fg:#ffffff; --placeholder:#58747a; --control-arrow:var(--mid);
+  --header:#ffffff; --hero:#e8f8f3; --hero-alt:#f8fcff; --hero-tail:#f0edff; --hero-grid:#2495c21a;
+  --metric-line:#cfe0df; --ticker:#ffffff; --ticker-border:#d2e5e2; --example:var(--fg); --example-border:#cfe0df;
+  --badge:#eaf5f3; --switch:#f0f7f7; --switch-active:#daf6ef; --switch-active-fg:#00685c; --search:#ffffff; --kbd-border:#cfe0df;
+  --selection-bg:var(--switch-active); --selection-border:#63b9a6; --selection-fg:var(--switch-active-fg); --board:#eef5f6; --scroll-track:#eef5f6; --scroll-thumb:#abc7c9;
+  --column-border:#cfdfdf; --column-bg:#f8fcfc; --card:#ffffff; --card-border:#d4e4e6; --card-hover:#f4fcfa; --card-hover-border:#7ab8b5;
+  --drop-border:#9dbfc0; --avatar-bg:#ebf5f4; --update:#34545d; --card-divider:#d5e3e7; --option-bg:#ffffff;
+  --table-head:#eff7f7; --table-hover:#eaf5f3; --lane-grid:#45656c24; --release-border:#ffffff;
+  --link:#056d90; --dialog-border:#aec8c9; --backdrop:#10343d88; --prefill:var(--mint); --notice:var(--purple);
+  --event-selected:#e5f5f1; --drawer-stage-border:var(--control-border); --toast:#ffffff; --toast-border:#aec8c9;
+  --orbit-line:#39867d; --shadow:#143e4414; --shadow-strong:#143e4433;
 }
 :root[data-theme="dimmed"] {
   color-scheme:dark;
-  --bg:#22272e; --panel:#2d333b; --fg:#c5d1df; --muted:#a4b2bf; --mid:#aab8c6;
-  --line:#444c56; --accent:#f69d50; --mint:#57d9a3; --blue:#80c5ff; --purple:#dcbdfb; --orange:#ffaf62; --pink:#fab1d4; --neutral:#b4c2d0;
-  --control:#2d333b; --control-border:#545d68; --control-hover:#444c56; --control-hover-border:#768390;
-  --button-fg:#1c2128; --button-hover:#ffb77a; --button-hover-fg:#1c2128; --placeholder:#9daab8; --control-arrow:#9daab8;
-  --header:#272d33; --hero:#2d333b; --hero-alt:#2d333b; --hero-tail:#252b31; --hero-grid:#6cb6ff22;
-  --metric-line:#545d68; --ticker:#30363d; --ticker-border:#444c56; --example:#adbac7; --example-border:#545d68;
-  --badge:#3b444e; --switch:#22272e; --switch-active:#4a3422; --switch-active-fg:#f6c177; --search:#22272e; --kbd-border:#545d68;
-  --selection-bg:#4a3422; --selection-border:#8d5b00; --selection-fg:#f6c177; --board:#252b31; --scroll-track:#252b31; --scroll-thumb:#545d68;
-  --column-border:#545d68; --column-bg:#2d333b; --card:#323942; --card-border:#545d68; --card-hover:#38414b; --card-hover-border:#768390;
-  --drop-border:#768390; --avatar-bg:#3b444e; --update:#c5d1df; --card-divider:#444c56; --option-bg:#2d333b;
-  --table-head:#30363d; --table-hover:#30363d; --lane-grid:#9daab824; --release-border:#252b31;
-  --link:#8cb4ff; --dialog-border:#545d68; --backdrop:#1c212899; --prefill:#f6c177; --notice:#f6c177;
-  --event-selected:#373e47; --drawer-stage-border:#545d68; --toast:#2d333b; --toast-border:#768390;
-  --orbit-line:#9daab8; --shadow:#0004; --shadow-strong:#0006;
+  --bg:#1e3037; --panel:#283c44; --fg:#e4f0ef; --muted:#aec4c8; --mid:#b9cfd0;
+  --line:#42585f; --accent:#68dfc7; --mint:#75e5c5; --blue:#93d3ff; --purple:#cfc0ff; --orange:#ffc780; --pink:#fab1d4; --neutral:#bfced6;
+  --control:#283c44; --control-border:#516b74; --control-hover:#334a51; --control-hover-border:#73929b;
+  --button-fg:#122d2b; --button-hover:#8cecd8; --button-hover-fg:#122d2b; --placeholder:#a6bcc0; --control-arrow:var(--mid);
+  --header:#22353d; --hero:#294748; --hero-alt:#293d48; --hero-tail:#343950; --hero-grid:#76dfce1c;
+  --metric-line:#516b74; --ticker:#2e434b; --ticker-border:#42585f; --example:var(--fg); --example-border:#516b74;
+  --badge:#374f57; --switch:#1e3037; --switch-active:#22504d; --switch-active-fg:#87f2dc; --search:#1e3037; --kbd-border:#536e76;
+  --selection-bg:var(--switch-active); --selection-border:#569f96; --selection-fg:var(--switch-active-fg); --board:#22363e; --scroll-track:#22363e; --scroll-thumb:#546f77;
+  --column-border:#42585f; --column-bg:var(--panel); --card:#31464f; --card-border:#506971; --card-hover:#36505a; --card-hover-border:#76969e;
+  --drop-border:#729199; --avatar-bg:#21353c; --update:#d1e4e7; --card-divider:#485f67; --option-bg:var(--panel);
+  --table-head:#2d4249; --table-hover:#334a51; --lane-grid:#a7c3c624; --release-border:var(--panel);
+  --link:#93d3ff; --dialog-border:#546f77; --backdrop:#101f2599; --prefill:var(--mint); --notice:var(--purple);
+  --event-selected:#335451; --drawer-stage-border:var(--control-border); --toast:#2b4148; --toast-border:#76969e;
+  --orbit-line:#91c8bd; --shadow:#0004; --shadow-strong:#0006;
 }
 * {box-sizing:border-box}
 [hidden] {display:none!important}
@@ -159,9 +160,9 @@ kbd {border:1px solid var(--kbd-border);border-radius:4px;padding:1px 5px;white-
 #results {border-top:1px solid var(--line)}
 .board {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:15px;gap:14px;background:var(--board);overflow:auto;scroll-snap-type:x proximity;scroll-padding-inline:14px;scrollbar-color:var(--scroll-thumb) var(--scroll-track)}
 .column {min-width:0;min-height:240px;padding:0 10px 12px;border:1px solid var(--column-border);border-top:2px solid var(--lane);border-radius:9px;scroll-snap-align:start;background:linear-gradient(color-mix(in srgb,var(--lane) 6%,var(--column-bg)),var(--column-bg) 125px)}
-.column h3 {height:47px;padding:0 4px;font-size:14px}
+.column h3 {height:47px;padding:0 4px;font-size:14px;color:color-mix(in srgb,var(--lane) 50%,var(--fg))}
 .column h3 svg {color:var(--lane)}
-.column h3>span {margin-left:auto;color:var(--lane);background:color-mix(in srgb,var(--lane) 13%,transparent)}
+.column h3>span {margin-left:auto;color:inherit;background:color-mix(in srgb,var(--lane) 13%,transparent)}
 .column.over {background:color-mix(in srgb,var(--lane) 12%,var(--column-bg));border-color:var(--lane)}
 .drop {text-align:center;font-size:12px;color:var(--muted);border:1px dashed var(--drop-border);border-radius:8px;padding:42px 8px}
 .kanbanCard {position:relative;padding:14px 14px 7px;background:var(--card);border-radius:9px;border:1px solid var(--card-border);box-shadow:0 2px 4px var(--shadow);transition:border-color .12s,background .12s}
@@ -189,7 +190,7 @@ time {color:var(--muted);font:12px var(--mono)}
 .update svg {color:var(--muted);margin-right:5px;vertical-align:-2px}
 .cardFoot {border-top:1px solid var(--card-divider);padding-top:6px;gap:3px}
 .cardFoot button,.cardStage {font-size:12px}
-.cardStage {min-height:30px;padding-left:6px;padding-right:22px;background-color:transparent;color:var(--lane);border-color:transparent}
+.cardStage {min-height:30px;padding-left:6px;padding-right:22px;background-color:transparent;color:color-mix(in srgb,var(--lane) 50%,var(--fg));border-color:transparent}
 .cardStage option {background:var(--option-bg);color:var(--fg)}
 .empty {text-align:center;padding:38px 12px}
 .empty button {margin:16px auto 0}
@@ -346,7 +347,7 @@ form p {color:var(--muted)}
 <body>
   <header>
     <div class="frame top">
-      <a class="brand" href="#projects"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MCA0MCIgZmlsbD0iI2ZmOTA0OCI+CiAgPHBhdGggZD0iTTIwIDEgMzggMTF2N0wyMCA4IDIgMTh2LTdabTAgMTEgNiAzLjVWMzVMMjAgMzlsLTYtNFYxNS41WiIvPgogIDxwYXRoIGQ9Ik0yIDIyIDEwIDE3Ljd2MTRMMiAyNy41Wm0zNiAwLTgtNC4zdjE0bDgtNC4yWiIgb3BhY2l0eT0iLjc2Ii8+Cjwvc3ZnPgo=" width="32" height="32" alt="">Idea Auto Collector</a>
+      <a class="brand" href="#projects"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MCA0MCI+CiAgPGRlZnM+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9InJvb2YiIHgyPSIuOTIiIHkyPSIuNTYiPgogICAgICA8c3RvcCBzdG9wLWNvbG9yPSIjNDNlN2JkIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzA3OWU5ZSIvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0iY29yZSIgeDI9Ii40NSIgeTI9IjEiPgogICAgICA8c3RvcCBzdG9wLWNvbG9yPSIjMTJiY2FhIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzA0NjA3YSIvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICA8L2RlZnM+CiAgPHBhdGggZD0iTTIwIDEgMzggMTF2N0wyMCA4IDIgMTh2LTdaIiBmaWxsPSJ1cmwoI3Jvb2YpIi8+CiAgPHBhdGggZD0iTTIwIDEyIDI2IDE1LjVWMzVMMjAgMzlsLTYtNFYxNS41WiIgZmlsbD0idXJsKCNjb3JlKSIvPgogIDxwYXRoIGQ9Ik0yMCAxOSAyNiAxNS41VjM1TDIwIDM5WiIgZmlsbD0iIzM1NGQ5ZiIgb3BhY2l0eT0iLjUiLz4KICA8cGF0aCBkPSJNMiAyMiAxMCAxNy43djE0TDIgMjcuNVoiIGZpbGw9IiMxOGJkYTQiLz4KICA8cGF0aCBkPSJNMzggMjIgMzAgMTcuN3YxNGw4LTQuMloiIGZpbGw9IiM4ZTgwZGQiLz4KPC9zdmc+Cg==" width="32" height="32" alt="">Idea Auto Collector</a>
       <nav aria-label="Workspace">
         <a href="#projects"><i data-i="panels"></i>Projects</a>
         <a href="#ideas"><i data-i="bulb"></i>Ideas</a>
@@ -494,7 +495,7 @@ document.querySelectorAll("[data-i]").forEach(el => {
   el.outerHTML=`<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`;
 });
 const stages=["To assess","Researching","Validating","Adopted"];
-const stageColors={"To assess":"var(--purple)","Researching":"var(--blue)","Validating":"var(--mint)","Adopted":"var(--orange)"};
+const stageColors={"To assess":"var(--assess)","Researching":"var(--research)","Validating":"var(--validate)","Adopted":"var(--adopted)"};
 const areas=["All areas","Product design","Technical research","Market research","User experience","Operations and growth","Other"];
 const clone=x=>JSON.parse(JSON.stringify(x));
 // The fictional snapshot spans 90 days. Use UTC so the labels are identical in every time zone.
@@ -650,7 +651,7 @@ function renderBoard(a){
   wireBoard();
 }
 function renderTable(a){
-  $("results").innerHTML=`<div class="scroll"><table><thead><tr><th>Project</th><th>Area</th><th>Latest change</th><th>Stage</th><th>Stars</th></tr></thead><tbody>${a.map(p=>`<tr><td><button class="project-name plain" data-open="${esc(p.key)}"><span class="avatar" style="--color:${areaColor(p.area)}">${initials(p)}</span><span><b>${esc(p.repo)}</b><small>${esc(p.desc)}</small></span></button></td><td><span class="tag" style="--color:${areaColor(p.area)}">${esc(p.area)}</span></td><td>${esc(p.update)}</td><td><span class="tag" style="--color:${stageColors[p.stage]}">${esc(p.stage)}</span></td><td>${p.stars.toLocaleString()}</td></tr>`).join("")}</tbody></table></div>`;
+  $("results").innerHTML=`<div class="scroll"><table><thead><tr><th>Project</th><th>Area</th><th>Latest change</th><th>Stage</th><th>Stars</th></tr></thead><tbody>${a.map(p=>`<tr><td><button class="project-name plain" data-open="${esc(p.key)}"><span class="avatar" style="--color:${areaColor(p.area)}">${initials(p)}</span><span><b>${esc(p.repo)}</b><small>${esc(p.desc)}</small></span></button></td><td><span class="tag" style="--color:${areaColor(p.area)}">${esc(p.area)}</span></td><td>${esc(p.update)}</td><td><span class="tag" style="--color:color-mix(in srgb,${stageColors[p.stage]} 50%,var(--fg))">${esc(p.stage)}</span></td><td>${p.stars.toLocaleString()}</td></tr>`).join("")}</tbody></table></div>`;
   wireOpen();
 }
 function renderTimeline(a){

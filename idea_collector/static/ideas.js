@@ -1506,11 +1506,11 @@ function render() {
   $("meta").innerHTML=icon("clock",14)+esc(metaText)+
     `<span class="wide"> &nbsp;·&nbsp; </span><span class="wide">${icon(papers?"book":"github",15)} &nbsp; GitHub · Crossref</span>`;
   $("metrics").innerHTML=[
-    ["bulb",tr("全部灵感"),db.ideas.length,"ideas","var(--orange)"],
-    ["box",t("跟踪项目","Projects"),db.projects.length,"projects","var(--blue)"],
-    ["book",t("相关文献","Papers"),db.papers.length,"papers","var(--cyan)"],
-    ["pulse",t("近 7 天活跃","Active (7d)"),db.projects.filter(p=>!p.archived && age(p)<7).length,"active","var(--green)"],
-    ["tag",t("版本发布","Releases"),db.projects.reduce((n,p)=>n+p.events.filter(e=>e.kind==="release").length,0),"releases","var(--purple)"]
+    ["bulb",tr("全部灵感"),db.ideas.length,"ideas","var(--accent)"],
+    ["box",t("跟踪项目","Projects"),db.projects.length,"projects","var(--project)"],
+    ["book",t("相关文献","Papers"),db.papers.length,"papers","var(--paper)"],
+    ["pulse",t("近 7 天活跃","Active (7d)"),db.projects.filter(p=>!p.archived && age(p)<7).length,"active","var(--blue)"],
+    ["tag",t("版本发布","Releases"),db.projects.reduce((n,p)=>n+p.events.filter(e=>e.kind==="release").length,0),"releases","var(--cyan)"]
   ].map(([ic,text,n,key,c])=>`<button class="plain" data-metric="${key}" style="--color:${c}">${icon(ic)}<span>${text}</span><b>${n}</b></button>`).join("");
   news=db.ideas.filter(i=>i.origin==="AI");
   // Never rotate private conversation titles through the dashboard banner.
@@ -1838,7 +1838,11 @@ async function stopBatch(id){
 const activityColumns=["今日更新","1–6 天前","7–29 天前","更早或已归档"];
 const paperColumns=["近 30 天","30 天至 1 年","1 至 3 年","3 年前及更早"];
 const columnColors=["var(--green)","var(--blue)","var(--purple)",fallbackColor];
-const stageColors=[fallbackColor,"var(--blue)","var(--orange)","var(--green)"];
+const stageColors=["var(--assess)","var(--research)","var(--validate)","var(--adopted)"];
+function stageText(stage) {
+  const color=stageColors[db.stages.indexOf(stage)] || fallbackColor;
+  return `color-mix(in srgb,${color} 50%,var(--fg))`;
+}
 function activityColumn(p) {
   if(p.archived || !p.last) return 3;
   const days=age(p);
@@ -1847,8 +1851,7 @@ function activityColumn(p) {
 }
 function stageMenu(item) {
   const title=item.full_name||item.title;
-  const color=stageColors[db.stages.indexOf(item.stage)] || fallbackColor;
-  return `<select class="cardStage" aria-label="${esc(title)} ${t("的跟进阶段","follow-up stage")}" style="color:${color}">
+  return `<select class="cardStage" aria-label="${esc(title)} ${t("的跟进阶段","follow-up stage")}" style="color:${stageText(item.stage)}">
     ${db.stages.map(s=>`<option value="${esc(s)}" ${s===item.stage?"selected":""}>${esc(tr(s))}</option>`).join("")}
   </select>`;
 }
@@ -1868,7 +1871,7 @@ function repoCard(p,idx) {
 }
 function paperCard(p) {
   const doi=esc(p.doi);
-  return `<div class="cardMeta">${tag(paperTypes[p.type]||p.type,"var(--cyan)")}<time>${esc(p.published)}</time></div>
+  return `<div class="cardMeta">${tag(paperTypes[p.type]||p.type,"var(--paper)")}<time>${esc(p.published)}</time></div>
     <button class="plain ideaTitle" data-paper="${doi}" title="${esc(p.title)}">${esc(p.title)}</button>
     <div class="paperByline">${[p.authors,p.venue].filter(Boolean).map(text=>`<div class="ell" title="${esc(text)}">${esc(text)}</div>`).join("")}</div>
     <button class="plain matchLink" data-paper="${doi}" aria-label="${t("查看模块关联依据","View module relevance")}">${projectBadge(p)}${icon("right",13)}</button>
@@ -2017,7 +2020,7 @@ function identity(p,idx) {
 function table(){
   if(section==="papers") return `<div class="columns paperColumns"><span>${tr("文献标题")}</span><span>${t("引用次数","Citations")}</span><span>${t("期刊或来源","Venue or source")}</span><span>${t("跟进阶段","Stage")}</span><span>${tr("文献发表")}</span></div>`+
     drawn.map(p=>`<div class="dataRow paperColumns" style="--color:${colorFor(p.group)}">${identity(p)}
-      <span class="citations">${citationCount(p.citations)}</span>${link(p.url,p.venue||p.doi)}${tag(p.stage,stageColors[db.stages.indexOf(p.stage)])}
+      <span class="citations">${citationCount(p.citations)}</span>${link(p.url,p.venue||p.doi)}${tag(p.stage,stageText(p.stage))}
       <time>${esc(p.published)}</time><button class="plain" data-paper="${esc(p.doi)}" aria-label="${t("文献详情","Paper details")}">${icon("right")}</button></div>`).join("");
   return `<div class="columns"><span>${t("项目","Project")}</span><span>${tr("活跃状态")}</span><span>${tr("最新进展")}</span><span>${tr("关联灵感")}</span><span>${t("最近更新","Last updated")}</span></div>`+
     drawn.map((p,i)=>`<div class="dataRow" style="--color:${colorFor(p.group)}">${identity(p,i)}${statusTag(p)}
@@ -2101,7 +2104,7 @@ function projectDetail(p) {
 }
 function paperDetail(p){
   const events=p.events||[];
-  drawer(tr("文献详情"),`<div style="--color:var(--cyan)">${tag(paperTypes[p.type]||p.type,"var(--cyan)")}
+  drawer(tr("文献详情"),`<div style="--color:var(--paper)">${tag(paperTypes[p.type]||p.type,"var(--paper)")}
     <h3>${esc(p.title)}</h3>
     <div class="links"><span>${esc(p.authors)}</span><span>${esc(p.venue)}</span>${link(p.url,"DOI · "+p.doi)}</div>
     <div class="paperFacts"><span>${tr("文献发表")} · ${esc(p.published)}</span><span>Crossref · ${citationCount(p.citations)}</span>

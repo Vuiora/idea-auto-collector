@@ -136,10 +136,16 @@ python tools/build_packages.py --onefile --clean
 
 The build produces two applications. `IdeaAutoCollector` starts the tray service. `IdeaAutoCollectorWindow` starts the Kanban window directly and owns its local service. On Linux, a graphical session and system tray implementation are required.
 
-The native window shows a short branded startup animation while the local state
-is loading, then fades into the Kanban after the first view is ready. The
-animation has a short upper bound for unavailable services and respects reduced
-motion settings where the desktop exposes them.
+The desktop intro shows a weekly digest idea picking up four projects and two
+papers before they land on a Kanban board. These examples stay out of your
+database. Press `Esc` or click **Skip intro** to go straight to the workspace.
+The window loads in parallel, with a timeout if the service is unavailable.
+Reduced motion shows a static logo on supported desktops. Restoring an open
+window from the tray skips the intro.
+
+The light, dark and dimmed boards use mint for projects and lilac for papers.
+Follow-up stages use gray for assessment, lake blue for research, lilac for
+validation and teal for adoption.
 
 On Windows, the window has rounded corners and a border that follows the
 dashboard theme on Windows 11. A maximized window fills the available desktop.

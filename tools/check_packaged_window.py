@@ -43,7 +43,24 @@ def check(executable: Path):
                         if time.monotonic() >= deadline:
                             raise TimeoutError("Dashboard JavaScript did not request /api/state")
                     print("Window requested the test board state", flush=True)
+                    # Exercise the full intro and the first tray activation after
+                    # the handoff. A state request alone can occur before frame one.
+                    try:
+                        child.wait(timeout=8)
+                    except subprocess.TimeoutExpired:
+                        pass
+                    else:
+                        raise RuntimeError(f"Window exited during startup: {child.returncode}")
+                    focus = control / "focus"
+                    focus.touch()
+                    deadline = time.monotonic() + 8
+                    while focus.exists():
+                        if child.poll() is not None or time.monotonic() >= deadline:
+                            raise RuntimeError("Window did not handle the tray focus request")
+                        time.sleep(0.1)
+                    print("Window handled tray activation after startup", flush=True)
                 finally:
+                    (control / "focus").unlink(missing_ok=True)
                     control.rmdir()
                     try:
                         child.wait(timeout=30)

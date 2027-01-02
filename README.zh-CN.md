@@ -53,6 +53,10 @@ Idea Auto Collector 会发现与你的想法相关的公开 GitHub 仓库和研�
 
 从 [GitHub Releases](https://github.com/Vuiora/idea-auto-collector/releases/latest) 下载 Windows、macOS 或 Linux 的 x64 或 ARM64 压缩包。解压后保留两个程序在同一目录。运行 `IdeaAutoCollector` 使用托盘，运行 `IdeaAutoCollectorWindow` 直接打开看板。Windows ARM64 版需要 Microsoft Edge WebView2 运行时。
 
+窗口启动时会用「GitHub 版本周报」演示一条灵感如何关联四个项目和两篇论文，再汇入看板。演示数据不会写入本地数据库。按 `Esc` 或点击「跳过动画」可直接进入工作区。系统开启「减少动态效果」时只展示静态标志。从托盘唤回已打开的窗口也不会重播。
+
+浅色、深色和柔和深色看板中，薄荷绿表示项目，淡紫色表示论文。跟进阶段依次使用灰色、湖蓝、淡紫和青绿，分别对应待评估、调研中、验证中和已采纳。
+
 ## 手动设置
 
 ```powershell

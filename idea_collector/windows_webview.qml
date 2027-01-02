@@ -6,7 +6,7 @@ Item {
     property string dashboard: ""
     property string caption: page.title
     property string themeName: ""
-    signal ready()
+    signal ready(string language)
 
     WebView {
         id: page
@@ -18,9 +18,11 @@ Item {
         onLoadingChanged: function(request) {
             if (request.status === WebView.LoadSucceededStatus) {
                 syncTheme()
-                root.ready()
+                runJavaScript("document.documentElement.lang", function(language) {
+                    root.ready(String(language || "").replace(/"/g, ""))
+                })
             } else if (request.status === WebView.LoadFailedStatus) {
-                root.ready()
+                root.ready("")
             }
         }
         function syncTheme() {

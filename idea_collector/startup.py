@@ -1,41 +1,12 @@
-"""One-shot desktop launch animation. Only loaded by the window process."""
+"""One-shot, keyboard-skippable desktop launch animation."""
 
 from __future__ import annotations
 
-import math
+from PySide6.QtCore import QElapsedTimer, QLocale, Qt, QTimer
+from PySide6.QtGui import QPainter
+from PySide6.QtWidgets import QApplication, QPushButton, QStyle, QWidget
 
-from PySide6.QtCore import QElapsedTimer, QPointF, QRectF, Qt, QTimer
-from PySide6.QtGui import (
-    QColor,
-    QFont,
-    QLinearGradient,
-    QPainter,
-    QPainterPath,
-    QPen,
-    QRadialGradient,
-)
-from PySide6.QtSvg import QSvgRenderer
-from PySide6.QtWidgets import QApplication, QStyle, QWidget
-
-from .paths import STATIC
-
-# Delays and offsets in the logo's 40 x 40 coordinate system.
-PIECES = (
-    ("core", 0, 0, 8),
-    ("left", 60, -12, 4),
-    ("right", 90, 12, 4),
-    ("crown", 125, 0, -9),
-)
-# Slanted orbits echo the dashboard's project radar.
-ORBITS = (
-    (119, 37, -19, 2.9, 0.83, "#ff9956"),
-    (99, 47, 23, 5.0, -0.68, "#7abbff"),
-    (83, 56, -42, 1.7, 0.58, "#63d9c2"),
-)
-
-
-def _ease(fraction):
-    return 1 - (1 - min(1, max(0, fraction))) ** 3
+from .launch_art import HEIGHT, WIDTH, LaunchArt, glide, ramp
 
 
 def _reduced_motion():
@@ -49,153 +20,126 @@ def _reduced_motion():
 
 
 class StartupSplash(QWidget):
-    """Show the mark while state loads, then crossfade once into the dashboard."""
+    """Load the workspace concurrently. A slow or failed load must not trap the user."""
 
-    INTRO_MS = 670
-    FADE_MS = 210
-    TIMEOUT_MS = 2500
+    INTRO_MS = 5460
+    FADE_MS = 310
+    TIMEOUT_MS = 6700
+    REDUCED_TIMEOUT_MS = 2500
 
     def __init__(self, window):
         super().__init__(window, Qt.SplashScreen | Qt.FramelessWindowHint)
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setWindowTitle("Idea Auto Collector")
-        self.setFixedSize(512, 308)
-        self.move(window.screen().availableGeometry().center() - self.rect().center())
+        area = window.screen().availableGeometry()
+        self._scale = min(1, area.width() * 0.94 / WIDTH, area.height() * 0.92 / HEIGHT)
+        self.setFixedSize(round(WIDTH * self._scale), round(HEIGHT * self._scale))
+        self.move(area.center() - self.rect().center())
         self._window = window
-        self._mark = QSvgRenderer(str(STATIC / "brand.svg"), self)
         self._reduced = _reduced_motion()
         self._ready = False
+        self._finished = False
         self._fade_start = None
         self._clock = QElapsedTimer()
         self._timer = QTimer(self)
         self._timer.setTimerType(Qt.PreciseTimer)
         self._timer.timeout.connect(self._tick)
+        self._art = LaunchArt(
+            self.devicePixelRatioF(), QLocale.system().language() == QLocale.Chinese
+        )
+        self._skip = QPushButton(self)
+        self._skip.setGeometry(self.width() - 125, 17, 104, 36)
+        self._skip.setCursor(Qt.PointingHandCursor)
+        self._skip.setStyleSheet("""
+            QPushButton { color: #45656c; background: #ffffff; border: 1px solid #cfe0df;
+                          border-radius: 18px; font-size: 13px; padding: 0 6px; }
+            QPushButton:hover, QPushButton:focus { color: #006d60; background: #e1f4f0;
+                                                  border-color: #72cbbd; }
+        """)
+        self._skip.clicked.connect(self.skip)
+        self._update_label()
+
+    def _update_label(self):
+        self._skip.setText(self._art.text("跳过动画", "Skip intro"))
+        self._skip.setToolTip(self._art.text("按 Esc 跳过", "Press Esc to skip"))
 
     def start(self):
+        if self._finished:
+            return
         self._clock.start()
-        self._timer.start(self.TIMEOUT_MS if self._reduced else 16)
+        self._timer.start(self.REDUCED_TIMEOUT_MS if self._reduced else 16)
+        self._tick()
 
-    def complete(self):
-        if not self._ready:
-            self._ready = True
-            if self._timer.isActive():
-                self._tick()
+    def complete(self, language=""):
+        if self._ready or self._finished:
+            return
+        self._ready = True
+        if language:
+            self._art.zh = language.lower().startswith("zh")
+            self._update_label()
+        if self._timer.isActive():
+            self._tick()
+
+    def keyPressEvent(self, event):
+        if event.key() in (Qt.Key_Escape, Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space):
+            self.skip()
+        else:
+            super().keyPressEvent(event)
+
+    def closeEvent(self, event):
+        # Closing the launch window cancels this process, while Skip opens the board.
+        if not self._finished:
+            self._finished = True
+            self._timer.stop()
+            self._art = None
+            QTimer.singleShot(0, QApplication.quit)
+        super().closeEvent(event)
+
+    def skip(self):
+        if self._finished:
+            return
+        self._finished = True
+        self._timer.stop()
+        if self._fade_start is not None:
+            self._window.setWindowOpacity(1)
+        self._window.show()
+        self.hide()
+        self._art = None
 
     def _tick(self):
+        if self._finished:
+            return
         now = self._clock.elapsed()
         if self._fade_start is None:
-            if now < self.TIMEOUT_MS and not (
-                self._ready and (self._reduced or now >= self.INTRO_MS)
-            ):
-                self.update()
+            if self._reduced:
+                if self._ready or now >= self.REDUCED_TIMEOUT_MS:
+                    self.skip()
+                return
+            if now < self.INTRO_MS or (not self._ready and now < self.TIMEOUT_MS):
+                if now <= self.INTRO_MS:
+                    self.update()
+                return
+            # Wayland compositors may ignore window opacity entirely.
+            if QApplication.platformName().startswith("wayland"):
+                self.skip()
                 return
             self._fade_start = now
-            # Wayland compositors may ignore window opacity entirely.
-            if self._reduced or QApplication.platformName().startswith("wayland"):
-                self._timer.stop()
-                self._window.show()
-                self.hide()
-                return
             self._window.setWindowOpacity(0)
             self._window.show()
-        t = (now - self._fade_start) / self.FADE_MS
-        self._window.setWindowOpacity(_ease(t))
-        self.setWindowOpacity(1 - min(1, t * t))
+        t = ramp(now, self._fade_start, self.FADE_MS)
+        self._window.setWindowOpacity(glide(t))
+        self.setWindowOpacity(1 - t * t)
         if t >= 1:
-            self._timer.stop()
-            self.hide()
-        else:
-            self.update()
+            self.skip()
 
     def paintEvent(self, event):
-        p = QPainter(self)
-        p.setRenderHint(QPainter.Antialiasing)
+        if self._finished:
+            return
         elapsed = self._clock.elapsed() if self._clock.isValid() else 0
-        self.draw_frame(p, self.INTRO_MS if self._reduced else elapsed)
-
-    def draw_frame(self, p, ms):
-        frame = QRectF(1, 1, 510, 306)
-        clip = QPainterPath()
-        clip.addRoundedRect(frame, 18, 18)
-        bg = QLinearGradient(frame.topLeft(), frame.bottomRight())
-        bg.setColorAt(0, QColor("#172435"))
-        bg.setColorAt(0.55, QColor("#101722"))
-        bg.setColorAt(1, QColor("#0c121c"))
-        p.fillPath(clip, bg)
-        p.setPen(QPen(QColor("#344257"), 1))
-        p.drawPath(clip)
-        p.setClipPath(clip)
-        p.translate(256, 114)
-        p.setPen(Qt.NoPen)
-        for x in range(-15, 16):
-            for y in range(-6, 7):
-                alpha = int(33 * (1 - (x / 16) ** 2 - (y / 7) ** 2))
-                if alpha > 0:
-                    p.setBrush(QColor(140, 173, 213, alpha))
-                    p.drawEllipse(QPointF(x * 16, y * 16), 0.75, 0.75)
-        glow = QRadialGradient(0, 0, 99)
-        glow.setColorAt(0, QColor(255, 135, 58, 50))
-        glow.setColorAt(1, Qt.transparent)
-        p.setBrush(glow)
-        p.drawEllipse(QPointF(), 99, 99)
-        for rx, ry, tilt, start, speed, color in ORBITS:
-            p.save()
-            p.rotate(tilt)
-            p.setOpacity(0.36 + 0.64 * _ease(ms / 480))
-            p.setBrush(Qt.NoBrush)
-            ink = QColor(color)
-            ink.setAlpha(47)
-            p.setPen(QPen(ink, 0.85))
-            p.drawEllipse(QPointF(), rx, ry)
-            angle = start + speed * (ms / 1000 + 1.22 * _ease(ms / 780))
-            pos = QPointF(rx * math.cos(angle), ry * math.sin(angle))
-            for i in range(1, 19):
-                a = angle - i * speed * 0.038
-                prev = QPointF(rx * math.cos(a), ry * math.sin(a))
-                ink.setAlpha((19 - i) * 9)
-                p.setPen(QPen(ink, 1.25, Qt.SolidLine, Qt.RoundCap))
-                p.drawLine(pos, prev)
-                pos = prev
-            p.setPen(Qt.NoPen)
-            dot = QPointF(rx * math.cos(angle), ry * math.sin(angle))
-            ink.setAlpha(35)
-            p.setBrush(ink)
-            p.drawEllipse(dot, 6, 6)
-            p.setBrush(QColor(color))
-            p.drawEllipse(dot, 2.6, 2.6)
-            p.restore()
-
-        p.save()
-        p.scale(1.7, 1.7)
-        for name, delay, dx, dy in PIECES:
-            t = _ease((ms - delay) / 375)
-            p.setOpacity(0.38 + 0.62 * t)
-            rect = self._mark.boundsOnElement(name).translated(
-                dx * (1 - t) - 20, dy * (1 - t) - 20
+        with QPainter(self) as painter:
+            painter.setRenderHint(QPainter.Antialiasing)
+            painter.setRenderHint(QPainter.SmoothPixmapTransform)
+            painter.scale(self._scale, self._scale)
+            self._art.draw(
+                painter, 1090 if self._reduced else min(elapsed, self.INTRO_MS)
             )
-            self._mark.render(p, name, rect)
-        p.restore()
-
-        title = _ease((ms - 85) / 375)
-        p.setOpacity(0.72 + 0.28 * title)
-        font = QFont("Segoe UI")
-        font.setPixelSize(25)
-        font.setWeight(QFont.DemiBold)
-        font.setLetterSpacing(QFont.AbsoluteSpacing, -0.55)
-        p.setFont(font)
-        p.setPen(QColor("#f3f6fb"))
-        p.drawText(
-            QRectF(-250, 87 + 4 * (1 - title), 500, 38),
-            Qt.AlignCenter,
-            "Idea Auto Collector",
-        )
-        p.setPen(Qt.NoPen)
-        track = QRectF(-60, 145, 120, 2.5)
-        p.setBrush(QColor("#2c3849"))
-        p.drawRoundedRect(track, 1.25, 1.25)
-        x = -100 + 200 * ((ms / 815) % 1)
-        beam = QLinearGradient(x - 40, 0, x + 40, 0)
-        for offset, color in ((0, "#2c3849"), (0.5, "#ff9d58"), (1, "#2c3849")):
-            beam.setColorAt(offset, QColor(color))
-        p.setBrush(beam)
-        p.drawRoundedRect(track, 1.25, 1.25)

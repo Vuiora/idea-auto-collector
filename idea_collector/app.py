@@ -48,6 +48,7 @@ ASSETS = {
     "/agentero.mjs": ("agentero.mjs", "text/javascript"),
     "/driver.mjs": ("driver.mjs", "text/javascript"),
     "/radar.svg": ("radar.svg", "image/svg+xml"),
+    "/brand.svg": ("brand.svg", "image/svg+xml"),
 }
 
 

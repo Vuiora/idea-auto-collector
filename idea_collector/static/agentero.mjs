@@ -401,7 +401,7 @@ function mapControls(root, points, edges, select, redraw) {
 }
 
 const projectColors = {
-  project:"var(--orange)", fork:"var(--blue)", reference:"var(--purple)",
+  project:"var(--project-mark)", fork:"var(--blue)", reference:"var(--purple)",
   dependency:"var(--green)", idea:"var(--neutral)"
 };
 let projectMode = "all", referenceDirection = "both", projectIncludeIdeas = true;

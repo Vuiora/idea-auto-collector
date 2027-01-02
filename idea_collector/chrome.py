@@ -35,9 +35,9 @@ DWMNCRP_ENABLED = 2
 
 # Left highlight, background, divider, foreground, secondary, hover
 THEMES = {
-    "dark": ("#192231", "#101620", "#26303e", "#eef3fa", "#acbbcf", "#293443"),
-    "dimmed": ("#343d48", "#272d33", "#444c56", "#e4eaf1", "#b3becd", "#404954"),
-    "light": ("#fff6ee", "#f7f9fc", "#dae1e9", "#202933", "#55677c", "#e3e8ef"),
+    "dark": ("#103138", "#0b181e", "#293f49", "#e8f6f5", "#aec8ca", "#1c343e"),
+    "dimmed": ("#25454b", "#1e3037", "#42585f", "#e4f0ef", "#b9cfd0", "#334a51"),
+    "light": ("#dcf8f0", "#f7fcfb", "#cfe0df", "#10343d", "#45656c", "#eaf5f3"),
 }
 
 

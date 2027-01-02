@@ -38,9 +38,11 @@ class WindowFrameTests(unittest.TestCase):
         self.window.show()
         self.set_attribute.assert_any_call(DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND)
         self.assertTrue(self.window.mask().isEmpty())
-        self.set_attribute.assert_any_call(DWMWA_BORDER_COLOR, 0x3E3026)
+        self.set_attribute.assert_any_call(DWMWA_BORDER_COLOR, 0x493F29)
+        self.window.set_theme("dimmed")
+        self.set_attribute.assert_called_with(DWMWA_BORDER_COLOR, 0x5F5842)
         self.window.set_theme("light")
-        self.set_attribute.assert_called_with(DWMWA_BORDER_COLOR, 0xE9E1DA)
+        self.set_attribute.assert_called_with(DWMWA_BORDER_COLOR, 0xDFE0CF)
 
     def test_restore_corrects_only_a_duplicate_taskbar_offset(self):
         from PySide6.QtCore import QRect

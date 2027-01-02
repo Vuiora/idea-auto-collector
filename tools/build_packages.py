@@ -52,6 +52,8 @@ def build(*, onefile=False, clean=False, console=False, dist_root=None):
         str(work),
         "--specpath",
         str(spec),
+        "--icon",
+        str(ROOT / "idea_collector" / "static" / "brand.png"),
         "--add-data",
         f"{ROOT / 'idea_collector' / 'static'}{os.pathsep}idea_collector/static",
         "--add-data",
